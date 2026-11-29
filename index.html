@@ -33206,7 +33206,7 @@ function dropGone(){ try{ if(!player || !player.opts) return; let coin=0, n=0; c
           ['Ash','Mist','Wren','Thistle'].map(nm=>({label:'“'+nm+'.”', fn:()=>{ CHOICE.horseName=nm; CHOICE.horseQ='done'; CHOICE.riding=false; remember('horse','done',"Your horse, "+nm+", is saddled. Press R (or the button) outdoors to ride: faster on open ground. She waits outside doors and caves."); banner(nm+' is yours','#e8d8a8',2600);
             say(G,"“"+nm+". Good. Ride her on open ground, never through a door, and bring her to me if she ever goes lame.” <i>He slaps her rump, gently.</i> “Go on, then.”",[bye]); }}))); }}); }
     if(owned()) o.push({label:'“What can you do for '+HNAME()+'’s tack?”', fn:()=>horseShop()});
-    if(owned()) o.push({label:'“How is "+HNAME()+" looking?”', fn:()=>say(G,"“Better than you. Feed her, ride her, talk to her. She listens more than you would think.”",[{label:'Back.',fn:()=>TALKERS.garrow()},bye])});
+    if(owned()) o.push({label:'“How is '+HNAME()+' looking?”', fn:()=>say(G,"“Better than you. Feed her, ride her, talk to her. She listens more than you would think.”",[{label:'Back.',fn:()=>TALKERS.garrow()},bye])});
     say(G,[!s?"“Mind the paddock. And the dung.”":"“Well?”"],[...o,bye]); };
   { const _h=npcHasNews; npcHasNews=function(n){ if(n && n.id==='garrow'){ const s=HQ(); if(!s) return '!'; if(s==='found') return '?'; if(s==='tack' && invCount('pelt')>=3 && player.purse>=SADDLE_COST) return '?'; } return _h.apply(this,arguments); }; }
   JOURNAL.push(['A Horse of Your Own', ()=>{ const s=HQ(); if(!s) return null; return s==='done' ? ['done',"Garrow gave you "+HNAME()+", a grey mare you brought home from the Long Meadow. Press R outdoors to ride."] : ['active',{
@@ -33742,6 +33742,107 @@ const RACE_SPECIAL=['pennant','crimson','champion'];
   JOURNAL.push(['The Long Meadow Races', ()=>{ const W=CHOICE.raceWins; if(!W) return null; const n=[0,1,2].filter(t=>W[t]).length; return n>=3?['done',"You won all three races on the Long Meadow. Champion of the meadow."]:['active',"Pip runs horse races on the Long Meadow. You have won "+n+" of 3: "+TIERS.map((T,t)=>T.name+(W[t]?' ✓':'')).join(', ')+"."]; }]);
   window.RACE_STATE=()=>RACE;
   { const _q=quietFoe; quietFoe=function(m){ if(RACE && areaId==='longmeadow') return true; return _q.apply(this,arguments); }; }   /* the meadow's beasts keep off a race in full gallop */
+}
+
+// ════════ STABLES: a stablehand at the inns of Dunhollow, the Halfway Lantern, Wrackhaven and Sylvhaven (and Garrow in the Gate Ward). Bring out another of your beasts, have the one you ride groomed and fed ════════
+{ const today=()=>Math.floor(dayClock/DAY_LEN);
+  const groomed=()=>CHOICE.groomed && CHOICE.groomed.k===(window.mountKind&&mountKind()) && dayClock<CHOICE.groomed.until;
+  { const _m=window.cvRideMul; window.cvRideMul=()=>{ const v=_m(); return v>1 && groomed() ? v*1.1 : v; }; }
+  { const _ae=activeEffects; activeEffects=function(){ const L=_ae.apply(this,arguments); if(groomed()) L.push({ico:'🪮', name:'Groomed and fed', kind:'Mount · '+((window.mountName&&mountName())||''), rows:[['Riding speed','+10%'],['Lasts','until '+(CHOICE.groomed.until-dayClock>DAY_LEN*0.6?'tomorrow':'tonight')]], tip:'Oats, a good brushing and a night out of the wind. Your mount steps out lively.'}); return L; }; }
+  const KIND_NAME={horse:'the grey mare', destrier:'Sable', ashen:'the Ashen Mare', skel:'the pale steed', bear:'your bear', mule:'Old Bess'};
+  const owned=()=>['horse','destrier','ashen','skel','bear','mule'].filter(k=>{ const was=CHOICE.mount; CHOICE.mount=k; const ok=window.mountKind && mountKind()===k; CHOICE.mount=was; return ok; });
+  const stableTalk=(who,line,extra)=>()=>{ const k=window.mountKind && mountKind(), list=owned(), nm=window.mountName?mountName():'', cost=15, o=[];
+    if(!k){ say(who,[line,"“No beast? Then I've nothing for you but advice: buy one off Garrow in the Gate Ward. Tell him I sent you; he won't care.”"],[...(extra||[]),bye]); return; }
+    if(groomed()) o.push({label:nm+' is groomed and fed <small>(until '+(CHOICE.groomed.until-dayClock>DAY_LEN*0.6?'tomorrow':'tonight')+')</small>', off:true, fn:()=>{}});
+    else o.push({label:'“Groom and feed '+nm+'.” <small>('+formatCoin(cost)+')</small>', off:player.purse<cost, fn:()=>{ player.purse-=cost; updateHud(); CHOICE.groomed={k, until:dayClock+DAY_LEN}; autosaveSoon(200);
+      say(who,[k==='bear'?"<i>The stablehand looks at the bear for a long moment, then fetches a bigger brush, and a ham.</i>":k==='skel'?"<i>The stablehand brushes the pale steed very carefully and does not look at its eyes. It seems to like the oats anyway, somehow.</i>":k==='ashen'?"<i>The brush comes away smoking. The stablehand switches to a wire one and a bucket of coal.</i>":"<i>Oats, water, a good hard brushing, the hooves picked clean.</i>","“There. "+nm+" will step out lively till this time tomorrow.” <small>(+10% riding speed)</small>"],[bye]); }});
+    if(list.length>1) o.push({label:'“Bring out another of mine.”', fn:()=>say(who,["“Which one? I'll swap the saddle over.”"],[...list.map(q=>({label:(q===k?'✓ ':'')+((window.mountName&&(()=>{ const was=CHOICE.mount; CHOICE.mount=q; const n=mountName(); CHOICE.mount=was; return n; })())||KIND_NAME[q]), off:q===k, fn:()=>{ CHOICE.mount=q; autosaveSoon(200); logMsg('You will ride '+mountName()+' now.','#c8d8ff'); say(who,["<i>A little while later "+mountName()+" is led out, saddled.</i>"],[bye]); }})),bye])});
+    o.push({label:'“Can I see to the tack?”', fn:()=>{ closeDialog(); setTimeout(()=>{ try{ tackMenu(); }catch(e){} },30); }});
+    say(who,[line],[...o,...(extra||[]),bye]); };
+  const HAND=(o)=>({gender:'m',skin:2,hair:1,hairColor:4,beard:0,face:1,...o,equip:{head:null,torso:'smock',armor:null,hands:'gloves',legs:'trousers',feet:'boots',weapon:null,offhand:null,...(o.equip||{})}});
+  const SPOTS=[ ['village','vstable','Tobin, the ostler','“Your beast wants watering? Trough\'s right here and the oats are dear but good.”',6,1,2,HAND({skin:1,hair:2,hairColor:6})],
+    ['longmeadow','lstable','Hessa, the Lantern\'s ostler','“Riders through all day and night. I\'ve brushed horses for knights and for a man who rode an ox. Yours next?”',23,9,1,HAND({gender:'f',skin:3,hair:5,hairColor:2,beard:0,equip:{head:'hood_red'}})],
+    ['wrackhaven','wstable','Grim Davey, stable and bilge','“Salt gets in their hooves here. Costs extra to pick out. Doesn\'t, actually. Same price.”',20,6,2,HAND({skin:4,hair:3,hairColor:0,beard:3,equip:{head:'tricorn'}})],
+    ['sylvhaven','sstable','Lindiel, keeper of steeds','“The elven horses would not share a stall with yours. I will. Mine is a humbler calling.”',11,15,0,{race:'elf',gender:'f',skin:0,hair:4,hairColor:11,face:2,equip:{head:null,torso:'elf_tunic',armor:null,hands:null,legs:'trousers',feet:'boots',weapon:null,offhand:null}}] ];
+  SPOTS.forEach(([a,id,name,line,i,j,dir,opts])=>{ if(!AREAS[a]) return; wrap(a,'npcs',l=>[...l,{id,name,i,j,dir,named:true,opts}]); TALKERS[id]=stableTalk(name,line); });
+  if(TALKERS.garrow){ const _g=TALKERS.garrow; TALKERS.garrow=function(){ _g.apply(this,arguments); try{ if(!(window.mountKind && mountKind())) return; const box=document.getElementById('dlg-opts'); if(!box || [...box.children].some(b=>/stable his|Groom/.test(b.textContent))) return;
+      const b=document.createElement('div'); b.className='dlg-opt'; b.innerHTML='“Groom and feed '+mountName()+'; or bring out another.”'; b.onclick=()=>stableTalk('Garrow',"“Stalls are mucked, the oats are fresh. What'll it be?”",[{label:'Back.', fn:()=>TALKERS.garrow()}])(); box.insertBefore(b, box.lastElementChild); }catch(e){} }; }
+}
+
+// ════════ THE CARAVAN: Odo Varrick hires a sword to walk beside his mule-wagon from the Gate Ward. A short run to the Halfway Lantern, or the long road to the Varrow Pass. Raiders try their luck on the way ════════
+{ const ODO='Odo Varrick, wagon-master', today=()=>Math.floor(dayClock/DAY_LEN);
+  const JOBS={ lantern:{ dest:'longmeadow', name:'the Halfway Lantern', pay:70, bonus:30, time:0.5, lvl:3 }, varrow:{ dest:'varrowpass', name:'the Varrow Pass', pay:260, bonus:120, time:1.6, lvl:10 } };
+  const C=()=>CHOICE.caravan;   // {job, start, due, fights}
+  const outdoorsHere=()=>{ const A=AREAS[areaId]; return !!A && !A.inside && !A.cave && !A.mine && A.theme!=='interior' && !/^(uc_|vm_|rc_)/.test(areaId); };
+  const TOWNS=['citygate','village','sylvhaven','wrackhaven','market'];
+  let trail=[], ambushArea=null;
+  const odoOpts={gender:'m',skin:1,hair:6,hairColor:9,beard:4,face:3,equip:{head:'straw_hat',torso:'tunic_blue',armor:'jerkin',hands:'gloves',legs:'trousers',feet:'boots',weapon:null,offhand:null,cloak:'short_cape'}};
+  const spot=(x,y)=>{ for(let rr=1;rr<6;rr++) for(let a=0;a<8;a++){ const i=Math.round(x-0.5+Math.cos(a*0.785)*rr), j=Math.round(y-0.5+Math.sin(a*0.785)*rr); if(walkable(i,j) && !(i===player.i&&j===player.j) && !mobs.some(m=>!m.dead&&m.i===i&&m.j===j)) return [i,j]; } return null; };
+  const spawnFoe=(name,type,opts,sp,faction)=>{ const hp=Math.round(maxHpOf(opts.equip,FOES[type].base));
+    const m={ id:mobs.length+160, key:name+'@'+dayClock.toFixed(1), name, type, opts, faction, spawn:sp, i:sp[0], j:sp[1], x:sp[0]+0.5, y:sp[1]+0.5, dir:1, hp, maxHp:hp, path:[], moving:false, dead:false, gone:false, fade:1, flash:0, lunge:null, state:'guard', t:0, k:0, wind:1, quick:false, guardDir:'up', ox:0, oy:0, hostile:true };
+    mobs.push(m); try{ FOOLED[areaId+':'+name]=false; }catch(e){} return m; };
+  const finishJob=()=>{ const c=C(), J=JOBS[c.job], late=dayClock>c.due, lv=(typeof playerLevel==='function'?playerLevel():1), pay=J.pay+lv*(c.job==='varrow'?8:3)+(late?0:J.bonus);
+    CHOICE.caravan=null; CHOICE.caravanDay=today(); CHOICE.caravanRuns=(CHOICE.caravanRuns||0)+1; player.purse+=pay; updateHud(); try{ giveXp(c.job==='varrow'?120:35,'caravan'); }catch(e){} autosaveSoon(200); banner('Wagon delivered','#e8d8a8',2200); try{ SND.fx('quest'); }catch(e){}
+    say(ODO,[late?"<i>Odo climbs down stiffly.</i> “Late, but whole. The buyer will grumble. Here's your pay; no bonus, I'm afraid.”":"<i>Odo climbs down and slaps the mule's neck.</i> “"+J.name[0].toUpperCase()+J.name.slice(1)+", and early! Not a crate lost"+(c.fights?", and "+c.fights+" lot"+(c.fights>1?'s':'')+" of raiders sent packing":"")+". You've earned the bonus.”","<i>He counts out "+formatCoin(pay)+".</i> “I'll be back in the Gate Ward tomorrow, if you want the work again.”"],[bye]); };
+  { const _sw=switchArea; switchArea=function(id){ const r=_sw.apply(this,arguments); try{ trail=[]; ambushArea=null; const c=C(); if(!c) return r;
+      if(id===JOBS[c.job].dest){ setTimeout(()=>{ try{ if(C()) finishJob(); }catch(e){} },900); return r; }
+      if(outdoorsHere() && !TOWNS.includes(id) && Math.random()<0.35) ambushArea={id, at:gt+2.5+Math.random()*3}; }catch(e){} return r; }; }
+  { const _u=update; update=function(dt){ const r=_u.apply(this,arguments); try{ const c=C(); if(!c || !running || !outdoorsHere()) return r;
+      const last=trail[trail.length-1]; if(!last || Math.hypot(player.x-last[0],player.y-last[1])>0.2){ trail.push([player.x,player.y]); if(trail.length>60) trail.shift(); }
+      if(ambushArea && ambushArea.id===areaId && gt>ambushArea.at && !combat.active && !dlgIsOpen()){ ambushArea=null; const W=wagonPos(); const base=W?W.w:[player.x,player.y], lv=(typeof playerLevel==='function'?playerLevel():1), n=lv>=10?3:2, fac='caravan_'+areaId+'_'+Math.floor(dayClock);
+        for(let k=0;k<n;k++){ const sp=spot(base[0]+(k-1)*1.4,base[1]+(k%2?1.6:-1.6)); if(sp) spawnFoe(k===0?'Wagon Raider':'Wagon Raider'+' '.repeat(k),'bandit',BANDIT({skin:1+k,hair:2+k,hairColor:k+3,beard:k,equip:{head:k===1?'hood':null,armor:lv>=10?'studded':'jerkin',weapon:['axe','dagger','spear'][k%3]}}),sp,fac); }
+        shake=Math.max(shake,4); logMsg('Raiders come at the wagon! Odo hauls on the reins and shouts for you.','#e08060'); try{ SND.fx('quest'); }catch(e){} }
+    }catch(e){} return r; }; }
+  { const _v=victory; victory=function(faction){ const res=_v.apply(this,arguments); try{ if(typeof faction==='string' && faction.startsWith('caravan_') && C()){ C().fights=(C().fights||0)+1; setTimeout(()=>say(ODO,[["“Ha! Run, you dogs! Tell your friends this wagon bites.”","<i>Odo climbs back up onto the box, white as milk.</i> “Right. Right. On we go.”","“Nothing taken. Not a nail. On, on.”"][Math.floor(Math.random()*3)]],[bye]),500); } }catch(e){} return res; }; }
+  // the wagon trails behind you along the way you came
+  const along=d=>{ let acc=0; for(let k=trail.length-1;k>0;k--){ const a=trail[k], b=trail[k-1], s=Math.hypot(a[0]-b[0],a[1]-b[1]); if(acc+s>=d){ const t=(d-acc)/s; return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t]; } acc+=s; } return trail.length?[trail[0][0],trail[0][1]]:null; };
+  const wagonPos=()=>{ if(trail.length<2) return null; const m=along(1.6), w=along(3.2); if(!m||!w) return null; return {m,w}; };
+  const phiOf=d=>(90-d*45)*Math.PI/180;
+  const drawWagon=(W,mv,ph)=>{ const [wx,wy]=W.w, [mx,my]=W.m; let fx=mx-wx, fy=my-wy; const L=Math.hypot(fx,fy)||1; fx/=L; fy/=L; const sx=-fy, sy=fx;
+    const pt=(a,b,h)=>{ const p=P(wx+fx*a+sx*b, wy+fy*a+sy*b); return {x:p.x, y:p.y-h}; };
+    const poly=(ps,fill,st)=>{ g.beginPath(); ps.forEach((p,n)=>n?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y)); g.closePath(); g.fillStyle=fill; g.fill(); if(st){ g.strokeStyle=st; g.lineWidth=1; g.stroke(); } };
+    const vis=(nx,ny)=>nx+ny;   /* the camera looks in from +x+y */
+    const BL=0.85, BW=0.4, H0=13, H1=40, R=11, RW=0.22;
+    const wheel=(a,b)=>{ const ring=(r,rh)=>{ const ps=[]; for(let k=0;k<=20;k++){ const t=k/20*Math.PI*2; ps.push(pt(a+Math.cos(t)*r,b,R+Math.sin(t)*rh)); } return ps; };
+      const o=ring(RW,R), i=ring(RW*0.8,R*0.8); poly(o,'#2a1c10'); g.strokeStyle='#5e4224'; g.lineWidth=1.6; g.beginPath(); i.forEach((p,n)=>n?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y)); g.stroke();
+      const c=pt(a,b,R); g.strokeStyle='#6e5030'; g.lineWidth=1; for(let s=0;s<6;s++){ const t=s*Math.PI/3+(mv?-ph*0.6:0), q=pt(a+Math.cos(t)*RW*0.8,b,R+Math.sin(t)*R*0.8); g.beginPath(); g.moveTo(c.x,c.y); g.lineTo(q.x,q.y); g.stroke(); }
+      g.fillStyle='#8a6a40'; g.beginPath(); g.arc(c.x,c.y,2,0,Math.PI*2); g.fill(); };
+    const far=vis(sx,sy)<0 ? 1 : -1;   /* the +s side faces away from the camera when s points away */
+    g.strokeStyle='#4a3218'; g.lineWidth=2.4; [-0.26,0.26].forEach(b=>{ const a0=pt(BL,b,H0+2), a1=pt(BL+0.95,b*0.75,H0+6); g.beginPath(); g.moveTo(a0.x,a0.y); g.lineTo(a1.x,a1.y); g.stroke(); });
+    wheel(-0.42,far*(BW+0.04)); wheel(0.45,far*(BW+0.04));
+    const c=[[BL,BW],[BL,-BW],[-BL,-BW],[-BL,BW]];
+    poly(c.map(([a,b])=>pt(a,b,H0)),'#3a2814');
+    const walls=[[0,1],[1,2],[2,3],[3,0]].map(([u,v])=>{ const A=c[u], B=c[v], nx=(B[1]-A[1]), ny=-(B[0]-A[0]); return {A,B,wn:[fx*nx+sx*ny, fy*nx+sy*ny]}; });
+    walls.forEach(({A,B,wn})=>{ if(vis(wn[0],wn[1])>=0) return; poly([pt(A[0],A[1],H0),pt(B[0],B[1],H0),pt(B[0],B[1],H0+10),pt(A[0],A[1],H0+10)],'#4a3218'); });
+    const hoop=(a)=>{ const ps=[]; for(let k=0;k<=8;k++){ const t=k/8, b=-BW+2*BW*t; ps.push([a,b*0.96,H0+10+Math.pow(Math.sin(t*Math.PI),0.55)*H1]); } return ps; };
+    const HA=[-BL+0.06,-BL/3,BL/3,BL-0.06], H=HA.map(hoop), quads=[];
+    for(let k=0;k<H.length-1;k++) for(let s=0;s<8;s++){ const q=[H[k][s],H[k][s+1],H[k+1][s+1],H[k+1][s]], ca=(q[0][0]+q[2][0])/2, cb=(q[0][1]+q[2][1])/2, t=(s+0.5)/8;
+      const nb=-Math.cos(t*Math.PI), nz=Math.sin(t*Math.PI), wnx=sx*nb, wny=sy*nb; quads.push({q, d:(wx+fx*ca+sx*cb)+(wy+fy*ca+sy*cb)+nz*0.3, lit:0.72+0.22*(-(wnx*0.6+wny*0.8))+0.12*nz+0.04*((k+s)%2)}); }
+    quads.sort((a,b)=>a.d-b.d).forEach(({q,lit})=>poly(q.map(([a,b,h2])=>pt(a,b,h2)),`rgb(${Math.round(212*lit)},${Math.round(198*lit)},${Math.round(164*lit)})`));
+    H.forEach(h2=>{ g.strokeStyle='rgba(96,70,42,0.75)'; g.lineWidth=1.3; g.beginPath(); h2.forEach(([a,b,hh],n)=>{ const p=pt(a,b,hh); n?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y); }); g.stroke(); });
+    [[HA[0],-1],[HA[3],1]].forEach(([a,sg],n)=>{ if(vis(fx*sg,fy*sg)<=0) return; const ring=hoop(a).map(([a2,b,hh])=>pt(a2,b,hh)); poly([pt(a,-BW*0.96,H0+10),...ring,pt(a,BW*0.96,H0+10)],'#bfae8a','rgba(96,70,42,0.6)');
+      const m=pt(a,0,H0+10+H1*0.5); g.fillStyle='#2a1e12'; g.beginPath(); g.ellipse(m.x,m.y,5,8,0,0,Math.PI*2); g.fill(); g.strokeStyle='rgba(120,90,50,0.6)'; g.lineWidth=0.8; for(let r2=0;r2<6;r2++){ const an=r2*Math.PI/3; g.beginPath(); g.moveTo(m.x+Math.cos(an)*5,m.y+Math.sin(an)*8); g.lineTo(m.x+Math.cos(an)*10,m.y+Math.sin(an)*14); g.stroke(); } });
+    walls.forEach(({A,B,wn})=>{ if(vis(wn[0],wn[1])<0) return; const l=0.62+0.25*Math.max(-1,Math.min(1,-(wn[0]*0.6+wn[1]*0.8))); poly([pt(A[0],A[1],H0),pt(B[0],B[1],H0),pt(B[0],B[1],H0+10),pt(A[0],A[1],H0+10)],`rgb(${Math.round(120*l+24)},${Math.round(82*l+16)},${Math.round(44*l+8)})`,'rgba(30,18,8,0.6)');
+      const a0=pt(A[0],A[1],H0+5), b0=pt(B[0],B[1],H0+5); g.strokeStyle='rgba(30,18,8,0.4)'; g.lineWidth=0.8; g.beginPath(); g.moveTo(a0.x,a0.y); g.lineTo(b0.x,b0.y); g.stroke(); });
+    wheel(-0.42,-far*(BW+0.04)); wheel(0.45,-far*(BW+0.04));
+    return pt(BL-0.02,0,H0+12); };
+  const drawCaravan=()=>{ const W=wagonPos(); if(!W) return; const mv=player.path.length>0||player.moving, ph=mv?gt*8:0, [mx,my]=W.m, [wx,wy]=W.w, d=dirFromDelta(mx-wx,my-wy), pm=P(mx,my), pw=P(wx,wy);
+    const back=(mx-wx)+(my-wy)<0;   /* mule further from the camera than the wagon: draw it first */
+    const mule=()=>{ try{ drawMule3D(pm.x,pm.y,phiOf(d),ph,mv,false,true,9); }catch(e){} };
+    const wagon=()=>{ const seat=drawWagon(W,mv,ph); const SY=seat.y+CHAIR_SEAT+2; drawLitSprite(seat.x,SY,()=>drawSitting(g,seat.x,SY,odoOpts,d,'chair')); };
+    if(back){ mule(); wagon(); } else { wagon(); mule(); } };
+  { const _pd=pupDrawItems; pupDrawItems=function(items){ _pd(items); try{ if(!C() || !outdoorsHere()) return; const W=wagonPos(); if(!W) return; const cx=(W.m[0]+W.w[0])/2, cy=(W.m[1]+W.w[1])/2; items.push({d:cx+cy, ax:cx, ay:cy, fn:drawCaravan}); }catch(e){} }; }
+  // Odo in the Gate Ward
+  wrap('citygate','npcs',l=> C() || CHOICE.caravanDay===today() ? l : [...l,{ id:'odo', name:ODO, i:9, j:17, dir:6, named:true, opts:odoOpts }]);
+  TALKERS.odo=()=>{ const lv=(typeof playerLevel==='function'?playerLevel():1), o=[];
+    Object.entries(JOBS).forEach(([k,J])=>o.push({label:'“I\'ll see your wagon to '+J.name+'.” <small>('+formatCoin(J.pay)+' and up'+(lv<J.lvl?', needs level '+J.lvl:'')+')</small>', off:lv<J.lvl, fn:()=>{ CHOICE.caravan={job:k, start:dayClock, due:dayClock+DAY_LEN*J.time, fights:0}; autosaveSoon(200); trail=[[player.x,player.y+1.5],[player.x,player.y+0.8],[player.x,player.y]];
+      say(ODO,["“Done! Walk beside me, or ride; Bess keeps up with anything short of a gallop. Raiders like a slow wagon, so keep your sword loose.”","“"+J.name[0].toUpperCase()+J.name.slice(1)+" by "+(J.time<1?'tonight':'tomorrow')+" and there's a bonus in it.”"],[bye]); NPCS.splice(0,NPCS.length,...NPCS.filter(n=>n.id!=='odo')); }}));
+    say(ODO,["<i>A broad man in a straw hat is checking the straps on a covered wagon.</i> “Need a sword arm. Pays well, and it's only dangerous sometimes.”",(CHOICE.caravanRuns?"“You again! Good. The mule likes you.”":"“Short run to the Halfway Lantern on the Long Meadow, or the long haul north to the Varrow Pass. Your pick.”")],[...o,bye]); };
+  { const _h=npcHasNews; npcHasNews=function(n){ if(n && n.id==='odo') return '!'; return _h.apply(this,arguments); }; }
+  JOURNAL.push(['The Wagon-Master', ()=>{ const c=C(); if(c){ const J=JOBS[c.job], left=c.due-dayClock; return ['active',"Escort Odo Varrick's wagon to "+J.name+". "+(left>0?"Arrive within "+Math.max(1,Math.round(left/DAY_LEN*24))+" hours for the bonus.":"You're late; the bonus is gone, but he'll still pay.")+(c.fights?" Raiders driven off: "+c.fights+".":"")]; }
+      if(CHOICE.caravanRuns) return ['done',"You have seen Odo Varrick's wagon safely through "+CHOICE.caravanRuns+" time"+(CHOICE.caravanRuns>1?'s':'')+". He is in the Gate Ward most days, looking for a sword arm."]; return null; }]);
+  if(typeof QUEST_AT!=='undefined') QUEST_AT['The Wagon-Master']='citygate';
+  window.CARAVAN_TRAIL=()=>trail; window.CARAVAN_AMB=()=>ambushArea;
 }
 </script>
 </body>

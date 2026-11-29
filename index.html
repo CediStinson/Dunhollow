@@ -15354,7 +15354,9 @@ function impact(f){                                   // a foe's swing lands (or
     else if(f.opts && BLEEDERS.has(f.opts.equip&&f.opts.equip.weapon) && Math.random()<0.25) addStatus(player,'bleed',3.2,1); }
   if(f.phase2 && hurt && f.type==='wolf') addStatus(player,'bleed',5,2);   // an enraged Greymaw's bites tear
   if(hurt && f.type==='sandworm' && s.dive){ shake=Math.max(shake,10); addStatus(player,'bleed',3,1); }
-  if(hurt && (f.type==='spider'||f.type==='broodmother') && s.bite){ addStatus(player,'venom',f.type==='broodmother'?9:5,2); }
+  if(hurt && f.type==='broodmother' && s.web){ addStatus(player,'chill',4,0); floatText(tileOf(player),'Webbed!','#e8e4d8'); logMsg('A rope of silk lashes round your arms. You are slow until you tear free.','#d8d4c8'); }
+  if(hurt && (f.type==='spider'||f.type==='broodmother') && s.bite && f.opts && f.opts.frost){ addStatus(player,'chill',4,0); }
+  else if(hurt && (f.type==='spider'||f.type==='broodmother') && s.bite){ addStatus(player,'venom',f.type==='broodmother'?9:5,2); }
   if(hurt && f.type==='scorpion' && s.sting){ addStatus(player,'venom',7,2); teach('venom','Venom',["The sting <b>envenomed</b> you: it costs a little health every second for a while.","A <b>Scorpion Antidote</b> (Yusra at Sefa's Well) stops it."]); }
   if(hurt && FIRE_FOE(f) && Math.random()<(/Slag|Kindled/.test(f.name)?1:/Dragon/.test(f.name)?0.3:/^Ember/.test(f.name)?0.6:0.35)) addStatus(player,'burn',3,2);
   if(f.type==='barrowking' && f.cphase>=3 && player.hp<hp0 && !f.dead){ const h=Math.min(5,f.maxHp-f.hp); if(h>0){ f.hp+=h; floatText(tileOf(f),'+'+h,'#9ad0e8'); } }
@@ -16009,7 +16011,7 @@ function drawActorBase(e){
   else if(e.type==='sandworm') drawSandworm(s.x,B,e,poseFor(e));
   else if(e.type==='scarab') drawScarab(s.x,B,e,poseFor(e));
   else if(e.type==='magmite') drawMagmite(s.x,B,e,poseFor(e));
-  else if(e.type==='spider' || e.type==='broodmother') drawSpider(s.x,B,e,poseFor(e));
+  else if(e.type==='spider' || e.type==='broodmother') drawSpiderFoe(s.x,B,e,poseFor(e));
   else if(e.type==='shardling') drawShardling(s.x,B,e,poseFor(e));
   else if(e.type==='ember') drawEmber(s.x,B,e,poseFor(e));
   else if(e.type==='rootmother') drawRootMother(s.x,B,e,poseFor(e));
@@ -33780,29 +33782,40 @@ const RACE_SPECIAL=['pennant','crimson','champion'];
 
 // ════════ THE CARAVAN: Odo Varrick hires a sword to walk beside his mule-wagon from the Gate Ward. A short run to the Halfway Lantern, or the long road to the Varrow Pass. Raiders try their luck on the way ════════
 { const ODO='Odo Varrick, wagon-master', today=()=>Math.floor(dayClock/DAY_LEN);
-  const JOBS={ lantern:{ dest:'longmeadow', name:'the Halfway Lantern', pay:70, bonus:30, time:0.5, lvl:3 }, varrow:{ dest:'varrowpass', name:'the Varrow Pass', pay:260, bonus:120, time:1.6, lvl:10 } };
+  const JOBS={ lantern:{ dest:'longmeadow', name:'the Halfway Lantern', pay:70, bonus:30, time:0.5, lvl:3 }, varrow:{ dest:'varrowpass', name:'the Varrow Pass', pay:260, bonus:120, time:1.6, lvl:10 },
+    elfhaul:{ dest:'varrowpass', name:'the Varrow Pass', pay:240, bonus:110, time:1.6, lvl:12, giver:'thessaly', driver:'Thessaly Moonbrook', raid:'wolf' },
+    tidecargo:{ dest:'greendeep', name:'the edge of the Green Deep', pay:300, bonus:140, time:0.5, lvl:18, giver:'gullet', driver:'Pike, Mother Gullet\'s carter', raid:'pirate', rare:true } };
+  const DRV=()=>{ const c=C(), J=c&&JOBS[c.job]; return J&&J.driver||ODO; }, DRV1=()=>DRV().split(/[ ,]/)[0];
   const C=()=>CHOICE.caravan;   // {job, start, due, fights}
   const outdoorsHere=()=>{ const A=AREAS[areaId]; return !!A && !A.inside && !A.cave && !A.mine && A.theme!=='interior' && !/^(uc_|vm_|rc_)/.test(areaId); };
   const TOWNS=['citygate','village','sylvhaven','wrackhaven','market'];
   let trail=[], ambushArea=null;
   const odoOpts={gender:'m',skin:1,hair:6,hairColor:9,beard:4,face:3,equip:{head:'straw_hat',torso:'tunic_blue',armor:'jerkin',hands:'gloves',legs:'trousers',feet:'boots',weapon:null,offhand:null,cloak:'short_cape'}};
+  const DOPTS={ thessaly:ELFO({gender:'f',skin:0,hair:3,hairColor:12,face:2,equip:{head:null,torso:'elf_tunic',armor:null,hands:'gloves',legs:'elf_leggings',feet:'elf_boots',weapon:null,offhand:null,cloak:'elf_cloak'}}),
+    gullet:{gender:'m',skin:4,hair:2,hairColor:0,beard:2,face:1,equip:{head:'tricorn',torso:'shirt',armor:'jerkin',hands:null,legs:'trousers',feet:'boots',weapon:null,offhand:null}},
+    gulletNpc:{gender:'f',skin:3,hair:5,hairColor:6,beard:0,face:3,equip:{head:'bandana',torso:'shirt',armor:'pirate_coat',hands:null,legs:'trousers',feet:'riding_boots',weapon:null,offhand:null}} };
+  const drvOpts=()=>{ const c=C(), J=c&&JOBS[c.job]; return J&&J.giver ? DOPTS[J.giver] : odoOpts; };
   const spot=(x,y)=>{ for(let rr=1;rr<6;rr++) for(let a=0;a<8;a++){ const i=Math.round(x-0.5+Math.cos(a*0.785)*rr), j=Math.round(y-0.5+Math.sin(a*0.785)*rr); if(walkable(i,j) && !(i===player.i&&j===player.j) && !mobs.some(m=>!m.dead&&m.i===i&&m.j===j)) return [i,j]; } return null; };
   const spawnFoe=(name,type,opts,sp,faction)=>{ const hp=Math.round(maxHpOf(opts.equip,FOES[type].base));
     const m={ id:mobs.length+160, key:name+'@'+dayClock.toFixed(1), name, type, opts, faction, spawn:sp, i:sp[0], j:sp[1], x:sp[0]+0.5, y:sp[1]+0.5, dir:1, hp, maxHp:hp, path:[], moving:false, dead:false, gone:false, fade:1, flash:0, lunge:null, state:'guard', t:0, k:0, wind:1, quick:false, guardDir:'up', ox:0, oy:0, hostile:true };
     mobs.push(m); try{ FOOLED[areaId+':'+name]=false; }catch(e){} return m; };
-  const finishJob=()=>{ const c=C(), J=JOBS[c.job], late=dayClock>c.due, lv=(typeof playerLevel==='function'?playerLevel():1), pay=J.pay+lv*(c.job==='varrow'?8:3)+(late?0:J.bonus);
-    CHOICE.caravan=null; CHOICE.caravanDay=today(); CHOICE.caravanRuns=(CHOICE.caravanRuns||0)+1; player.purse+=pay; updateHud(); try{ giveXp(c.job==='varrow'?120:35,'caravan'); }catch(e){} autosaveSoon(200); banner('Wagon delivered','#e8d8a8',2200); try{ SND.fx('quest'); }catch(e){}
-    say(ODO,[late?"<i>Odo climbs down stiffly.</i> “Late, but whole. The buyer will grumble. Here's your pay; no bonus, I'm afraid.”":"<i>Odo climbs down and slaps the mule's neck.</i> “"+J.name[0].toUpperCase()+J.name.slice(1)+", and early! Not a crate lost"+(c.fights?", and "+c.fights+" lot"+(c.fights>1?'s':'')+" of raiders sent packing":"")+". You've earned the bonus.”","<i>He counts out "+formatCoin(pay)+".</i> “I'll be back in the Gate Ward tomorrow, if you want the work again.”"],[bye]); };
+  const finishJob=()=>{ const c=C(), J=JOBS[c.job], nm=DRV(), n1=DRV1(), late=dayClock>c.due, lv=(typeof playerLevel==='function'?playerLevel():1), pay=J.pay+lv*(J.time>1||J.rare?8:3)+(late?0:J.bonus);
+    CHOICE.caravan=null; CHOICE.caravanDay=today(); CHOICE.caravanRuns=(CHOICE.caravanRuns||0)+1; player.purse+=pay; updateHud(); try{ giveXp(J.time>1||J.rare?120:35,'caravan'); }catch(e){} const rare=J.rare && !late ? ['black_pearl','pearl','pearl_earring'].filter(x=>ITEMS[x])[Math.floor(Math.random()*3)%3] : null; if(rare) giveQuestItem(rare,true); autosaveSoon(200); banner('Wagon delivered','#e8d8a8',2200); try{ SND.fx('quest'); }catch(e){}
+    say(nm,[late?"<i>"+n1+" climbs down stiffly.</i> “Late, but whole. The buyer will grumble. Here's your pay; no bonus, I'm afraid.”":"<i>"+n1+" climbs down and slaps the mule's neck.</i> “"+J.name[0].toUpperCase()+J.name.slice(1)+", and early! Not a crate lost"+(c.fights?", and "+c.fights+" lot"+(c.fights>1?'s':'')+" of raiders sent packing":"")+". You've earned the bonus.”","<i>He counts out "+formatCoin(pay)+".</i> “"+(J.giver==='gullet'?"There's always cargo on the Wrackhaven docks. Come and find Mother Gullet again.":J.giver==='thessaly'?"I trade out of Sylvhaven most days. If you want the road again, find me there.":"I'll be back in the Gate Ward tomorrow, if you want the work again.")+"”"+(rare?" <i>And, from under the seat, a little pouch:</i> “The buyer sends this, for keeping the crates dry.” <small>("+ITEMS[rare].name+")</small>":"")],[bye]); };
   { const _sw=switchArea; switchArea=function(id){ const r=_sw.apply(this,arguments); try{ trail=[]; ambushArea=null; const c=C(); if(!c) return r;
       if(id===JOBS[c.job].dest){ setTimeout(()=>{ try{ if(C()) finishJob(); }catch(e){} },900); return r; }
       if(outdoorsHere() && !TOWNS.includes(id) && Math.random()<0.35) ambushArea={id, at:gt+2.5+Math.random()*3}; }catch(e){} return r; }; }
   { const _u=update; update=function(dt){ const r=_u.apply(this,arguments); try{ const c=C(); if(!c || !running || !outdoorsHere()) return r;
       const last=trail[trail.length-1]; if(!last || Math.hypot(player.x-last[0],player.y-last[1])>0.2){ trail.push([player.x,player.y]); if(trail.length>90) trail.shift(); }
       if(ambushArea && ambushArea.id===areaId && gt>ambushArea.at && !combat.active && !dlgIsOpen()){ ambushArea=null; const W=wagonPos(); const base=W?W.w:[player.x,player.y], lv=(typeof playerLevel==='function'?playerLevel():1), n=lv>=10?3:2, fac='caravan_'+areaId+'_'+Math.floor(dayClock);
-        for(let k=0;k<n;k++){ const sp=spot(base[0]+(k-1)*1.4,base[1]+(k%2?1.6:-1.6)); if(sp) spawnFoe(k===0?'Wagon Raider':'Wagon Raider'+' '.repeat(k),'bandit',BANDIT({skin:1+k,hair:2+k,hairColor:k+3,beard:k,equip:{head:k===1?'hood':null,armor:lv>=10?'studded':'jerkin',weapon:['axe','dagger','spear'][k%3]}}),sp,fac); }
-        shake=Math.max(shake,4); logMsg('Raiders come at the wagon! Odo hauls on the reins and shouts for you.','#e08060'); try{ SND.fx('quest'); }catch(e){} }
+        const RJ=JOBS[c.job].raid;
+        for(let k=0;k<n;k++){ const sp=spot(base[0]+(k-1)*1.4,base[1]+(k%2?1.6:-1.6)); if(!sp) continue;
+          if(RJ==='wolf') spawnFoe('Goblin Wolf-Rider'+' '.repeat(k),'goblin',{...GOBLIN({skin:20+k%2,hair:k+1,equip:{head:k%2?'hood':'kettle',armor:'studded',weapon:k===1?'spear':'dagger'}}), mounted:{kind:'wolf', coat:['#5a5048','#6a6058','#3e3a36'][k%3], seed:k*7+3}},sp,fac);
+          else if(RJ==='pirate') spawnFoe('Bilge Raider'+' '.repeat(k),'bandit',BANDIT({skin:3+k%2,hair:k+2,hairColor:k,beard:k+1,equip:{head:k%2?'tricorn':'bandana',torso:'shirt',armor:'jerkin',weapon:['axe','dagger','spear'][k%3]}}),sp,fac);
+          else spawnFoe(k===0?'Wagon Raider':'Wagon Raider'+' '.repeat(k),'bandit',BANDIT({skin:1+k,hair:2+k,hairColor:k+3,beard:k,equip:{head:k===1?'hood':null,armor:lv>=10?'studded':'jerkin',weapon:['axe','dagger','spear'][k%3]}}),sp,fac); }
+        shake=Math.max(shake,4); logMsg((RJ==='wolf'?'Goblins on wolves come howling down on the wagon! ':RJ==='pirate'?'Bilge rats with cutlasses rush the wagon! ':'Raiders come at the wagon! ')+DRV1()+' hauls on the reins and shouts for you.','#e08060'); try{ SND.fx('quest'); }catch(e){} }
     }catch(e){} return r; }; }
-  { const _v=victory; victory=function(faction){ const res=_v.apply(this,arguments); try{ if(typeof faction==='string' && faction.startsWith('caravan_') && C()){ C().fights=(C().fights||0)+1; setTimeout(()=>say(ODO,[["“Ha! Run, you dogs! Tell your friends this wagon bites.”","<i>Odo climbs back up onto the box, white as milk.</i> “Right. Right. On we go.”","“Nothing taken. Not a nail. On, on.”"][Math.floor(Math.random()*3)]],[bye]),500); } }catch(e){} return res; }; }
+  { const _v=victory; victory=function(faction){ const res=_v.apply(this,arguments); try{ if(typeof faction==='string' && faction.startsWith('caravan_') && C()){ C().fights=(C().fights||0)+1; setTimeout(()=>say(DRV(),[["“Ha! Run, you dogs! Tell your friends this wagon bites.”","<i>"+DRV1()+" climbs back up onto the box, white as milk.</i> “Right. Right. On we go.”","“Nothing taken. Not a nail. On, on.”"][Math.floor(Math.random()*3)]],[bye]),500); } }catch(e){} return res; }; }
   // the wagon trails behind you along the way you came
   const along=d=>{ let acc=0; for(let k=trail.length-1;k>0;k--){ const a=trail[k], b=trail[k-1], s=Math.hypot(a[0]-b[0],a[1]-b[1]); if(acc+s>=d){ const t=(d-acc)/s; return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t]; } acc+=s; } return trail.length?[trail[0][0],trail[0][1]]:null; };
   const wagonPos=()=>{ if(trail.length<2) return null; const m=along(1.7), w=along(4.1); if(!m||!w) return null; return {m,w}; };
@@ -33878,7 +33891,7 @@ const RACE_SPECIAL=['pennant','crimson','champion'];
   const drawCaravan=()=>{ const W=wagonPos(); if(!W) return; const mv=player.path.length>0||player.moving, ph=mv?gt*8:0, [mx,my]=W.m, [wx,wy]=W.w, d=dirFromDelta(mx-wx,my-wy), pm=P(mx,my), pw=P(wx,wy);
     const back=(mx-wx)+(my-wy)<0;   /* mule further from the camera than the wagon: draw it first */
     const mule=()=>{ try{ drawMule3D(pm.x,pm.y,phiOf(d),ph,mv,false,true,9); }catch(e){} };
-    const wagon=()=>drawWagon(W,mv,ph,seat=>{ const SY=seat.y+CHAIR_SEAT+2; drawLitSprite(seat.x,SY,()=>drawSitting(g,seat.x,SY,odoOpts,d,'chair')); });
+    const wagon=()=>drawWagon(W,mv,ph,seat=>{ const SY=seat.y+CHAIR_SEAT+2; drawLitSprite(seat.x,SY,()=>drawSitting(g,seat.x,SY,drvOpts(),d,'chair')); });
     if(back){ mule(); wagon(); } else { wagon(); mule(); } };
   { const _pd=pupDrawItems; pupDrawItems=function(items){ _pd(items); try{ if(!C() || !outdoorsHere()) return; const W=wagonPos(); if(!W) return; const cx=(W.m[0]+W.w[0])/2, cy=(W.m[1]+W.w[1])/2; items.push({d:cx+cy, ax:cx, ay:cy, fn:drawCaravan}); }catch(e){} }; }
   // Odo in the Gate Ward
@@ -33888,17 +33901,27 @@ const RACE_SPECIAL=['pennant','crimson','champion'];
       say(ODO,["“Done! Walk beside me, or ride; Bess keeps up with anything short of a gallop. Raiders like a slow wagon, so keep your sword loose.”","“"+J.name[0].toUpperCase()+J.name.slice(1)+" by "+(J.time<1?'tonight':'tomorrow')+" and there's a bonus in it.”"],[bye]); NPCS.splice(0,NPCS.length,...NPCS.filter(n=>n.id!=='odo')); }}));
     say(ODO,["<i>A broad man in a straw hat is checking the straps on a covered wagon.</i> “Need a sword arm. Pays well, and it's only dangerous sometimes.”",(CHOICE.caravanRuns?"“You again! Good. The mule likes you.”":"“Short run to the Halfway Lantern on the Long Meadow, or the long haul north to the Varrow Pass. Your pick.”")],[...o,bye]); };
   { const _h=npcHasNews; npcHasNews=function(n){ if(n && n.id==='odo') return '!'; return _h.apply(this,arguments); }; }
-  JOURNAL.push(['The Wagon-Master', ()=>{ const c=C(); if(c){ const J=JOBS[c.job], left=c.due-dayClock; return ['active',"Escort Odo Varrick's wagon to "+J.name+". "+(left>0?"Arrive within "+Math.max(1,Math.round(left/DAY_LEN*24))+" hours for the bonus.":"You're late; the bonus is gone, but he'll still pay.")+(c.fights?" Raiders driven off: "+c.fights+".":"")]; }
+  JOURNAL.push(['The Wagon-Master', ()=>{ const c=C(); if(c){ const J=JOBS[c.job], left=c.due-dayClock; return ['active',"Escort "+(J.driver||'Odo Varrick')+"'s wagon to "+J.name+". "+(left>0?"Arrive within "+Math.max(1,Math.round(left/DAY_LEN*24))+" hours for the bonus.":"You're late; the bonus is gone, but he'll still pay.")+(c.fights?" Raiders driven off: "+c.fights+".":"")]; }
       if(CHOICE.caravanRuns) return ['done',"You have seen Odo Varrick's wagon safely through "+CHOICE.caravanRuns+" time"+(CHOICE.caravanRuns>1?'s':'')+". He is in the Gate Ward most days, looking for a sword arm."]; return null; }]);
   if(typeof QUEST_AT!=='undefined') QUEST_AT['The Wagon-Master']='citygate';
-  window.CARAVAN_TRAIL=()=>trail; window.CARAVAN_AMB=()=>ambushArea;
+    const hire=(who,k)=>()=>{ const J=JOBS[k], lv=(typeof playerLevel==='function'?playerLevel():1), done=CHOICE.caravanDay===today();
+    if(C()){ say(who,["“You've a wagon to see to already, friend. One road at a time.”"],[bye]); return; }
+    if(done){ say(who,["“No more cargo today. Come back tomorrow.”"],[bye]); return; }
+    say(who,[k==='tidecargo'?"<i>A woman in a captain's coat sits on a crate, counting barrels and swearing.</i> “Cargo for the jungle camps, the edge of the Green Deep. Short haul. Pirates think so too. Fancy it?”":"<i>An elf is loading bolts of moon-pale cloth into a wagon drawn by a patient mule.</i> “Silk and silver for the dwarves at the Varrow Pass. The goblins in the hills have grown bold, and I am not a fighter.”"],
+      [{label:'“I\'ll guard it to '+J.name+'.” <small>('+formatCoin(J.pay)+' and up'+(lv<J.lvl?', needs level '+J.lvl:'')+')</small>', off:lv<J.lvl, fn:()=>{ CHOICE.caravan={job:k, start:dayClock, due:dayClock+DAY_LEN*J.time, fights:0}; autosaveSoon(200); trail=[[player.x,player.y+1.5],[player.x,player.y+0.8],[player.x,player.y]]; NPCS.splice(0,NPCS.length,...NPCS.filter(n=>n.id!==J.giver));
+        say(who,[k==='tidecargo'?"“Pike'll drive. He's useless with a blade, so don't lean on him. Keep the crates dry.”":"“Then let us go. Walk close; the mule likes company.”"],[bye]); }},bye]); };
+  wrap('sylvhaven','npcs',l=> C()&&C().job==='elfhaul' ? l : [...l,{ id:'thessaly', name:'Thessaly Moonbrook, a trader', i:13, j:15, dir:5, named:true, opts:DOPTS.thessaly }]);
+  wrap('wrackhaven','npcs',l=> C()&&C().job==='tidecargo' ? l : [...l,{ id:'gullet', name:'Mother Gullet, cargo-broker', i:24, j:6, dir:2, named:true, opts:DOPTS.gulletNpc }]);
+  TALKERS.thessaly=hire('Thessaly Moonbrook','elfhaul'); TALKERS.gullet=hire('Mother Gullet','tidecargo');
+  { const _h=npcHasNews; npcHasNews=function(n){ if(n && (n.id==='thessaly'||n.id==='gullet')) return !C() && CHOICE.caravanDay!==today() ? '!' : null; return _h.apply(this,arguments); }; }
+window.CARAVAN_TRAIL=()=>trail; window.CARAVAN_AMB=()=>ambushArea;
 }
 
 // ════════ THE SILKHOLLOW: a cave off the Elf Road where the Broodmother Vessk keeps her larder. Cocoons to cut open (loot, or spiders), captives to free, and Ranger Ilvaris waiting outside ════════
 FOES.spider={ label:'Cave Spider', base:52, stagger:1.0, unguarded:true, pattern:[
   {wait:0.9, wind:0.5, after:0.3, dir:'left'}, {wait:0.2, wind:0.45, after:0.4, dir:'right'}, {wait:1.0, wind:0.9, after:0.8, dir:'up', bite:true} ]};
 FOES.broodmother={ label:'Broodmother', base:120, stagger:1.25, unguarded:true, shell:0.2, pattern:[
-  {wait:1.0, wind:0.6, after:0.3, dir:'left'}, {wait:0.15, wind:0.55, after:0.3, dir:'right'}, {wait:0.3, wind:0.5, after:0.4, dir:'left'}, {wait:1.1, wind:1.2, after:1.1, dir:'up', bite:true, charge:true} ]};
+  {wait:1.0, wind:0.6, after:0.3, dir:'left'}, {wait:0.15, wind:0.55, after:0.3, dir:'right'}, {wait:0.3, wind:0.5, after:0.4, dir:'left'}, {wait:0.6, wind:0.8, after:0.6, dir:'right', web:true}, {wait:1.1, wind:1.2, after:1.1, dir:'up', bite:true, charge:true} ]};
 Object.assign(WEAPONS,{ spider_fang:{ wind:0.3, dmg:11, len:18 }, brood_fang_w:{ wind:0.34, dmg:19, len:24 } });
 const SPIDER=o=>({gender:'m',skin:0,hair:0,hairColor:0,beard:0,face:0,beast:true,equip:{head:null,torso:null,armor:null,hands:null,legs:null,feet:null,weapon:o&&o.size==='brood'?'brood_fang_w':'spider_fang',offhand:null},...o});
 BEASTS.push({ k:'spider', is:f=>f.type==='spider', name:'Cave Spiders', kind:'Beasts · the Silkhollow, off the Elf Road',
@@ -33907,6 +33930,15 @@ BEASTS.push({ k:'spider', is:f=>f.type==='spider', name:'Cave Spiders', kind:'Be
   how:'Three raking swipes, then she rears her whole bulk and drives her fangs down.', res:'Her hide turns a little of every blow.', aff:'The bite envenoms, badly.', ans:'Parry the plunge from above and punish the long recovery.' });
 ['Webspinner','Webspinner ','Spiderling','Spiderling ','Spiderling  '].forEach(n=>RESPAWNS.add(n));
 // a spider, side on: eight jointed legs kneed high over a fat abdomen, a cluster of eyes catching the light
+
+// the brood in the round: wild spiders use the same model as the mount, turned to face whoever they fight
+function drawSpiderFoe(x,B,e,pose){ const o=e.opts||{}, sz=o.size, frost=!!o.frost;
+  const S=sz==='ling'?0.55:sz==='brood'?1.7:0.9;
+  let phi; if(combat.active && combat.foe===e){ const pp=P(player.x??player.i+0.5,player.y??player.j+0.5), dx=pp.x-x, dy=pp.y-B; phi=Math.atan2(2*dy,dx); } else phi=(90-(e.dir||0)*45)*Math.PI/180;
+  const col=frost?(sz==='brood'?'#9ab0c8':'#c8d4e2'):sz==='brood'?'#3a2c32':sz==='ling'?'#7a6a60':'#4e4248';
+  drawSpider3D(x,B,phi,gt*7+(e.i||0),!!e.moving,{S, col, saddle:false, raise:pose&&pose.kind==='raise'?Math.min(1,pose.t):0, strike:pose&&pose.kind==='strike'?Math.min(1,pose.t):0, dead:!!e.dead,
+    plain:sz!=='brood' && !frost, mark:frost?'rgba(90,170,230,0.85)':null, eye:frost?'120,200,255':sz==='brood'?'255,40,40':null });
+  if(frost && !e.dead){ g.save(); g.globalCompositeOperation='lighter'; glow(x,B-20*S,40*S,18*S,'150,210,255',0.12); g.restore(); } }
 function drawSpider(x,B,e,pose){ const o=e.opts||{}, sz=o.size==='ling'?0.75:o.size==='brood'?2.05:1.25, dead=!!e.dead, raise=pose&&pose.kind==='raise'?Math.min(1,pose.t):0, strike=pose&&pose.kind==='strike'?Math.min(1,pose.t):0;
   const pp=P(player.x??player.i+0.5,player.y??player.j+0.5), face=(combat.active&&combat.foe===e)?(pp.x>=x?1:-1):((e.dir||0)>=4?-1:1);
   const C=o.size==='brood'?'#1c1618':o.size==='ling'?'#6a5a52':'#3a3034', D=tone(C,-0.5), L=tone(C,0.35), walk=e.moving?gt*16:gt*1.2, ph=(e.i||0)*1.3+(e.j||0);
@@ -34019,6 +34051,8 @@ ITEM_ICON.brood_fang=(g2,id,size)=>{ g2.save(); g2.scale(size/40,size/40); g2.fi
     // cocoons: none in bends, one or two in tunnels and crossings, a cluster in the wide caves
     const nC = r.kind==='bend' ? 0 : r.square ? 4 : r.kind==='hall' ? 1+(seed%2) : r.kind==='end' ? 1 : 1+(seed>>>3)%2;
     for(let k=0;k<nC;k++){ const s=spot((i,j)=>i!==r.cx && j!==r.cy) ; if(s) out.push({type:'cocoon', i:s[0], j:s[1], cid:r.id+':'+k}); }
+    // glowing fungus, growing out of the old silk
+    { const n=r.kind==='bend'?(seed%2):r.square?3:1+(seed>>>5)%2; for(let k=0;k<n;k++){ const s=spot((i,j)=>i!==r.cx && j!==r.cy); if(s) out.push({type:'glowcap', i:s[0], j:s[1], noblock:false}); } }
     // eggs in the deep reach
     if(deep && r.kind!=='bend'){ const n=r.square?(r.id===skId(4,0)?6:2):(seed%3===0?1:0); for(let k=0;k<n;k++){ const s=spot((i,j)=>i!==r.cx && j!==r.cy); if(s) out.push({type:'eggsac', i:s[0], j:s[1]}); } }
     // rock where the cave pinches in, in the wide caves
@@ -34147,24 +34181,27 @@ NECK_LOOKS.spider_necklace={cord:'#d8d2c2',w:0.5,p:'fangs',col:'#1a1418'};
 Object.assign(ITEM_STATS,{ spider_necklace:{agi:1} });
 if(typeof ITEM_LORE!=='undefined') ITEM_LORE.spider_necklace="Two black fangs and a red bead, strung on a cord of spider silk that will not cut. When you hold it the brood go quiet, and one of the big ones comes and waits, very still, beside you.";
 // a spider seen in the round: two bulbs of body, eight legs kneed high, a saddle-pad cinched between them
-function drawSpider3D(X,Y,phi,ph,moving,o){ o=o||{}; const S=o.S||1, cf=Math.cos(phi), sf=Math.sin(phi), C=o.col||'#2a2228', D=tone(C,-0.5), L=tone(C,0.4);
-  const pr=(x,y,z)=>({ x:X+(x*cf - z*sf)*S, y:Y+((x*sf + z*cf)*0.5 - y)*S, d:(x*sf + z*cf) });
+function drawSpider3D(X,Y,phi,ph,moving,o){ o=o||{}; const S=o.S||1, cf=Math.cos(phi), sf=Math.sin(phi), C=o.col||'#2a2228', D=tone(C,-0.5), L=tone(C,0.4), RA=o.raise||0, ST=o.strike||0, DEAD=!!o.dead;
+  const pose=(x,y,z)=>{ x+=ST*9; if(RA && x>-6) y+=(x+6)*0.55*RA; if(DEAD) y=Math.max(0,y*0.45); return [x,y,z]; };
+  const pr=(x,y,z)=>{ [x,y,z]=pose(x,y,z); return { x:X+(x*cf - z*sf)*S, y:Y+((x*sf + z*cf)*0.5 - y)*S, d:(x*sf + z*cf) }; };
   const bob=moving?Math.abs(Math.sin(ph*2))*0.8:Math.sin(gt*1.3)*0.3, parts=[];
   g.save(); g.fillStyle='rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(X,Y,38*S,15*S,0,0,Math.PI*2); g.fill(); g.restore();
   const ball=(x,y,z,r,col,mark)=>{ const p=pr(x,y+bob,z); parts.push({d:p.d, f:()=>{ const R=r*S, gr=g.createRadialGradient(p.x-R*0.35,p.y-R*0.45,R*0.1,p.x,p.y,R); gr.addColorStop(0,tone(col,0.45)); gr.addColorStop(0.55,col); gr.addColorStop(1,tone(col,-0.55)); g.fillStyle=gr; g.beginPath(); g.arc(p.x,p.y,R,0,Math.PI*2); g.fill(); mark && mark(p,R); }}); };
   const seg=(a,b,w,col)=>{ const A=pr(...a), B=pr(...b); parts.push({d:(A.d+B.d)/2-0.5, f:()=>{ g.strokeStyle=col; g.lineWidth=w*S; g.lineCap='round'; g.beginPath(); g.moveTo(A.x,A.y); g.lineTo(B.x,B.y); g.stroke(); }}); };
   // legs: four a side, hips under the front bulb, knees high, feet planted wide
   [-1,1].forEach(sd=>[14,6,-3,-12].forEach((dx,k)=>{ const st=moving?Math.sin(ph*2+k*1.6+(sd>0?0:Math.PI)):0, lift=moving?Math.max(0,Math.cos(ph*2+k*1.6+(sd>0?0:Math.PI)))*4:0;
-      const hip=[5-k*2.5,15+bob,sd*5], knee=[5-k*2.5+dx*0.7,34+bob-k*0.8,sd*21], foot=[5-k*2.5+dx*1.35+st*5,lift,sd*34];
+      let hip=[5-k*2.5,15+bob,sd*5], knee=[5-k*2.5+dx*0.7,34+bob-k*0.8,sd*21], foot=[5-k*2.5+dx*1.35+st*5,lift,sd*34];
+      if(RA && k<2){ knee=[12+k*3,44,sd*14]; foot=[26+k*4,40-k*6,sd*16]; }   /* rearing: the forelegs up and reaching */
+      if(DEAD){ knee=[5-k*2.5+dx*0.3,24,sd*10]; foot=[5-k*2.5+dx*0.15,30,sd*4]; }   /* dead: the legs curled in over the body */
       const near=sd*cf>0?1:0; seg(hip,knee,3.8,tone(C,-0.15)); seg(knee,foot,3,tone(C,-0.25)); const kp=pr(...knee); parts.push({d:kp.d, f:()=>{ g.fillStyle=L; g.beginPath(); g.arc(kp.x,kp.y,1.5*S,0,Math.PI*2); g.fill(); }}); }));
   // body: the abdomen in three swells, the head-body in front, eyes, fangs
   ball(-22,18,0,12,C,(p,R)=>{ g.strokeStyle='rgba(220,210,190,0.45)'; g.lineWidth=1.2*S; g.beginPath(); g.arc(p.x,p.y-R*0.2,R*0.6,Math.PI*1.15,Math.PI*1.85); g.stroke(); });
-  ball(-14,20,0,14,C,(p,R)=>{ g.fillStyle='rgba(160,24,36,0.85)'; g.beginPath(); g.moveTo(p.x-R*0.25,p.y-R*0.7); g.lineTo(p.x+R*0.25,p.y-R*0.7); g.lineTo(p.x,p.y-R*0.35); g.closePath(); g.fill(); });
+  ball(-14,20,0,14,C,(p,R)=>{ if(o.plain) return; g.fillStyle=o.mark||'rgba(160,24,36,0.85)'; g.beginPath(); g.moveTo(p.x-R*0.25,p.y-R*0.7); g.lineTo(p.x+R*0.25,p.y-R*0.7); g.lineTo(p.x,p.y-R*0.35); g.closePath(); g.fill(); });
   ball(-5,19,0,11,C);
   ball(7,16,0,9.5,tone(C,0.08));
-  const eyes=pr(14,19+bob,0); parts.push({d:pr(15,19,0).d+0.2, f:()=>{ if(eyes.d<pr(7,16,0).d-3) return; [[-2.6,0,1.5],[2.6,0,1.5],[-1.2,-2,1.1],[1.2,-2,1.1],[-4,-1.5,0.9],[4,-1.5,0.9]].forEach(([ex,ey,r])=>{ const q=pr(14,19+bob+ey*0.6,ex); g.fillStyle='rgba(255,70,50,0.95)'; g.beginPath(); g.arc(q.x,q.y,r*S,0,Math.PI*2); g.fill(); g.fillStyle='rgba(255,255,255,0.7)'; g.fillRect(q.x-r*0.4*S,q.y-r*0.6*S,r*0.5*S,r*0.5*S); });
-      g.save(); g.globalCompositeOperation='lighter'; glow(eyes.x,eyes.y,7*S,5*S,'255,80,60',0.3); g.restore(); }});
-  [-2,2].forEach(z=>seg([14,13+bob,z],[16,6+bob,z*1.3],2.2,'#100a08'));
+  const eyes=pr(14,19+bob,0); parts.push({d:pr(15,19,0).d+0.2, f:()=>{ if(eyes.d<pr(7,16,0).d-3) return; [[-2.6,0,1.5],[2.6,0,1.5],[-1.2,-2,1.1],[1.2,-2,1.1],[-4,-1.5,0.9],[4,-1.5,0.9]].forEach(([ex,ey,r])=>{ const q=pr(14,19+bob+ey*0.6,ex); g.fillStyle=DEAD?'#222':`rgba(${o.eye||'255,70,50'},0.95)`; g.beginPath(); g.arc(q.x,q.y,r*S,0,Math.PI*2); g.fill(); g.fillStyle='rgba(255,255,255,0.7)'; g.fillRect(q.x-r*0.4*S,q.y-r*0.6*S,r*0.5*S,r*0.5*S); });
+      if(!DEAD){ g.save(); g.globalCompositeOperation='lighter'; glow(eyes.x,eyes.y,7*S,5*S,o.eye||'255,80,60',0.3); g.restore(); } }});
+  [-2,2].forEach(z=>seg([14,13+bob,z],[16+ST*3,6+bob-ST*2,z*(1.3+ST*0.6)],2.2,'#100a08'));
   // saddle: a felt pad on the waist, silk cinches round both bulbs
   if(o.saddle!==false){ const s0=pr(-4,29.5+bob,0); parts.push({d:pr(-4,20,0).d+20, f:()=>{ g.fillStyle='#5a2a30'; g.beginPath(); g.ellipse(s0.x,s0.y,9*S,4.5*S,Math.atan2(sf*0.5,cf),0,Math.PI*2); g.fill(); g.strokeStyle='#c8a050'; g.lineWidth=0.8*S; g.stroke();
       [-1,1].forEach(sd=>{ const a=pr(-4,29+bob,sd*8), b=pr(-4,12+bob,sd*11); g.strokeStyle='rgba(230,224,206,0.9)'; g.lineWidth=1.2*S; g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke(); }); }}); }
@@ -34286,6 +34323,50 @@ MOUNT_PASSIVE.spider={ ico:'🕷', name:'Silkfoot', rows:[['Agility','+2'],['Ven
     g.strokeStyle='rgba(236,232,222,0.3)'; g.lineWidth=0.7; for(let k=0;k<5;k++){ g.beginPath(); g.moveTo(x-30+k*15,y-20); g.lineTo(x-20+k*10,y-110); g.stroke(); }
     g.restore(); };
 }
+
+// ════════ SILKWEAVE: Maelis the Weaver in Sylvhaven spins cave-spider silk into light, strong gear. Wear four pieces and blows slide off you now and then ════════
+Object.assign(ITEMS,{
+  silk_hood:{ name:'Silkweave Hood', slot:'head', base:'hood', col:'#d6d0c2', title:"Spider silk woven tight as felt and pale as bone. It weighs nothing, and the rain beads on it." },
+  silk_jerkin:{ name:'Silkweave Jerkin', slot:'armor', base:'jerkin', col:'#cfc8b6', title:"Layer on layer of cave silk, quilted in a web pattern. It turns a knife better than leather, and you can fold it into a fist." },
+  silk_gloves:{ name:'Silkweave Gloves', slot:'hands', base:'gloves', col:'#c8c0ae', title:"Fine as a second skin. Your grip never slips." },
+  silk_leggings:{ name:'Silkweave Leggings', slot:'legs', base:'trousers', col:'#b8b0a0', title:"Silk leggings with a sheen like moonlight on frost." },
+  silk_boots:{ name:'Silkweave Boots', slot:'feet', base:'boots', col:'#8a8474', title:"Soft boots soled with spider-glue. You make no sound at all." },
+  silk_cloak:{ name:'Silkweave Cloak', slot:'cloak', title:"A pale cloak of spider silk lined in dusk-violet. It moves a little after you stop, the way a web does." } });
+CLOAK_LOOK.silk_cloak={ main:'#d4cec0', lining:'#5e4e72', clasp:'#2a2228', shape:{hem:-12, flare:7, folds:3} };
+ITEM_ICON.silk_cloak=(g2,i2,size)=>paintItemArtBase(g2,i2,size);
+Object.assign(ITEM_STATS,{ silk_hood:{hp:5,agi:2}, silk_jerkin:{hp:10,agi:3}, silk_gloves:{hp:3,agi:2}, silk_leggings:{hp:6,agi:2}, silk_boots:{hp:4,agi:3}, silk_cloak:{hp:6,agi:2} });
+Object.assign(GEAR_HP,{ silk_hood:5, silk_jerkin:10, silk_gloves:3, silk_leggings:6, silk_boots:4, silk_cloak:6 });
+Object.assign(PRICES,{ silk_hood:60, silk_jerkin:140, silk_gloves:45, silk_leggings:90, silk_boots:60, silk_cloak:110 });
+const SILK_SET=['silk_hood','silk_jerkin','silk_gloves','silk_leggings','silk_boots','silk_cloak'];
+{ const _h=hurtPlayer; hurtPlayer=function(n,label){ try{ if(n>0 && setOn(SILK_SET) && Math.random()<0.15){ floatText(tileOf(player),'Slipped!','#e8e4d8'); return _h.call(this,0,'Slipped'); } }catch(e){} return _h.apply(this,arguments); }; }
+{ const _rs=refreshStatPanel; refreshStatPanel=function(){ _rs.apply(this,arguments); try{ const P2=document.getElementById('stat-panel'); if(!P2) return; const n=setCount(SILK_SET); if(n<2) return; const on=n>=4, d=document.createElement('div'); d.className='stat-row set-row';
+    d.dataset.help='Silkweave set: one blow in seven slides off you without a mark.'+(on?'':' Wear '+(4-n)+' more to wake it.'); d.innerHTML='<b>Set</b><span style="color:'+(on?'#ffb050':'#8a7a5a')+'">'+(on?'✦ ':'')+'Silkstep '+Math.min(n,4)+'/4</span>'; P2.appendChild(d); }catch(e){} }; }
+{ const RECIPES=[['silk_hood',4,40],['silk_gloves',3,30],['silk_boots',4,40],['silk_leggings',6,60],['silk_cloak',6,80],['silk_jerkin',8,90]];
+  const weave=()=>{ const have=invCount('spider_silk');
+    say('Maelis the Weaver',["<i>She pulls a skein of your silk between her fingers and holds it to the light, and for a moment forgets you are there.</i> “Cave-spider silk. Oh, this is beautiful. Bring me enough and I will weave you something no blade likes.”","<small>You carry "+have+" skein"+(have===1?'':'s')+" of spider silk.</small>"],
+      [...RECIPES.map(([id,n,c])=>({label:ITEMS[id].name+' <small>('+n+' silk, '+formatCoin(c)+')</small>', off:have<n || player.purse<c, fn:()=>{ for(let k=0;k<n;k++){ const j=player.inv.indexOf('spider_silk'); if(j>=0){ player.inv[j]=null; } }
+          player.purse-=c; giveQuestItem(id,true); updateHud(); autosaveSoon(200); try{ SND.fx('coin'); }catch(e){} say('Maelis the Weaver',["<i>Three days later it is ready, folded in tissue.</i> “Wear it in good health. And keep away from the things that made it.”","<small>("+ITEMS[id].name+")</small>"],[{label:'Back.', fn:weave},bye]); }})),
+       {label:'Back.', fn:()=>TALKERS.maelis()},bye]); };
+  const _m=TALKERS.maelis; TALKERS.maelis=function(){ if(!(invCount('spider_silk')>0 || CHOICE.silkWoven)) return _m.apply(this,arguments); CHOICE.silkWoven=true; return withExtraOpt(()=>_m.apply(this,arguments), {label:'“Can you weave spider silk?”', fn:weave}); }; }
+
+// ════════ LIGHT IN THE DARK PLACES: the Silkhollow and the Frozen Daughter's caves are dark; your own light, glowing caps, the shrine's violet candles and the ice push it back ════════
+OBJ_DRAW.glowcap=o=>{ const q=P(o.i+0.5,o.j+0.5), x=q.x, y=q.y, sd=o.i*31+o.j*7, ice=!!o.ice, col=ice?'150,220,255':(sd%3?'150,240,200':'200,150,255'), f=0.8+0.2*Math.sin(gt*1.6+sd); g.save();
+  for(let k=0;k<(3+sd%3);k++){ const a=k*2.1+sd, r=k?6+k*2:0, cx=x+Math.cos(a)*r, cy=y-Math.sin(a)*r*0.4, hh=8+((sd+k*5)%7);
+    g.strokeStyle=ice?'#a8c0d8':'#5a5650'; g.lineWidth=1.6; g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx,cy-hh); g.stroke();
+    g.fillStyle=`rgba(${col},${0.75*f})`; g.beginPath(); g.ellipse(cx,cy-hh,4+(k%2),2.4,0,Math.PI,0); g.fill(); }
+  g.globalCompositeOperation='lighter'; glow(x,y-10,28,16,col,0.3*f); g.restore(); };
+NEAR_NAME.glowcap='Glowing fungus'; onUse(['glowcap'],o=>pzSay(o.ice?'Frost-caps: pale fungus that glows blue through a crust of rime.':'Glowing fungus, growing out of old silk. It gives a soft, cold light.','#c8e8e0'));
+{ let DK=null; const LIGHT_OF={ glowcap:[0,-12,120,0.75], spideridol:[0,-50,110,0.5], webaltar:[0,-40,170,0.9], threadtablet:[0,-30,70,0.35], teleporter:[0,-10,90,0.45], icepillar:[0,-40,130,0.7], frostaltar:[0,-40,170,0.9] };
+  const _dl=drawRoomLight; drawRoomLight=function(){ const A=AREAS[areaId]; if(!A || !(A.silk||A.frostCave) || LOW_FX) return _dl.apply(this,arguments);
+    const W=gc.width, H=gc.height; if(!DK || DK.width!==W || DK.height!==H){ DK=document.createElement('canvas'); DK.width=W; DK.height=H; }
+    const c=DK.getContext('2d'), base=A.frostCave?92:72; c.globalCompositeOperation='source-over'; c.fillStyle=A.frostCave?`rgb(${base-10},${base},${base+22})`:`rgb(${base},${base-8},${base+4})`; c.fillRect(0,0,W,H);
+    const L=[]; const pp=P(player.x??player.i+0.5,player.y??player.j+0.5); L.push([pp.x,pp.y-40,230,0.95]);
+    OBJECTS.forEach(o=>{ const d=LIGHT_OF[o.type]; if(!d) return; const q=P(o.i+0.5,o.j+0.5); L.push([q.x+d[0],q.y+d[1],d[2],d[3]]); });
+    L.forEach(([x,y,r,a])=>{ const gr=c.createRadialGradient(x,y,0,x,y,r); gr.addColorStop(0,`rgba(255,250,240,${a})`); gr.addColorStop(0.5,`rgba(255,246,230,${a*0.5})`); gr.addColorStop(1,'rgba(255,246,230,0)'); c.globalCompositeOperation='lighter'; c.fillStyle=gr; c.beginPath(); c.ellipse(x,y,r,r*0.72,0,0,Math.PI*2); c.fill(); });
+    g.save(); g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='multiply'; g.drawImage(DK,0,0); g.restore(); }; }
+
+// ════════ THE LEDGER: newer things on the journal and the map ════════
+if(typeof QUEST_AT!=='undefined') Object.assign(QUEST_AT,{ 'The Long Meadow Races':'longmeadow', 'The Wagon-Master':'citygate' });
 </script>
 </body>
 </html>

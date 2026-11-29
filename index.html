@@ -33993,6 +33993,7 @@ ITEM_ICON.brood_fang=(g2,id,size)=>{ g2.save(); g2.scale(size/40,size/40); g2.fi
   const SK_CAP_ROOM={ cap_tamsin:skId(2,3), cap_sariel:skId(4,0), cap_corin:skId(5,2), cap_wat:skId(5,2),
     cap_grizzik:(SK_ENDS.outer[0]||SKR[skId(1,0)]).id, cap_nub:(SK_ENDS.deep[0]||SKR[skId(3,4)]).id };
   Object.entries(SK_CAP_ROOM).forEach(([c,room])=>{ CAPS[c].room=room; });
+  const SK_TABLET_ROOM=(()=>{ const c=Object.values(SKR).filter(r=>r.id!==skId(0,2) && r.id!==skId(5,2) && ['cross','vault','hall','square','end'].includes(r.kind)).sort((x,y)=>SK_DIST[x.id]-SK_DIST[y.id]); return [0,1,2,3,4].map(k=>c[Math.min(c.length-1,Math.floor((k+0.5)*c.length/5))].id); })();
   const SK_LOOT=['potion','mana_potion','antidote','silver_torc','amber_brooch','grave_ring','elf_boots','spider_silk','bone_dice','silver_spoon'].filter(id=>ITEMS[id]);
   const skObjects=r=>{ const out=[], seed=r.hs, W=ucWalk(r), used=new Set(), take=(i,j)=>used.add(i+','+j), free=(i,j)=>!used.has(i+','+j) && !ucNearDoor(r,i,j), deep=r.q==='deep';
     Object.entries(r.ex).forEach(([d,[to,entry]])=>{ const [i,j]=ucEdge(r,d); out.push({type:'teleporter', i, j, to, entry}); take(i,j); });
@@ -34007,6 +34008,12 @@ ITEM_ICON.brood_fang=(g2,id,size)=>{ g2.save(); g2.scale(size/40,size/40); g2.fi
       else if(hv%7===1) out.push({type:'silkmat', i, j, noblock:true});
       else if(hv%11===2) out.push({type:'bones', i, j, noblock:true}); });
     if(r.w>=3 && r.h>=3 && r.kind!=='bend') out.push({type:'webs', i:r.w-1, j:0, noblock:true, s:1});
+    // ── what the Silkhollow was: the shrine of Ysthra, the Mother of Threads, kept by the Threadbound, who fed her ──
+    { const tab=SK_TABLET_ROOM.indexOf(r.id); if(tab>=0){ const s=spot((i,j)=>i===0||j===0) || spot(); if(s) out.push({type:'threadtablet', i:s[0], j:s[1], k:tab}); } }
+    if(r.square){ const s=spot((i,j)=>(i===0||j===0) && i!==r.cx && j!==r.cy) || spot(); if(s) out.push({type:'spideridol', i:s[0], j:s[1]}); }
+    if(r.id===skId(5,2)){ const s=spot((i,j)=>i===r.w-2 && j===r.cy) || spot((i,j)=>i>=r.w-3); if(s) out.push({type:'webaltar', i:s[0], j:s[1]}); }
+    if(r.kind==='vault' || r.square || (r.kind==='cross' && (seed>>>2)%2===0) || (r.kind==='hall' && deep && seed%3===1)){ const n=r.square?2:1; for(let k=0;k<n;k++){ const s=spot((i,j)=>i!==r.cx && j!==r.cy && (i===0||j===0||i===r.w-1||j===r.h-1)); if(s) out.push({type:'threadpillar', i:s[0], j:s[1], broken:(seed>>>k)%3===0}); } }
+    if((r.kind==='end' || r.kind==='cross' || r.square) && (seed>>>4)%2===0){ const s=spot((i,j)=>i!==r.cx && j!==r.cy); if(s) out.push({type:'offerbowl', i:s[0], j:s[1], bid:r.id}); }
     // captives
     Object.entries(SK_CAP_ROOM).forEach(([cap,room],k)=>{ if(room!==r.id) return; const s=spot((i,j)=>i!==r.cx && j!==r.cy) || spot(); if(s) out.push({type:'cocoon', i:s[0], j:s[1], cap, big:true}); });
     // cocoons: none in bends, one or two in tunnels and crossings, a cluster in the wide caves
@@ -34020,7 +34027,7 @@ ITEM_ICON.brood_fang=(g2,id,size)=>{ g2.save(); g2.scale(size/40,size/40); g2.fi
     if(r.kind==='end'){ const s=spot(); if(s){ const key=r.id+':'+s[0]+','+s[1]; if(!collectedPickups.has(key)) out.push({type:'pickup', i:s[0], j:s[1], item:SK_LOOT[(r.X*7+r.Y*3+seed)%SK_LOOT.length]}); } }
     return out.map(o=>o.type==='cocoon'&&cocOpen(o)?{...o, type:'cocoon_open'}:o); };
   const skMobs=r=>{ const list=[], h=r.hs, deep=r.q==='deep', fac='silk_'+r.id;
-    if(r.id===skId(5,2)){ if(!(CHOICE.vesskDead && today()-CHOICE.vesskDead<3)) list.push({ name:'Vessk the Broodmother', type:'broodmother', faction:'vessk', hpMul:2.4, opts:SPIDER({size:'brood'}) });
+    if(r.id===skId(5,2)){ if(!(CHOICE.vesskDead && today()-CHOICE.vesskDead<(CHOICE.ysthra==='broken'?7:3))) list.push({ name:'Vessk the Broodmother', type:'broodmother', faction:'vessk', hpMul:2.4, opts:SPIDER({size:'brood'}) });
       list.push({ name:'Spiderling', type:'spider', faction:fac, daily:true, hpMul:0.45, opts:SPIDER({size:'ling'}) }, { name:'Spiderling ', type:'spider', faction:fac, daily:true, hpMul:0.45, opts:SPIDER({size:'ling'}) }); }
     else if(r.id!==skId(0,2) && r.kind!=='bend'){
       if(r.square) list.push({ name:'Webspinner', type:'spider', faction:fac, daily:true, opts:SPIDER({}) }, { name:deep?'Spiderling':'Webspinner ', type:'spider', faction:fac, daily:true, hpMul:deep?0.45:1, opts:SPIDER(deep?{size:'ling'}:{}) }, ...(deep?[{ name:'Spiderling ', type:'spider', faction:fac, daily:true, hpMul:0.45, opts:SPIDER({size:'ling'}) }]:[]));
@@ -34168,9 +34175,116 @@ MOUNT_PASSIVE.spider={ ico:'🕷', name:'Silkfoot', rows:[['Agility','+2'],['Ven
 { const today=()=>Math.floor(dayClock/DAY_LEN);
   const gotIt=()=>{ if(CHOICE.spiderNeck) return false; CHOICE.spiderNeck=true; giveQuestItem('spider_necklace',true); autosaveSoon(200); banner('A rare find','#e8d0ff',2400); try{ SND.fx('quest'); }catch(e){}
     setTimeout(()=>say('Silkbound Necklace',["<i>Two black fangs and a red bead, on a cord of silk that will not cut. As you lift it, every spider in the cave goes still.</i>","<i>Then one of the big ones walks out of the dark, slowly, and folds its legs beside you, and waits.</i>","<small>Keep the necklace in your pack or wear it, and you can ride a spider: the mount button outdoors, or in caves.</small>"],[{label:'Name it.', fn:()=>say('Silkbound Necklace',["<i>What will you call it?</i>"],['Weft','Nyx','Lace','Mirk'].map(n=>({label:'“'+n+'.”', fn:()=>{ CHOICE.spiderName=n; CHOICE.mount='spider'; autosaveSoon(200); logMsg(n+' is yours. It follows the necklace.','#e8d0ff'); closeDialog(); }})))}]),700); return true; };
-  { const _v=victory; victory=function(faction){ const r=_v.apply(this,arguments); try{ if(typeof faction==='string' && !CHOICE.spiderNeck){ const n=mobs.filter(m=>m.faction===faction && m.dead && (m.type==='spider'||m.type==='broodmother')); const p=faction==='vessk'?0.2:0.03*n.length; if(n.length && Math.random()<p) gotIt(); } }catch(e){} return r; }; }
+  { const _v=victory; victory=function(faction){ const r=_v.apply(this,arguments); try{ if(typeof faction==='string' && !CHOICE.spiderNeck){ const n=mobs.filter(m=>m.faction===faction && m.dead && (m.type==='spider'||m.type==='broodmother')); const p=(faction==='vessk'?0.2:0.03*n.length)*(CHOICE.ysthra==='kissed'?4:1); if(n.length && Math.random()<p) gotIt(); } }catch(e){} return r; }; }
   { const _c=PUZ_ON.cocoon; PUZ_ON.cocoon=function(o){ const was=o.hits||0; const r=_c.apply(this,arguments); try{ if(!o.cap && was===1 && !CHOICE.spiderNeck && Math.random()<0.02) gotIt(); }catch(e){} return r; }; }
   window.SPIDER_NECK_TEST=gotIt;
+}
+
+// ════════ YSTHRA, THE MOTHER OF THREADS: before the spiders took the Silkhollow it was hers. The Threadbound carved her shrine, fed her children what they caught on the road, and left their story on the walls ════════
+{ const today=()=>Math.floor(dayClock/DAY_LEN), Y=()=>CHOICE.ysthra;
+  const read=()=>CHOICE.ysthraRead||(CHOICE.ysthraRead=[]);
+  const TABLETS=[
+    "<i>Carved in a careful old hand, under a skin of web:</i> “Here the Threadbound keep the Mother's door. Enter bowed. Leave something of yourself.”<br><i>Below it, dozens of small handprints, pressed into the clay before it dried.</i>",
+    "<i>A frieze along the rock: robed figures carry a long bundle down a stair to a great spider. The spider has a woman's face, calm and veiled.</i><br>“Ysthra, who weaves the dark together. Feed her, and she will not unmake you.”",
+    "<i>A list of names, each scratched out in turn. Beside the last, a newer and shakier hand:</i><br>“The road-wardens grow watchful. We bring her fewer. She grows hungry. The brood grows bold.”",
+    "<i>Deep in the stone, cut fast and badly:</i> “The last of us will go into the silk himself, and the Mother will remember the Threadbound in her children. The rest go north, into the cold, where another of her daughters sleeps.”",
+    "<i>Over an arch, in letters as tall as your hand:</i> “THE MOTHER IS NOT DEAD WHILE ONE THREAD HOLDS.”<br><i>Long ago someone gouged a line through it, and stopped halfway, as if they lost their nerve.</i>" ];
+  onUse(['threadtablet'],o=>{ const k=o.k|0, first=!read().includes(k); if(first){ read().push(k); autosaveSoon(200); try{ giveXp(15,'lore'); }catch(e){} if(!Y()) CHOICE.ysthra='reading'; }
+    say('A Carving of the Threadbound',[TABLETS[k],"<small>("+read().length+" of 5 carvings read"+(read().length>=5?". The rest of the story is at the altar, in the deepest cave.":"")+")</small>"],[bye]); });
+  onUse(['spideridol'],()=>say('An Idol',["<i>A stone figure on a plinth: a veiled woman whose cloak opens into eight long jointed legs, braced as if she is about to walk down off the stone. Two chips of red glass in the veil catch your light.</i>","<i>The plinth is worn smooth at the front, where people knelt. A long time ago, and for a long time.</i>"],[bye]));
+  onUse(['threadpillar'],o=>pzSay(o.broken?'A broken column, carved with a spiral of webs. The top lies in pieces.':'A column carved all the way up with a spiral of webs, and things caught in them.','#c8c0d0'));
+  onUse(['offerbowl'],o=>{ const T=CHOICE.ysthraBowls||(CHOICE.ysthraBowls={}); if(T[o.bid]){ pzSay('An empty stone bowl, furred with silk.','#b8b0a0'); return; } T[o.bid]=1; autosaveSoon(200);
+    const cu=3+(o.i*7+o.j*3)%9; player.purse+=cu; updateHud(); floatText([o.i,o.j],'+'+formatCoin(cu),'#e8c060'); logMsg('Old offerings in a stone bowl, under the silk: tarnished coins ('+formatCoin(cu)+'), a bone button, a ring of braided hair. You take the coins.','#c8b890'); });
+  onUse(['webaltar'],o=>{ const desc="<i>A slab of black stone carved all over with a web so fine it must have taken a lifetime. In the middle, a hollow the size of a cupped hand, stained dark. Round it lie offerings: rings, buttons, a child's wooden horse, all furred grey with silk.</i>";
+    if(Y()==='broken'){ say('The Altar of Ysthra',["<i>The altar lies in two halves where you broke it. The hollow beneath is empty. The webs over it have not been rebuilt.</i>"],[bye]); return; }
+    if(Y()==='kissed'){ say('The Altar of Ysthra',[desc,"<i>Your silk still lies in the hollow. Somewhere far off in the dark, something shifts its weight, content.</i>"],[bye]); return; }
+    if(!CHOICE.vesskSlain || mobs.some(m=>m.type==='broodmother' && !m.dead)){ say('The Altar of Ysthra',[desc,"<i>You cannot get near it while the Broodmother lives. She keeps herself between you and it.</i>"],[bye]); return; }
+    const n=read().length, silk=invCount('spider_silk');
+    say('The Altar of Ysthra',[desc,n>=5?"<i>You know now what this was. The Threadbound brought travellers here off the Elf Road, wrapped and living, and laid them where you are standing. Vessk was not a beast that wandered in. She was fed. And somewhere north, the carvings say, another of Ysthra's daughters sleeps.</i>":"<i>There is writing round the edge, but it is only half a story. The carvings in the tunnels would tell you the rest ("+n+" of 5 read).</i>",
+      "<i>The stone is cracked already, along one edge. A hard blow would split it. Or you could leave the hollow full, the way it was meant to be.</i>"],
+      [{label:'Break the altar.', fn:()=>{ CHOICE.ysthra='broken'; CHOICE.ysthraDay=today(); autosaveSoon(200); shake=Math.max(shake,9); try{ SND.fx('quest'); }catch(e){}
+          giveQuestItem('threadbound_idol',true); giveQuestItem(ITEMS.mana_potion?'mana_potion':'potion',true); player.purse+=150; updateHud(); try{ giveXp(200,'ysthra'); }catch(e){}
+          remember('ysthra','broken',"You broke the altar of Ysthra at the bottom of the Silkhollow. The Broodmother's brood will be slower to find a new mother now.");
+          say('The Altar of Ysthra',["<i>It takes three blows. On the third the slab cracks across the web and falls in two, and every spider in the warren screams at once, a sound you feel in your teeth more than hear.</i>","<i>Under it is a hollow lined with lead: the Threadbound's reliquary. A small black idol, coins, a stoppered vial.</i> <small>(Threadbound Idol, "+formatCoin(150)+", a potion)</small>","<i>Whatever comes to take Vessk's place, it will take longer now.</i>"],[bye]); }},
+       {label:'Leave five skeins of spider silk in the hollow.'+(silk<5?' ('+silk+'/5)':''), off:silk<5, fn:()=>{ for(let k=0;k<5;k++){ const j=player.inv.indexOf('spider_silk'); if(j>=0) player.inv[j]=null; } CHOICE.ysthra='kissed'; autosaveSoon(200); updateHud(); try{ giveXp(200,'ysthra'); }catch(e){}
+          remember('ysthra','kissed',"You left an offering of silk on the altar of Ysthra. Her children in the Silkhollow leave you be, now, unless you strike first.");
+          say('The Altar of Ysthra',["<i>You lay the silk in the hollow. Nothing happens. Then a thread drifts down from the dark and settles on your wrist, light as breath, and does not come away.</i>","<i>When you walk back through the tunnels, the spiders watch you go and do not move.</i> <small>(Thread-Kissed: the Silkhollow's spiders leave you alone unless you attack; the brood favours you)</small>"],[bye]); }},
+       {label:'Leave it.', fn:closeDialog}]); });
+  Object.assign(NEAR_NAME,{ threadtablet:'A carving', spideridol:'A stone idol', threadpillar:'A carved column', offerbowl:'A stone bowl', webaltar:'A black altar' });
+  Object.assign(ITEMS,{ threadbound_idol:{ name:'Threadbound Idol', slot:'misc' } }); PRICES.threadbound_idol=260;
+  if(typeof ITEM_DESC!=='undefined') ITEM_DESC.threadbound_idol="A little veiled figure in black stone, eight legs folded under her cloak. Collectors in Hollowmere would pay well. You find you do not like holding it.";
+  ITEM_ICON.threadbound_idol=(g2,id,size)=>{ g2.save(); g2.scale(size/40,size/40); g2.fillStyle='#1c1a20'; g2.beginPath(); g2.moveTo(20,6); g2.quadraticCurveTo(27,8,26,18); g2.lineTo(30,34); g2.lineTo(10,34); g2.lineTo(14,18); g2.quadraticCurveTo(13,8,20,6); g2.fill();
+    g2.strokeStyle='#1c1a20'; g2.lineWidth=1.6; [[14,22,5,28],[14,26,6,33],[26,22,35,28],[26,26,34,33]].forEach(([a,b,c,d])=>{ g2.beginPath(); g2.moveTo(a,b); g2.lineTo(c,d); g2.stroke(); }); g2.fillStyle='#c8202a'; g2.fillRect(17,12,2,1.5); g2.fillRect(21,12,2,1.5); g2.restore(); };
+  // Thread-Kissed: the brood leave you be
+  { const _q=quietFoe; quietFoe=function(m){ if(Y()==='kissed' && m && m.type==='spider' && AREAS[areaId] && AREAS[areaId].silk && !m.provoked) return true; return _q.apply(this,arguments); }; }
+  { const _ae=activeEffects; activeEffects=function(){ const L=_ae.apply(this,arguments); if(Y()==='kissed') L.push({ico:'🕸', name:'Thread-Kissed', kind:'Blessing · Ysthra', rows:[['The Silkhollow\'s spiders','leave you be unless you strike'],['The brood','favours you']], tip:'A single thread clings to your wrist and will not come away.'}); return L; }; }
+  JOURNAL.push(['The Mother of Threads', ()=>{ const s=Y(), n=read().length; if(!s) return null;
+    if(s==='broken') return ['done',"The Silkhollow was the shrine of Ysthra, the Mother of Threads, whose worshippers fed her brood on travellers. You broke her altar. The carvings say the Threadbound went north, to where another of her daughters sleeps."];
+    if(s==='kissed') return ['done',"The Silkhollow was the shrine of Ysthra, the Mother of Threads. You left her an offering, and her children leave you be. The carvings say the Threadbound went north, to where another of her daughters sleeps."];
+    return ['active', n<5 ? "Old carvings in the Silkhollow tell of the Threadbound, who worshipped a spider goddess there. Read them all ("+n+"/5), then find the altar in the deepest cave." : "You have read all five carvings. The altar of Ysthra stands in Vessk's Throne, at the bottom of the Silkhollow"+(CHOICE.vesskSlain?".":"; you will not get near it while the Broodmother lives.")]; }]);
+  if(typeof QUEST_AT!=='undefined') QUEST_AT['The Mother of Threads']='sk_5_2';
+  // Ilvaris, when you ask
+  { const _t=TALKERS.ilvaris; TALKERS.ilvaris=function(){ if(!Y() || !CHOICE.silkQ) return _t.apply(this,arguments); return withExtraOpt(()=>_t.apply(this,arguments), {label:Y()==='broken'?'“I broke Ysthra\'s altar.”':Y()==='kissed'?'“I left an offering at Ysthra\'s altar.”':'“Who was Ysthra?”', fn:()=>{
+      say('Ranger Ilvaris',[Y()==='broken'?"<i>She closes her eyes.</i> “Good. Good. My grandmother's grandmother fought the Threadbound on this road. We thought them gone. If they went north, the Wardens will want to know where.”"
+        : Y()==='kissed'?"<i>She steps back from you, without meaning to.</i> “You did what? There's silk on your wrist. Don't… don't bring that near Sylvhaven. Please.”"
+        : "“Ysthra. The old ones in Sylvhaven won't say the name indoors. A spider-mother some men worshipped, in the bad years. They called themselves the Threadbound and fed her what they caught on the roads. We burned them out three hundred years ago. Or we thought we did.”"],[{label:'Back.', fn:()=>TALKERS.ilvaris()},bye]); }}); }; }
+  // ── drawing the shrine's leftovers ──
+  const stone=(x,y,w,h,top,side,front)=>{ g.fillStyle=front; g.beginPath(); g.moveTo(x-w,y-h*0.5); g.lineTo(x,y); g.lineTo(x,y-h); g.lineTo(x-w,y-h*1.5); g.closePath(); g.fill(); g.fillStyle=side; g.beginPath(); g.moveTo(x,y); g.lineTo(x+w,y-h*0.5); g.lineTo(x+w,y-h*1.5); g.lineTo(x,y-h); g.closePath(); g.fill(); };
+  const box=(cx,cy,hw,ht,h,cols)=>{ const [tp,lf,rt]=cols; g.fillStyle=lf; g.beginPath(); g.moveTo(cx-hw,cy-h); g.lineTo(cx,cy+ht-h); g.lineTo(cx,cy+ht); g.lineTo(cx-hw,cy); g.closePath(); g.fill(); g.fillStyle=rt; g.beginPath(); g.moveTo(cx+hw,cy-h); g.lineTo(cx,cy+ht-h); g.lineTo(cx,cy+ht); g.lineTo(cx+hw,cy); g.closePath(); g.fill();
+    g.fillStyle=tp; g.beginPath(); g.moveTo(cx,cy-ht-h); g.lineTo(cx+hw,cy-h); g.lineTo(cx,cy+ht-h); g.lineTo(cx-hw,cy-h); g.closePath(); g.fill(); g.strokeStyle='rgba(10,8,12,0.5)'; g.lineWidth=0.8; g.stroke(); };
+  const SC=['#7a7680','#4e4a54','#3a3640'];
+  OBJ_DRAW.threadtablet=o=>{ const q=P(o.i+0.5,o.j+0.5), x=q.x, y=q.y-2, rd=read().includes(o.k|0); g.save();
+    g.fillStyle='rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(x,y+2,20,7,0,0,Math.PI*2); g.fill();
+    g.fillStyle='#4a4650'; g.beginPath(); g.moveTo(x-16,y); g.lineTo(x-15,y-44); g.quadraticCurveTo(x,y-56,x+15,y-44); g.lineTo(x+16,y); g.closePath(); g.fill(); g.strokeStyle='#1a181e'; g.lineWidth=1.2; g.stroke();
+    g.fillStyle='rgba(255,255,255,0.08)'; g.beginPath(); g.moveTo(x-15,y-44); g.quadraticCurveTo(x,y-56,x+15,y-44); g.lineTo(x+12,y-42); g.quadraticCurveTo(x,y-51,x-12,y-42); g.closePath(); g.fill();
+    g.strokeStyle='rgba(20,16,24,0.85)'; g.lineWidth=1; for(let k=0;k<8;k++){ const a=k/8*Math.PI*2; g.beginPath(); g.moveTo(x,y-30); g.lineTo(x+Math.cos(a)*11,y-30+Math.sin(a)*12); g.stroke(); } for(let r=4;r<12;r+=3.5){ g.beginPath(); g.ellipse(x,y-30,r,r*1.05,0,0,Math.PI*2); g.stroke(); }
+    g.fillStyle='rgba(20,16,24,0.9)'; g.beginPath(); g.ellipse(x,y-30,3,4,0,0,Math.PI*2); g.fill(); for(let k=0;k<3;k++) g.fillRect(x-10,y-14+k*4,20-(k%2)*6,1.2);
+    if(!rd){ g.globalCompositeOperation='lighter'; glow(x,y-30,18,16,'170,120,220',0.18+0.08*Math.sin(gt*2+o.k)); }
+    g.restore(); };
+  OBJ_DRAW.spideridol=o=>{ const q=P(o.i+0.5,o.j+0.5), x=q.x, y=q.y; g.save(); g.translate(x,y); g.scale(1.3,1.3); g.translate(-x,-y);
+    g.fillStyle='rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(x,y+2,28,10,0,0,Math.PI*2); g.fill();
+    box(x,y-2,24,12,16,SC);
+    const by=y-30; g.lineCap='round';
+    [[-1,0],[1,0]].forEach(([s])=>{ [[-24,-6,-30,10],[-20,-14,-34,-2],[-16,-20,-30,-16],[-12,-24,-22,-30]].forEach(([kx,ky,fx,fy],k)=>{ g.strokeStyle=k%2?'#55515a':'#625e68'; g.lineWidth=3.2-k*0.3; g.beginPath(); g.moveTo(x+s*4,by-4); g.lineTo(x+s*-kx*0.7,by+ky); g.lineTo(x+s*-fx,by+fy+8); g.stroke(); }); });
+    g.fillStyle='#6a6670'; g.beginPath(); g.moveTo(x-12,by+8); g.quadraticCurveTo(x-10,by-24,x,by-30); g.quadraticCurveTo(x+10,by-24,x+12,by+8); g.closePath(); g.fill();   /* the cloak */
+    g.fillStyle='#7a7680'; g.beginPath(); g.ellipse(x,by-34,6.5,8,0,0,Math.PI*2); g.fill();   /* the veiled head */
+    g.fillStyle='#5a5660'; g.beginPath(); g.moveTo(x-7,by-36); g.quadraticCurveTo(x,by-46,x+7,by-36); g.lineTo(x+9,by-18); g.quadraticCurveTo(x,by-22,x-9,by-18); g.closePath(); g.fill();
+    g.strokeStyle='rgba(20,16,24,0.6)'; g.lineWidth=0.8; for(let k=-2;k<=2;k++){ g.beginPath(); g.moveTo(x+k*2.5,by-40); g.quadraticCurveTo(x+k*3.2,by-26,x+k*4,by-16); g.stroke(); }
+    const gl=0.6+0.4*Math.sin(gt*1.3+o.i); g.fillStyle=`rgba(220,30,40,${0.7+0.3*gl})`; g.fillRect(x-3.5,by-35,2,1.4); g.fillRect(x+1.5,by-35,2,1.4);
+    g.globalCompositeOperation='lighter'; glow(x,by-34,9,5,'220,40,50',0.18*gl); g.globalCompositeOperation='source-over';
+    g.fillStyle='rgba(90,110,70,0.35)'; g.beginPath(); g.ellipse(x-14,y-14,7,3,0.3,0,Math.PI*2); g.fill();   /* moss */
+    g.strokeStyle='rgba(236,232,222,0.35)'; g.lineWidth=0.7; g.beginPath(); g.moveTo(x-20,by-12); g.lineTo(x,by-34); g.lineTo(x+22,by-6); g.moveTo(x-8,by-50); g.lineTo(x,by-34); g.stroke();
+    g.restore(); };
+  OBJ_DRAW.threadpillar=o=>{ const q=P(o.i+0.5,o.j+0.5), x=q.x, y=q.y, H=o.broken?46:96; g.save();
+    g.fillStyle='rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(x,y+1,18,7,0,0,Math.PI*2); g.fill();
+    box(x,y-1,15,7.5,8,SC);
+    const gr=g.createLinearGradient(x-11,0,x+11,0); gr.addColorStop(0,'#3a3640'); gr.addColorStop(0.35,'#7a7682'); gr.addColorStop(1,'#34303a'); g.fillStyle=gr; g.fillRect(x-11,y-9-H,22,H);
+    g.fillStyle='#8a8692'; g.beginPath(); g.ellipse(x,y-9-H,11,5,0,0,Math.PI*2); g.fill();
+    if(o.broken){ g.fillStyle='#4a4650'; g.beginPath(); g.moveTo(x-11,y-9-H); g.lineTo(x-4,y-17-H); g.lineTo(x+3,y-11-H); g.lineTo(x+11,y-15-H); g.lineTo(x+11,y-9-H); g.closePath(); g.fill();
+      [[x+20,y+4],[x+28,y-2]].forEach(([a,b])=>{ g.fillStyle='#55515c'; g.beginPath(); g.ellipse(a,b,7,4,0.4,0,Math.PI*2); g.fill(); }); }
+    else box(x,y-9-H,15,7.5,7,SC);
+    g.strokeStyle='rgba(20,16,24,0.6)'; g.lineWidth=0.9; for(let t=0;t<H-8;t+=10){ const yy=y-14-t; g.beginPath(); g.moveTo(x-11,yy); g.quadraticCurveTo(x,yy-5,x+11,yy-8); g.stroke(); g.beginPath(); g.moveTo(x-6,yy-2); g.lineTo(x-4,yy-9); g.moveTo(x+4,yy-6); g.lineTo(x+6,yy-12); g.stroke(); }
+    if(!o.broken){ g.fillStyle='rgba(20,16,24,0.7)'; g.beginPath(); g.ellipse(x,y-9-H*0.55,3.5,2.6,0,0,Math.PI*2); g.fill(); g.strokeStyle='rgba(20,16,24,0.7)'; for(let k=0;k<4;k++){ g.beginPath(); g.moveTo(x-3,y-9-H*0.55); g.lineTo(x-9,y-12-H*0.55+k*3); g.moveTo(x+3,y-9-H*0.55); g.lineTo(x+9,y-12-H*0.55+k*3); g.stroke(); } }
+    g.strokeStyle='rgba(236,232,222,0.3)'; g.lineWidth=0.7; g.beginPath(); g.moveTo(x+11,y-30); g.lineTo(x+30,y-60); g.moveTo(x-11,y-50); g.lineTo(x-26,y-20); g.stroke();
+    g.restore(); };
+  OBJ_DRAW.offerbowl=o=>{ const q=P(o.i+0.5,o.j+0.5), x=q.x, y=q.y, T=CHOICE.ysthraBowls||{}; g.save();
+    g.fillStyle='rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(x,y+1,16,6,0,0,Math.PI*2); g.fill();
+    g.strokeStyle='#3a3640'; g.lineWidth=2.4; [[-8,0],[8,0],[0,4]].forEach(([a,b])=>{ g.beginPath(); g.moveTo(x+a,y+b); g.lineTo(x+a*0.6,y-12); g.stroke(); });
+    g.fillStyle='#5a5660'; g.beginPath(); g.ellipse(x,y-14,14,6,0,0,Math.PI); g.lineTo(x-14,y-14); g.fill(); g.fillStyle='#6e6a74'; g.beginPath(); g.ellipse(x,y-14,14,5,0,0,Math.PI*2); g.fill();
+    g.fillStyle='#2a2630'; g.beginPath(); g.ellipse(x,y-14,11,3.6,0,0,Math.PI*2); g.fill();
+    if(!T[o.bid]){ [[-4,-1,'#a08850'],[2,0,'#8a7a5a'],[5,-1.5,'#c8c0a8']].forEach(([a,b,c])=>{ g.fillStyle=c; g.beginPath(); g.ellipse(x+a,y-14+b,2,1,0,0,Math.PI*2); g.fill(); }); }
+    g.fillStyle='rgba(230,226,214,0.4)'; g.beginPath(); g.ellipse(x+3,y-15,7,2.4,0.2,0,Math.PI*2); g.fill(); g.restore(); };
+  OBJ_DRAW.webaltar=o=>{ const q=P(o.i+0.5,o.j+0.5), x=q.x, y=q.y, br=Y()==='broken'; g.save(); g.translate(x,y); g.scale(1.45,1.45); g.translate(-x,-y);
+    g.fillStyle='rgba(0,0,0,0.4)'; g.beginPath(); g.ellipse(x,y+2,40,15,0,0,Math.PI*2); g.fill();
+    if(br){ g.save(); g.translate(-8,3); g.rotate(-0.08); box(x,y,22,11,18,['#2a2630','#18161c','#100e14']); g.restore(); g.save(); g.translate(12,-2); g.rotate(0.12); box(x,y,18,9,14,['#2a2630','#18161c','#100e14']); g.restore(); }
+    else { box(x,y,34,17,22,['#2a2630','#1a181e','#121016']);
+      const cx=x, cy=y-22; g.strokeStyle='rgba(150,140,170,0.45)'; g.lineWidth=0.7; for(let k=0;k<10;k++){ const a=k/10*Math.PI*2; g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*28,cy+Math.sin(a)*13); g.stroke(); } for(let r=5;r<28;r+=4.5){ g.beginPath(); g.ellipse(cx,cy,r,r*0.47,0,0,Math.PI*2); g.stroke(); }
+      g.fillStyle='#0c0a0e'; g.beginPath(); g.ellipse(cx,cy,7,3.2,0,0,Math.PI*2); g.fill(); g.fillStyle='rgba(70,20,30,0.55)'; g.beginPath(); g.ellipse(cx+1,cy+0.5,9,4,0,0,Math.PI*2); g.fill();
+      if(Y()==='kissed'){ g.fillStyle='rgba(240,236,226,0.9)'; g.beginPath(); g.ellipse(cx,cy-1,6,2.6,0,0,Math.PI*2); g.fill(); }
+      [[-26,-2],[24,-4],[-16,6],[18,7]].forEach(([a,b],k)=>{ g.fillStyle='#d8d0b8'; g.fillRect(x+a-1.5,y-22+b-6,3,6); const fl=Math.sin(gt*7+k)*0.6; g.globalCompositeOperation='lighter'; glow(x+a,y-22+b-8,6,7,'200,120,255',0.25+0.1*fl); g.globalCompositeOperation='source-over'; g.fillStyle='rgba(190,140,255,0.9)'; g.beginPath(); g.ellipse(x+a,y-22+b-8+fl,1.4,2.4,0,0,Math.PI*2); g.fill(); });   /* candles that burn violet, and have no right to still be burning */
+      [[-30,8,'#a08850'],[28,10,'#8a6a40'],[-8,14,'#c8a050']].forEach(([a,b,c])=>{ g.fillStyle=c; g.beginPath(); g.ellipse(x+a,y+b-8,2.4,1.4,0,0,Math.PI*2); g.fill(); }); }
+    g.strokeStyle='rgba(236,232,222,0.3)'; g.lineWidth=0.7; for(let k=0;k<5;k++){ g.beginPath(); g.moveTo(x-30+k*15,y-20); g.lineTo(x-20+k*10,y-110); g.stroke(); }
+    g.restore(); };
 }
 </script>
 </body>

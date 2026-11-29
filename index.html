@@ -33287,7 +33287,7 @@ function horseShop(){ const G='Garrow the Horse-Dealer', nm=(window.mountName&&m
       logMsg(nm+' wears the magister’s caparison.','#c8d8ff'); say(G,["<i>He drags a chest out from under the hay and lifts out a fold of deep blue cloth, sewn all over with silver stars.</i>","“A magister from the College ordered this. Paid half, never came back for it. Exploded, I heard.” <i>He shrugs.</i> “Nobody else is fool enough to dress a horse like a wizard. It's yours.”"],[{label:'Back.',fn:back},bye]); })});
   else o.push({label:'The same caparison in other cloth.', fn:()=>say(G,"“I've the same cut in other colours. Two silver each, and you keep them all: put on whichever you like from your Tack.”",[...['arcane','amethyst','night','ember'].filter(k=>!invCount(BARD_ITEM[k])).map(k=>({label:HORSE_BARDING[k][0], off:player.purse<200, note:'-'+formatCoin(200), fn:()=>pay(200,()=>{ giveQuestItem(BARD_ITEM[k],true); CHOICE.horseBarding=k; logMsg('You buy the '+HORSE_BARDING[k][0].toLowerCase()+' caparison. '+nm+' is wearing it.','#c8d8ff'); horseShop(); })})),
       {label:'No caparison, just the blanket.'+(!CHOICE.horseBarding?' <small>(now)</small>':''), off:!CHOICE.horseBarding, fn:()=>{ CHOICE.horseBarding=null; autosaveSoon(200); horseShop(); }},{label:'Back.',fn:back}],true)});
-  o.push({label:'Change her saddle blanket.', fn:()=>say(G,"“Dyed wool. Forty copper, and I'll throw the old one in the wash.”",[...Object.entries(HORSE_BLANKETS).map(([k,[n2]])=>({label:n2+((CHOICE.horseBlanket||'red')===k?' <small>(now)</small>':''), off:player.purse<40||(CHOICE.horseBlanket||'red')===k, note:'-'+formatCoin(40), fn:()=>pay(40,()=>{ CHOICE.horseBlanket=k; logMsg(nm+' wears a '+n2.toLowerCase()+' blanket now.','#e8d8a8'); horseShop(); })})),{label:'Back.',fn:back}],true)});
+  o.push({label:'Change her saddle blanket.', fn:()=>say(G,"“Dyed wool. Forty copper, and I'll throw the old one in the wash.”",[...Object.entries(HORSE_BLANKETS).filter(([k])=>!(typeof RACE_SPECIAL!=='undefined' && RACE_SPECIAL.includes(k)) || (CHOICE.blanketsWon||[]).includes(k)).map(([k,[n2]])=>({label:n2+((CHOICE.horseBlanket||'red')===k?' <small>(now)</small>':''), off:player.purse<40||(CHOICE.horseBlanket||'red')===k, note:'-'+formatCoin(40), fn:()=>pay(40,()=>{ CHOICE.horseBlanket=k; logMsg(nm+' wears a '+n2.toLowerCase()+' blanket now.','#e8d8a8'); horseShop(); })})),{label:'Back.',fn:back}],true)});
   o.push({label:'Change the leather of her tack.', fn:()=>say(G,"“Saddle, bridle, bags: all of it re-dyed. Thirty copper.”",[...Object.entries(HORSE_LEATHERS).map(([k,[n2]])=>({label:n2+((CHOICE.horseLeather||'brown')===k?' <small>(now)</small>':''), off:player.purse<30||(CHOICE.horseLeather||'brown')===k, note:'-'+formatCoin(30), fn:()=>pay(30,()=>{ CHOICE.horseLeather=k; logMsg(nm+'\'s tack is '+n2.toLowerCase()+' now.','#e8d8a8'); horseShop(); })})),{label:'Back.',fn:back}],true)});
   say(G,["<i>He looks "+nm+" over and pats the saddle.</i> “Everything a horse carries, I make. What'll it be?”"],[...o,{label:'Back.',fn:()=>TALKERS.garrow()},bye],true); }
 // making camp: on open ground, no foes near, once a day; sleep as in a bed, and wake where you camped if you fall
@@ -33687,6 +33687,61 @@ function tackMenu(){ const k=window.mountKind&&mountKind(); if(!k){ logMsg('You 
   wrap('kingsroad','mobs',l=> nightAmt()>0.55 ? [...l,{ name:'Mounted Highwayman', daily:true, type:'bandit', i:4, j:18, faction:'highriders', hpMul:1.25, opts:BANDIT({skin:1,hair:3,hairColor:2,beard:2,mounted:{kind:'horse',coat:3,seed:31},equip:{head:'hood',armor:'studded',hands:'gloves',feet:'riding_boots',weapon:'sword'}}) },
     { name:'Highwayman', daily:true, type:'bandit', i:5, j:20, faction:'highriders', opts:BANDIT({skin:3,hair:1,hairColor:1,beard:3,mounted:{kind:'horse',coat:1,seed:32},equip:{head:'hood',armor:'jerkin',feet:'riding_boots',weapon:'dagger'}}) }] : l);
   wrap('wolfwood','mobs',l=> nightAmt()<0.5 ? [...l,{ name:'Goblin Wolf-Rider', daily:true, type:'goblin', i:10, j:3, faction:'wolfriders', hpMul:1.3, opts:GOBLIN({skin:21,mounted:{kind:'wolf'},equip:{head:'kettle',armor:'jerkin',weapon:'spear'}}) }] : l);
+}
+
+// ════════ THE LONG MEADOW RACES: Pip, Garrow's stable lad, runs a course of five flag gates down the meadow road. Three races, faster rivals each time ════════
+Object.assign(HORSE_BLANKETS,{ pennant:['Racing pennant green','#2e6a3a'], crimson:["Winner's crimson",'#9a1e2a'], champion:["Champion's gold",'#c8a040'] });
+const RACE_SPECIAL=['pennant','crimson','champion'];
+{ const PIP='Pip, the stable lad', HORSEY=['horse','destrier','ashen','skel'];
+  const TIERS=[ { name:'The Meadow Dash', fee:30, prize:120, blanket:'pennant', rivals:2, speed:[3.7,4.0] },
+                { name:'The Lantern Cup', fee:80, prize:260, blanket:'crimson', rivals:3, speed:[4.2,4.45] },
+                { name:"The Champion's Run", fee:150, prize:500, blanket:'champion', rivals:3, speed:[4.7,4.95] } ];
+  const wins=()=>CHOICE.raceWins||(CHOICE.raceWins={});
+  const MEAD=[[4.5,12.5],[6,8.5],[12,6.6],[20,7.4],[28,5.6],[36,6.8],[44,5],[50,3.2],[51.5,-0.5]];
+  const lineY0=t=>{ for(let k=1;k<MEAD.length;k++){ const [x0,y0]=MEAD[k-1],[x1,y1]=MEAD[k]; if((t-x0)*(t-x1)<=0 && x0!==x1) return y0+(y1-y0)*(t-x0)/(x1-x0); } return MEAD[0][1]; };  /* the meadow is laid out mirrored (Hollowmere lies west), so the road runs x→56-x */
+  const lineY=t=>lineY0(56-t);
+  const COURSE=()=>{ const pts=[]; for(let x=48.5;x>=6;x-=0.5) pts.push([x,lineY(x)]); return pts; };
+  const GATES=[42,34,26,18,10,6].map(x=>({x, y:lineY(x)}));
+  let RACE=null;
+  const JOCK=(k)=>({gender:k%2?'f':'m',skin:(k*3)%5,hair:(k+2)%6,hairColor:(k*5)%10,beard:k%2?0:1,face:k%4,equip:{head:null,torso:['tunic_red','tunic_blue','tunic_green','shirt'][k%4],armor:null,hands:'gloves',legs:'breeches',feet:'riding_boots',weapon:null,offhand:null}});
+  const okMount=()=>window.horseRiding && horseRiding() && HORSEY.includes(mountKind());
+  const startRace=(t)=>{ closeDialog(); const T=TIERS[t]; player.purse-=T.fee; updateHud();
+    const pts=COURSE(), len=pts.length-1; player.x=48.5; player.y=lineY(48.5)+0.6; player.i=Math.floor(player.x); player.j=Math.floor(player.y); player.path=[]; player.dir=dirFromDelta(-1,0); centerCam();
+    RACE={ t, T, pts, len, phase:'count', clock:3.2, gate:0, start:gt, rivals:Array.from({length:T.rivals},(_,k)=>({ k, s:0, lane:[-0.9,1.7,-1.9][k], speed:T.speed[0]+Math.random()*(T.speed[1]-T.speed[0]), coat:(k*2+t)%6, opts:JOCK(k+t*3), done:false, dir:2 })), placeOrder:[] };
+    banner(T.name,'#e8d8a8',1600); logMsg('Ride through the five gates in order, then the finish. Pip drops the flag in three…','#e8d8a8'); };
+  const finish=(place)=>{ const T=RACE.T, t=RACE.t; RACE.phase='done';
+    if(place===1){ const first=!wins()[t]; wins()[t]=true; player.purse+=T.prize; updateHud(); CHOICE.blanketsWon=[...new Set([...(CHOICE.blanketsWon||[]),T.blanket])]; autosaveSoon(200); banner('First!','#ffe080',2600); try{ SND.fx('quest'); }catch(e){}
+      say(PIP,["<i>Pip is jumping up and down.</i> “You won! You actually won! Garrow owes me a copper!”","“Here: "+formatCoin(T.prize)+(first?", and these: "+HORSE_BLANKETS[T.blanket][0].toLowerCase()+" racing silks. Garrow can put them on your horse. Only winners get those.":".")+"”"],[bye]); }
+    else if(place>RACE.rivals.length+0 && RACE.late>10){ say(PIP,["“They've all crossed the line and you're still out in the clover. Next time, maybe.”"],[bye]); }
+    else { const back=Math.round(T.fee*(place===2?1:0.5)); player.purse+=back; updateHud(); say(PIP,["“"+(place===2?'Second! So close. Here, your fee back.':'Well. You finished. Here\'s half your fee, for not falling off.')+"”"],[bye]); }
+    RACE=null; };
+  const abort=why=>{ if(!RACE) return; logMsg(why,'#c87a60'); RACE=null; };
+  { const _u=update; update=function(dt){ const r=_u.apply(this,arguments); try{ if(!RACE) return r;
+      if(areaId!=='longmeadow'){ abort('You left the course. The race goes on without you.'); return r; }
+      if(RACE.phase==='count'){ RACE.clock-=dt; player.path=[]; const n=Math.ceil(RACE.clock); if(n!==RACE.lastN){ RACE.lastN=n; if(n>0) banner(String(n),'#f0e0b0',700); else { banner('Ride!','#ffe080',900); RACE.phase='run'; } } return r; }
+      if(RACE.phase==='run'){ if(!okMount()){ abort('You climbed down mid-race. Pip throws his cap on the ground.'); return r; }
+        RACE.rivals.forEach(q=>{ if(q.done) return; q.s+=q.speed*dt*2; if(q.s>=RACE.len){ q.s=RACE.len; q.done=true; RACE.placeOrder.push('r'+q.k); } });   /* the course points are half a tile apart */
+        if(RACE.rivals.every(q=>q.done)){ RACE.late=(RACE.late||0)+dt; if(RACE.late>10){ RACE.placeOrder.push('you'); finish(RACE.placeOrder.length); return r; } }
+        const G0=GATES[RACE.gate]; if(G0 && Math.abs(player.x-G0.x)<1.2 && Math.abs(player.y-G0.y)<2.6){ RACE.gate++; try{ SND.fx('coin'); }catch(e){} if(RACE.gate<GATES.length) floatText([player.i,player.j],'Gate '+RACE.gate+'/5','#ffe080'); else { RACE.placeOrder.push('you'); finish(RACE.placeOrder.indexOf('you')+1); } } }
+    }catch(e){} return r; }; }
+  const phiOf=d=>(90-d*45)*Math.PI/180;
+  const drawJockey=q=>{ const [cx,cy]=RACE.pts[Math.min(RACE.len,Math.floor(q.s))], nx=RACE.pts[Math.min(RACE.len,Math.floor(q.s)+1)]; const x=cx+0.5, y=cy+q.lane, p=P(x,y), mv=RACE.phase==='run'&&!q.done, ph=mv?gt*10+q.k:0, d=dirFromDelta(nx[0]-cx,nx[1]-cy);
+    drawHorse3D.ridden=true; drawHorse3D.gear={barding:null,bags:0,roll:false,blanket:['#7a2a22','#2e4a7a','#3a5a32','#c8a040'][q.k%4],leather:'#26201c'}; try{ drawHorse3D(p.x,p.y,phiOf(d),ph,mv,true,true,40+q.k,HORSE_COATS[q.coat]); } finally{ drawHorse3D.ridden=false; drawHorse3D.gear=null; }
+    const st=drawHorse3D.seat; if(st){ const SY=st.y+CHAIR_SEAT+5; SADDLE_SWAY=mv?Math.sin(ph)*2:0; drawLitSprite(st.x,SY,()=>drawSitting(g,st.x,SY,q.opts,d,'saddle')); } };
+  const drawGate=(G0,k)=>{ const cur=RACE && k===RACE.gate, done=RACE && k<RACE.gate, last=k===GATES.length-1; [-2.5,2.5].forEach(o=>{ const p=P(G0.x+0.5,G0.y+o); g.save(); g.strokeStyle='#5a3a1e'; g.lineWidth=2.5; g.beginPath(); g.moveTo(p.x,p.y); g.lineTo(p.x,p.y-46); g.stroke();
+      const col=done?'#8a8a80':last?'#f0f0f0':cur?'#ffd040':'#c83a2a', fl=Math.sin(gt*6+k+o)*3; g.fillStyle=col; g.beginPath(); g.moveTo(p.x,p.y-46); g.quadraticCurveTo(p.x+9,p.y-44+fl,p.x+16,p.y-40+fl*0.5); g.lineTo(p.x,p.y-34); g.closePath(); g.fill();
+      if(last){ g.fillStyle='#1a1a1a'; for(let a=0;a<3;a++) for(let b=0;b<2;b++) if((a+b)%2) g.fillRect(p.x+a*4,p.y-44+b*4+fl*0.3,4,4); }
+      if(cur){ g.globalCompositeOperation='lighter'; glow(p.x+6,p.y-40,16,12,'255,220,90',0.4+0.2*Math.sin(gt*5)); } g.restore(); }); };
+  { const _pd=pupDrawItems; pupDrawItems=function(items){ _pd(items); try{ if(areaId!=='longmeadow') return; if(RACE || (CHOICE.raceShow!==false)) GATES.forEach((G0,k)=>items.push({d:G0.x+G0.y+0.1, ax:G0.x, ay:G0.y, fn:()=>drawGate(G0,k)}));
+      if(RACE) RACE.rivals.forEach(q=>{ const [cx,cy]=RACE.pts[Math.min(RACE.len,Math.floor(q.s))]; items.push({d:cx+cy+q.lane, ax:cx, ay:cy+q.lane, fn:()=>drawJockey(q)}); }); }catch(e){} }; }
+  wrap('longmeadow','npcs',l=>[...l,{ id:'pip', name:PIP, i:47, j:10, dir:5, named:true, opts:{gender:'m',skin:1,hair:3,hairColor:7,beard:0,face:2,equip:{head:'straw_hat',torso:'tunic_green',armor:null,hands:null,legs:'breeches',feet:'riding_boots',weapon:null,offhand:null}} }]);
+  TALKERS.pip=()=>{ const W=wins(), o=[];
+    TIERS.forEach((T,t)=>{ const open=t===0||W[t-1]; if(!open) return; o.push({label:T.name+(W[t]?' <small>(won)</small>':'')+' · fee '+formatCoin(T.fee)+', prize '+formatCoin(T.prize), off:player.purse<T.fee || !okMount(), fn:()=>startRace(t)}); });
+    say(PIP,[!okMount()?"“A race? Get on a horse first! A proper horse. No bears, no mules. Bess bites the other horses.”":"“Five gates down the meadow road: through each in order, then the finish by the King's Road. Beat the others and the purse is yours.”", W[2]?"“You're the champion of the meadow. People talk about you at the Lantern.”":"“Win one and I'll let you into the next. They get faster.”"],[...o,bye]); };
+  { const _h=npcHasNews; npcHasNews=function(n){ if(n && n.id==='pip' && okMount() && !wins()[0]) return '!'; return _h.apply(this,arguments); }; }
+  JOURNAL.push(['The Long Meadow Races', ()=>{ const W=CHOICE.raceWins; if(!W) return null; const n=[0,1,2].filter(t=>W[t]).length; return n>=3?['done',"You won all three races on the Long Meadow. Champion of the meadow."]:['active',"Pip runs horse races on the Long Meadow. You have won "+n+" of 3: "+TIERS.map((T,t)=>T.name+(W[t]?' ✓':'')).join(', ')+"."]; }]);
+  window.RACE_STATE=()=>RACE;
+  { const _q=quietFoe; quietFoe=function(m){ if(RACE && areaId==='longmeadow') return true; return _q.apply(this,arguments); }; }   /* the meadow's beasts keep off a race in full gallop */
 }
 </script>
 </body>

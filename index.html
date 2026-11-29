@@ -15348,6 +15348,7 @@ function impact(f){                                   // a foe's swing lands (or
     else if(f.opts && BLEEDERS.has(f.opts.equip&&f.opts.equip.weapon) && Math.random()<0.25) addStatus(player,'bleed',3.2,1); }
   if(f.phase2 && hurt && f.type==='wolf') addStatus(player,'bleed',5,2);   // an enraged Greymaw's bites tear
   if(hurt && f.type==='sandworm' && s.dive){ shake=Math.max(shake,10); addStatus(player,'bleed',3,1); }
+  if(hurt && (f.type==='spider'||f.type==='broodmother') && s.bite){ addStatus(player,'venom',f.type==='broodmother'?9:5,2); }
   if(hurt && f.type==='scorpion' && s.sting){ addStatus(player,'venom',7,2); teach('venom','Venom',["The sting <b>envenomed</b> you: it costs a little health every second for a while.","A <b>Scorpion Antidote</b> (Yusra at Sefa's Well) stops it."]); }
   if(hurt && FIRE_FOE(f) && Math.random()<(/Slag|Kindled/.test(f.name)?1:/Dragon/.test(f.name)?0.3:/^Ember/.test(f.name)?0.6:0.35)) addStatus(player,'burn',3,2);
   if(f.type==='barrowking' && f.cphase>=3 && player.hp<hp0 && !f.dead){ const h=Math.min(5,f.maxHp-f.hp); if(h>0){ f.hp+=h; floatText(tileOf(f),'+'+h,'#9ad0e8'); } }
@@ -16002,6 +16003,7 @@ function drawActorBase(e){
   else if(e.type==='sandworm') drawSandworm(s.x,B,e,poseFor(e));
   else if(e.type==='scarab') drawScarab(s.x,B,e,poseFor(e));
   else if(e.type==='magmite') drawMagmite(s.x,B,e,poseFor(e));
+  else if(e.type==='spider' || e.type==='broodmother') drawSpider(s.x,B,e,poseFor(e));
   else if(e.type==='shardling') drawShardling(s.x,B,e,poseFor(e));
   else if(e.type==='ember') drawEmber(s.x,B,e,poseFor(e));
   else if(e.type==='rootmother') drawRootMother(s.x,B,e,poseFor(e));
@@ -33883,6 +33885,199 @@ const RACE_SPECIAL=['pennant','crimson','champion'];
       if(CHOICE.caravanRuns) return ['done',"You have seen Odo Varrick's wagon safely through "+CHOICE.caravanRuns+" time"+(CHOICE.caravanRuns>1?'s':'')+". He is in the Gate Ward most days, looking for a sword arm."]; return null; }]);
   if(typeof QUEST_AT!=='undefined') QUEST_AT['The Wagon-Master']='citygate';
   window.CARAVAN_TRAIL=()=>trail; window.CARAVAN_AMB=()=>ambushArea;
+}
+
+// ════════ THE SILKHOLLOW: a cave off the Elf Road where the Broodmother Vessk keeps her larder. Cocoons to cut open (loot, or spiders), captives to free, and Ranger Ilvaris waiting outside ════════
+FOES.spider={ label:'Cave Spider', base:52, stagger:1.0, unguarded:true, pattern:[
+  {wait:0.9, wind:0.5, after:0.3, dir:'left'}, {wait:0.2, wind:0.45, after:0.4, dir:'right'}, {wait:1.0, wind:0.9, after:0.8, dir:'up', bite:true} ]};
+FOES.broodmother={ label:'Broodmother', base:120, stagger:1.25, unguarded:true, shell:0.2, pattern:[
+  {wait:1.0, wind:0.6, after:0.3, dir:'left'}, {wait:0.15, wind:0.55, after:0.3, dir:'right'}, {wait:0.3, wind:0.5, after:0.4, dir:'left'}, {wait:1.1, wind:1.2, after:1.1, dir:'up', bite:true, charge:true} ]};
+Object.assign(WEAPONS,{ spider_fang:{ wind:0.3, dmg:11, len:18 }, brood_fang_w:{ wind:0.34, dmg:19, len:24 } });
+const SPIDER=o=>({gender:'m',skin:0,hair:0,hairColor:0,beard:0,face:0,beast:true,equip:{head:null,torso:null,armor:null,hands:null,legs:null,feet:null,weapon:o&&o.size==='brood'?'brood_fang_w':'spider_fang',offhand:null},...o});
+BEASTS.push({ k:'spider', is:f=>f.type==='spider', name:'Cave Spiders', kind:'Beasts · the Silkhollow, off the Elf Road',
+  how:'Two quick swipes of the forelegs, left then right, then it rears and bites from above.', res:'None: soft-bodied, but quick.', aff:'The bite envenoms.', ans:'Parry the bite high; its legs are slow to come back down. An antidote helps.' },
+  { k:'broodmother', is:f=>f.type==='broodmother', name:'Vessk, the Broodmother', kind:'Beast · the heart of the Silkhollow',
+  how:'Three raking swipes, then she rears her whole bulk and drives her fangs down.', res:'Her hide turns a little of every blow.', aff:'The bite envenoms, badly.', ans:'Parry the plunge from above and punish the long recovery.' });
+['Webspinner','Webspinner ','Spiderling','Spiderling ','Spiderling  '].forEach(n=>RESPAWNS.add(n));
+// a spider, side on: eight jointed legs kneed high over a fat abdomen, a cluster of eyes catching the light
+function drawSpider(x,B,e,pose){ const o=e.opts||{}, sz=o.size==='ling'?0.75:o.size==='brood'?2.05:1.25, dead=!!e.dead, raise=pose&&pose.kind==='raise'?Math.min(1,pose.t):0, strike=pose&&pose.kind==='strike'?Math.min(1,pose.t):0;
+  const pp=P(player.x??player.i+0.5,player.y??player.j+0.5), face=(combat.active&&combat.foe===e)?(pp.x>=x?1:-1):((e.dir||0)>=4?-1:1);
+  const C=o.size==='brood'?'#1c1618':o.size==='ling'?'#6a5a52':'#3a3034', D=tone(C,-0.5), L=tone(C,0.35), walk=e.moving?gt*16:gt*1.2, ph=(e.i||0)*1.3+(e.j||0);
+  g.save(); g.translate(x,B); g.scale(face*sz,sz);
+  g.fillStyle='rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(0,1,30,8,0,0,Math.PI*2); g.fill();
+  if(dead){ g.translate(0,-4); g.scale(1,-0.55); g.translate(0,10); }
+  const lunge=strike*9-raise*4, rear=raise*0.35-strike*0.08, bob=dead?0:Math.sin(walk*0.5+ph)*0.8;
+  const bx=lunge, by=-17+bob;
+  const leg=(k,far)=>{ const ax=bx+6-k*3.2, ay=by+(far?-2:1), spread=[30,15,-8,-24][k], step=e.moving?Math.sin(walk+k*1.7+(far?Math.PI:0))*5:Math.sin(gt*1.5+k+ph)*0.6;
+      let fx=bx+spread+step*(k<2?1:-1)+(far?-4:0), fy=(far?-3:0), kx=ax+spread*0.55+(far?-2:0), ky=by-14-Math.abs(spread)*0.12+(far?-3:0);
+      if(k<2 && raise>0 && !dead){ fx=ax+18+k*4; fy=by-26*raise-k*4; kx=ax+10; ky=by-30*raise-8; }
+      if(dead){ fx=ax+spread*0.3; fy=by-12; kx=ax+spread*0.25; ky=by-20; }
+      g.strokeStyle=far?D:tone(C,-0.2); g.lineCap='round'; g.lineJoin='round'; g.lineWidth=(far?2.2:2.8); g.beginPath(); g.moveTo(ax,ay); g.lineTo(kx,ky); g.lineTo(fx,fy); g.stroke();
+      if(!far){ g.strokeStyle=L; g.lineWidth=0.8; g.globalAlpha=0.5; g.beginPath(); g.moveTo(ax,ay-1); g.lineTo(kx,ky-1); g.stroke(); g.globalAlpha=1; }
+      g.fillStyle=far?D:C; g.beginPath(); g.arc(kx,ky,far?1.6:2,0,Math.PI*2); g.fill(); };
+  for(let k=0;k<4;k++) leg(k,true);
+  // the abdomen: swollen, hairy, with pale chevrons (a red hourglass on the Broodmother)
+  g.save(); g.translate(bx-15,by-3); g.rotate(-0.25-rear);
+  const ag=g.createRadialGradient(-2,-7,2,0,0,17); ag.addColorStop(0,L); ag.addColorStop(0.5,C); ag.addColorStop(1,D); g.fillStyle=ag; g.beginPath(); g.ellipse(0,0,17,12.5,0,0,Math.PI*2); g.fill(); g.strokeStyle='rgba(0,0,0,0.6)'; g.lineWidth=1; g.stroke();
+  if(o.size==='brood'){ g.fillStyle='#a01828'; g.beginPath(); g.moveTo(-5,-9); g.lineTo(5,-9); g.lineTo(1,-4); g.lineTo(5,1); g.lineTo(-5,1); g.lineTo(-1,-4); g.closePath(); g.fill(); g.save(); g.globalCompositeOperation='lighter'; glow(0,-4,10,8,'200,30,40',dead?0:0.25); g.restore(); }
+  else { g.strokeStyle='rgba(220,210,190,0.55)'; g.lineWidth=1.4; for(let k=0;k<3;k++){ g.beginPath(); g.moveTo(-9+k*6,-8+k*1.5); g.lineTo(-6+k*6,-4+k*1.5); g.lineTo(-3+k*6,-8+k*1.5); g.stroke(); } }
+  g.strokeStyle='rgba(0,0,0,0.35)'; g.lineWidth=0.6; for(let k=0;k<14;k++){ const a=k/14*Math.PI*2; g.beginPath(); g.moveTo(Math.cos(a)*16,Math.sin(a)*11.5); g.lineTo(Math.cos(a)*18.5,Math.sin(a)*13.5); g.stroke(); }   /* bristles */
+  g.fillStyle='rgba(30,22,20,0.9)'; g.beginPath(); g.ellipse(-16,2,2.5,2,0,0,Math.PI*2); g.fill();   /* spinnerets */
+  g.restore();
+  // the waist and the head-and-body, eyes in a cluster
+  g.save(); g.translate(bx+6,by-1); g.rotate(-rear*0.8);
+  const cg=g.createRadialGradient(0,-4,1,0,0,10); cg.addColorStop(0,L); cg.addColorStop(1,D); g.fillStyle=cg; g.beginPath(); g.ellipse(0,0,10,7,0,0,Math.PI*2); g.fill(); g.strokeStyle='rgba(0,0,0,0.6)'; g.lineWidth=0.9; g.stroke();
+  const eyeC=o.size==='brood'?'255,60,40':'255,90,60', ea=dead?0:1;
+  [[6,-4,1.6],[8.5,-3,1.6],[4,-5.6,1.1],[7,-6.4,1.1],[9.5,-5.2,1],[3.5,-3,0.9]].forEach(([ex,ey,r])=>{ g.fillStyle=dead?'#222':`rgba(${eyeC},${0.9*ea})`; g.beginPath(); g.arc(ex,ey,r,0,Math.PI*2); g.fill(); g.fillStyle='rgba(255,255,255,0.7)'; g.fillRect(ex-r*0.4,ey-r*0.6,r*0.5,r*0.5); });
+  if(!dead){ g.save(); g.globalCompositeOperation='lighter'; glow(7,-4.5,7,4,eyeC,0.35+0.25*Math.sin(gt*3+ph)); g.restore(); }
+  // fangs and palps
+  const open=strike*0.6+raise*0.3; g.strokeStyle='#120c0a'; g.lineWidth=2; g.lineCap='round'; [[0],[1]].forEach(([k])=>{ g.beginPath(); g.moveTo(8-k*2,3); g.quadraticCurveTo(12+open*4-k*2,6+open*3,9-k*2,9+open*2); g.stroke(); });
+  g.strokeStyle=tone(C,-0.1); g.lineWidth=1.6; g.beginPath(); g.moveTo(8,1); g.lineTo(13,3-raise*4); g.lineTo(15,6-raise*6); g.stroke();
+  g.restore();
+  for(let k=0;k<4;k++) leg(k,false);
+  if(o.size==='brood' && !dead){ /* an egg-sac slung under her */ g.fillStyle='rgba(230,224,206,0.85)'; g.beginPath(); g.ellipse(bx-24,by+8,6,5,0,0,Math.PI*2); g.fill(); g.strokeStyle='rgba(120,110,96,0.6)'; g.lineWidth=0.6; g.stroke(); }
+  g.restore(); }
+// silk and a fang
+Object.assign(ITEMS,{ spider_silk:{ name:'Spider Silk', slot:'misc', stack:true }, brood_fang:{ name:"Vessk's Fang", slot:'misc' } }); Object.assign(PRICES,{ spider_silk:8, brood_fang:140 });
+if(typeof ITEM_DESC!=='undefined') Object.assign(ITEM_DESC,{ spider_silk:"A skein of cave-spider silk, stronger than linen thread and finer than hair. Tailors pay well for it.", brood_fang:"A fang as long as your hand, black and glassy, still beaded with venom at the tip. Someone in Hollowmere will pay a great deal to say they own it." });
+ITEM_ICON.spider_silk=(g2,id,size)=>{ g2.save(); g2.scale(size/40,size/40); const gr=g2.createRadialGradient(17,17,2,20,20,14); gr.addColorStop(0,'#fffef8'); gr.addColorStop(1,'#bdb6a6'); g2.fillStyle=gr; g2.beginPath(); g2.ellipse(20,21,12,10,-0.3,0,Math.PI*2); g2.fill();
+  g2.strokeStyle='rgba(120,112,98,0.7)'; g2.lineWidth=0.8; for(let k=0;k<7;k++){ g2.beginPath(); g2.ellipse(20,21,12-k*1.4,10-k*1.2,-0.3+k*0.25,0,Math.PI*2); g2.stroke(); } g2.strokeStyle='rgba(240,236,224,0.8)'; g2.beginPath(); g2.moveTo(30,14); g2.quadraticCurveTo(36,8,33,4); g2.stroke(); g2.restore(); };
+ITEM_ICON.brood_fang=(g2,id,size)=>{ g2.save(); g2.scale(size/40,size/40); g2.fillStyle='#14100e'; g2.beginPath(); g2.moveTo(12,8); g2.quadraticCurveTo(30,10,30,34); g2.quadraticCurveTo(22,20,10,14); g2.closePath(); g2.fill();
+  g2.strokeStyle='rgba(200,190,220,0.5)'; g2.lineWidth=1; g2.beginPath(); g2.moveTo(14,10); g2.quadraticCurveTo(26,13,28,30); g2.stroke(); g2.fillStyle='#8ac040'; g2.beginPath(); g2.arc(30,34,2,0,Math.PI*2); g2.fill(); g2.restore(); };
+
+{ const today=()=>Math.floor(dayClock/DAY_LEN), hsh=s=>{ let h=2166136261; for(const c of s){ h^=c.charCodeAt(0); h=Math.imul(h,16777619); } return h>>>0; };
+  const IL='Ranger Ilvaris';
+  const CAPS={ cap_tamsin:{ name:'Tamsin Rook, a pedlar', kind:'human', room:'sk_2', opts:{gender:'f',skin:2,hair:4,hairColor:3,beard:0,face:1,equip:{head:'hood',torso:'smock',armor:null,hands:null,legs:'trousers',feet:'boots',weapon:null,offhand:null}},
+        free:["<i>A woman tears her way out of the silk, gasping, and grabs your arm so hard it hurts.</i> “Oh gods. Oh gods, the light. How long? No, don't tell me.”","“Tamsin. Tamsin Rook. I sell needles and ribbon on the Elf Road. Sold. Here, this was sewn in my hem, they didn't find it. Take it.”"], gift:'coin', camp:"“I'm never walking that road at dusk again. Never. Thank you. I'll say it every time I see you.”" },
+      cap_grizzik:{ name:'Grizzik, a goblin tinker', kind:'goblin', room:'sk_2', opts:GOBLIN({skin:21,hair:1,equip:{head:null,torso:'shirt',armor:null,weapon:null}}),
+        free:["<i>A goblin pops out of the silk like a cork, spitting threads.</i> “PTAH! Ptah. Big human! You cut Grizzik out! Grizzik was going to be SNACK.”","“Grizzik not forget. Goblins remember who don't eat them. Here, best thing Grizzik owns. Is very shiny. Don't lick it.”"], gift:'brass_buttons', camp:"“Big human! Grizzik telling everybody: this one, DON'T stab. Good human. Smells fine.”" },
+      cap_sariel:{ name:'Sariel Vanthe, an elven scout', kind:'elf', room:'sk_3', opts:ELFO({gender:'f',skin:0,hair:4,hairColor:11,face:2,equip:{head:null,torso:'elf_tunic',armor:null,hands:null,legs:'elf_leggings',feet:'elf_boots',weapon:null,offhand:null,cloak:'elf_cloak'}}),
+        free:["<i>The elf inside is cold and pale, but her eyes are open and clear.</i> “You are not one of Ilvaris's. Then she sent for help. Good. She was right to.”","“I am Sariel. Take this; I won't need it to find my way out. The way out I remember.”"], gift:'mana_potion', camp:"“Ilvaris says I am to rest. I do not rest well. Thank you, all the same.”" },
+      cap_nub:{ name:'Nub, a goblin forager', kind:'goblin', room:'sk_3', opts:GOBLIN({skin:20,hair:3,equip:{head:'hood',torso:'shirt',weapon:null}}),
+        free:["<i>A very small goblin blinks up at you out of the silk and bursts into tears.</i> “Nub was only picking mushrooms! Only mushrooms!”","“You are kind. Kindest thing. Here, mushrooms. Nub's best ones. Nub picked them before the… before.”"], gift:'mushroom', camp:"“Nub found more mushrooms! Outside ones! Not cave ones! You want? No? Nub keep then.”" },
+      cap_corin:{ name:'Corin Ash, an elven scout', kind:'elf', room:'sk_4', opts:ELFO({gender:'m',skin:1,hair:2,hairColor:10,face:1,equip:{head:null,torso:'elf_tunic',armor:null,hands:'gloves',legs:'elf_leggings',feet:'elf_boots',weapon:null,offhand:null}}),
+        free:["<i>The elf is half out of his mind. He thrashes at the silk, then sees you and goes still.</i> “She was going to eat me last. She said so. She talks, did you know? In your head.”","“Corin. I'm Corin. This is moonbell; the elders give it to scouts for luck. You have earned the luck.”"], gift:'moonbell', camp:"“I still hear her when it's quiet. Less, now. Thank you for that.”" },
+      cap_wat:{ name:'Wat Fennick, a woodcutter', kind:'human', room:'sk_4', opts:{gender:'m',skin:1,hair:1,hairColor:5,beard:3,face:2,equip:{head:null,torso:'shirt',armor:'jerkin',hands:'gloves',legs:'trousers',feet:'boots',weapon:null,offhand:null}},
+        free:["<i>A big bearded man rolls out of the cocoon and lies on the stone breathing for a while.</i> “Thought that was it. Thought I'd never see my lass again.”","“Wat Fennick. Owe you my life. Here, it's all I've got on me: wife makes 'em, said they'd keep me safe. Well. They brought you, didn't they?”"], gift:'potion', camp:"“Going home to the lass soon as my legs work. You ever pass Fennick's yard, there's a meal for you. Always.”" } };
+  const freed=()=>CHOICE.silkFreed||(CHOICE.silkFreed=[]);
+  const COC=()=>CHOICE.silkCoc||(CHOICE.silkCoc={});
+  const cocOpen=o=>o.cap ? freed().includes(o.cap) : (COC()[o.cid]!=null && today()-COC()[o.cid]<2);
+  // ── the four caves ──
+  const W=(i,j,s)=>({type:'webs', i, j, noblock:true, s:s||1}), M=(i,j)=>({type:'silkmat', i, j, noblock:true}), Cc=(i,j,id)=>({type:'cocoon', i, j, cid:id}), Cap=(i,j,cap)=>({type:'cocoon', i, j, cap, big:true}), E=(i,j)=>({type:'eggsac', i, j}), Bn=(i,j)=>({type:'bones', i, j, noblock:true}), R=(i,j,fp,v)=>({type:'crag', i, j, fp, v}), Bo=(i,j)=>({type:'boulder', i, j});
+  const ROOMS={
+    sk_1:{ label:'The Silkhollow · The Webbed Mouth', w:12, h:10, entries:{ fromRoad:{i:1,j:5}, fromLarder:{i:10,j:4} },
+      objs:[ {type:'teleporter', i:0, j:5, to:'elfroad', entry:'fromSilk'}, {type:'teleporter', i:11, j:4, to:'sk_2', entry:'fromMouth'}, R(0,0,[3,2],2), R(9,0,[3,2],4), R(0,8,[2,2],1), R(10,8,[2,2],3), Bo(5,0), Bo(6,9), W(3,1,1.1), W(8,1), W(2,7), W(9,7,1.2), M(5,4), M(7,6), Bn(4,6), Bn(8,3), Cc(3,3,'sk_1:a'), Cc(8,6,'sk_1:b'), Cc(6,2,'sk_1:c') ],
+      mobs:[ { name:'Webspinner', type:'spider', i:6, j:5, faction:'silk_sk_1', daily:true, opts:SPIDER({}) }, { name:'Webspinner ', type:'spider', i:8, j:4, faction:'silk_sk_1', daily:true, opts:SPIDER({}) } ] },
+    sk_2:{ label:'The Silkhollow · The Larder', w:14, h:12, entries:{ fromMouth:{i:1,j:6}, fromGallery:{i:7,j:1} },
+      objs:[ {type:'teleporter', i:0, j:6, to:'sk_1', entry:'fromLarder'}, {type:'teleporter', i:7, j:0, to:'sk_3', entry:'fromLarder'}, R(0,0,[3,2],5), R(11,0,[3,2],2), R(0,10,[3,2],3), R(11,10,[3,2],1), Bo(13,5), Bo(5,11),
+        W(3,1), W(10,1,1.3), W(2,9), W(12,8,1.1), W(9,10), M(6,6), M(9,4), M(4,8), Bn(6,9), Bn(10,6), Cc(4,4,'sk_2:a'), Cc(9,8,'sk_2:b'), Cc(11,4,'sk_2:c'), Cc(3,9,'sk_2:d'), Cc(7,3,'sk_2:e'), Cap(11,8,'cap_tamsin'), Cap(4,2,'cap_grizzik') ],
+      mobs:[ { name:'Webspinner', type:'spider', i:7, j:6, faction:'silk_sk_2', daily:true, opts:SPIDER({}) }, { name:'Webspinner ', type:'spider', i:9, j:6, faction:'silk_sk_2', daily:true, opts:SPIDER({}) }, { name:'Spiderling', type:'spider', i:8, j:8, faction:'silk_sk_2', daily:true, hpMul:0.45, opts:SPIDER({size:'ling'}) } ] },
+    sk_3:{ label:'The Silkhollow · The Egg Gallery', w:12, h:12, entries:{ fromLarder:{i:6,j:10}, fromThrone:{i:10,j:6} },
+      objs:[ {type:'teleporter', i:6, j:11, to:'sk_2', entry:'fromGallery'}, {type:'teleporter', i:11, j:6, to:'sk_4', entry:'fromGallery'}, R(0,0,[2,3],4), R(10,0,[2,3],2), R(0,10,[2,2],5), R(10,10,[2,2],3),
+        W(2,1,1.2), W(8,1), W(1,6), W(9,9), E(4,1), E(5,1), E(7,2), E(1,4), E(3,9), E(8,4), M(5,5), M(7,7), Bn(4,6), Cc(3,6,'sk_3:a'), Cc(8,8,'sk_3:b'), Cc(6,3,'sk_3:c'), Cap(2,3,'cap_sariel'), Cap(9,9,'cap_nub') ],
+      mobs:[ { name:'Spiderling', type:'spider', i:5, j:6, faction:'silk_sk_3', daily:true, hpMul:0.45, opts:SPIDER({size:'ling'}) }, { name:'Spiderling ', type:'spider', i:7, j:5, faction:'silk_sk_3', daily:true, hpMul:0.45, opts:SPIDER({size:'ling'}) },
+        { name:'Spiderling  ', type:'spider', i:4, j:4, faction:'silk_sk_3', daily:true, hpMul:0.45, opts:SPIDER({size:'ling'}) }, { name:'Webspinner', type:'spider', i:7, j:7, faction:'silk_sk_3', daily:true, opts:SPIDER({}) } ] },
+    sk_4:{ label:"The Silkhollow · Vessk's Throne", w:14, h:12, entries:{ fromGallery:{i:1,j:6} },
+      objs:[ {type:'teleporter', i:0, j:6, to:'sk_3', entry:'fromThrone'}, R(0,0,[3,2],1), R(0,10,[3,2],4), R(13,4,[1,4],2), Bo(6,0), Bo(7,11),
+        W(4,1,1.4), W(9,1,1.6), W(12,2,1.2), W(3,9,1.1), W(10,10,1.4), M(8,5), M(9,7), M(6,6), Bn(5,4), Bn(10,8), Bn(7,9), E(11,1), E(10,11), Cc(5,8,'sk_4:a'), Cc(6,3,'sk_4:b'), Cap(12,2,'cap_corin'), Cap(12,9,'cap_wat') ],
+      mobs:[] } };
+  Object.entries(ROOMS).forEach(([id,R0])=>{ AREAS[id]=CAVE(R0.label,R0.w,R0.h,()=>R0.objs.map(o=>o.type==='cocoon'&&cocOpen(o)?{...o, type:'cocoon_open'}:{...o}),{ entries:R0.entries, theme:'interior', silk:true,
+      mobs:()=> id==='sk_4' ? [ ...(CHOICE.vesskDead && today()-CHOICE.vesskDead<3 ? [] : [{ name:'Vessk the Broodmother', type:'broodmother', i:9, j:6, faction:'vessk', hpMul:2.4, opts:SPIDER({size:'brood'}) }]),
+          { name:'Spiderling', type:'spider', i:7, j:4, faction:'silk_sk_4', daily:true, hpMul:0.45, opts:SPIDER({size:'ling'}) }, { name:'Spiderling ', type:'spider', i:7, j:8, faction:'silk_sk_4', daily:true, hpMul:0.45, opts:SPIDER({size:'ling'}) } ] : R0.mobs.map(m=>({...m})) });
+    AREA_TIER[id]=3; });
+  if(typeof QUEST_AT!=='undefined') QUEST_AT['Threads in the Silkhollow']='sk_2';
+  // the way in, off the Elf Road
+  wrap('elfroad','objects',l=>[...l,{type:'teleporter', i:9, j:11, to:'sk_1', entry:'fromRoad'}, {type:'webs', i:9, j:10, noblock:true, s:0.9}, {type:'webs', i:8, j:12, noblock:true, s:0.7}]);
+  AREAS.elfroad.entries.fromSilk={i:8,j:11};
+  const CAMP=[[7,14],[8,14],[9,13],[8,15],[9,15],[9,14]];
+  wrap('elfroad','npcs',l=>{ const out=[...l,{ id:'ilvaris', name:IL, i:7, j:12, dir:2, named:true, opts:ELFO({gender:'f',skin:0,hair:5,hairColor:12,face:2,equip:{head:null,torso:'elf_tunic',armor:'jerkin',hands:'gloves',legs:'elf_leggings',feet:'elf_boots',weapon:'bow',offhand:null,cloak:'elf_cloak'}}) }];
+    if(CHOICE.silkQ!=='done' || today()-(CHOICE.silkDoneDay||0)<2) freed().forEach((id,k)=>{ const c=CAPS[id]; if(c && CAMP[k]) out.push({ id, name:c.name, i:CAMP[k][0], j:CAMP[k][1], dir:5, named:true, opts:c.opts }); });
+    return out; });
+  if(!ITEMS.bow) wrap('elfroad','npcs',l=>l.map(n=>n.id==='ilvaris'?{...n, opts:{...n.opts, equip:{...n.opts.equip, weapon:null}}}:n));
+  // ── cocoons: hit one twice and it splits ──
+  const spot=(x,y)=>{ for(let rr=1;rr<4;rr++) for(let a=0;a<8;a++){ const i=Math.round(x+Math.cos(a*0.785)*rr), j=Math.round(y+Math.sin(a*0.785)*rr); if(walkable(i,j) && !(i===player.i&&j===player.j) && !mobs.some(m=>!m.dead&&m.i===i&&m.j===j)) return [i,j]; } return null; };
+  const spawnFoe=(name,type,opts,sp,faction,hpMul)=>{ const hp=Math.round(maxHpOf(opts.equip,FOES[type].base)*(hpMul||1));
+    const m={ id:mobs.length+200, key:name+'@'+dayClock.toFixed(1), name, type, opts, faction, spawn:sp, i:sp[0], j:sp[1], x:sp[0]+0.5, y:sp[1]+0.5, dir:1, hp, maxHp:hp, path:[], moving:false, dead:false, gone:false, fade:1, flash:0, lunge:null, state:'guard', t:0, k:0, wind:1, quick:false, guardDir:'up', ox:0, oy:0, hostile:true };
+    mobs.push(m); try{ FOOLED[areaId+':'+name]=false; }catch(e){} return m; };
+  const LOOT=()=>['spider_silk','spider_silk','potion','mana_potion','antidote','silver_torc','amber_brooch','bone_dice','grave_ring','hood','gloves','boots','elf_boots','silver_spoon'].filter(id=>ITEMS[id]);
+  const give=(id,o)=>{ if(giveQuestItem(id)!==false){ floatText([o.i,o.j],'Found: '+ITEMS[id].name,'#c8d8a0',true); logMsg('Inside, among dry bones and silk: '+ITEMS[id].name.replace(/^An? /,'a ')+'.','#c8d8a0'); } updateHud(); };
+  const openCoc=o=>{ const k=OBJECTS.indexOf(o); if(k>=0) OBJECTS[k]={...o, type:'cocoon_open'}; try{ pzRebuild(); }catch(e){} try{ SND.open && SND.open('crate'); }catch(e){} };
+  const freeCap=o=>{ const c=CAPS[o.cap]; if(!c) return; freed().push(o.cap); if(!CHOICE.silkQ) CHOICE.silkQ='active'; openCoc(o); autosaveSoon(200); try{ SND.fx('quest'); }catch(e){}
+    const sp=spot(o.i,o.j)||[o.i,o.j+1]; NPCS.push({ id:o.cap, name:c.name, i:sp[0], j:sp[1], dir:1, named:true, opts:c.opts, x:sp[0]+0.5, y:sp[1]+0.5 });
+    const gift=c.gift==='coin'?null:ITEMS[c.gift]?c.gift:'potion'; if(c.gift==='coin'){ player.purse+=45; updateHud(); } else giveQuestItem(gift,true);
+    try{ giveXp(25,'freed'); }catch(e){}
+    say(c.name,[...c.free,"<small>("+(c.gift==='coin'?formatCoin(45):ITEMS[gift].name)+")</small> <i>"+(freed().length<6?freed().length+" of six freed.":"That's all six.")+"</i>"],[{label:c.kind==='goblin'?'“Go on, get out of here. Mind the spiders.”':'“Get to the Elf Road. Ranger Ilvaris is waiting there.”', fn:()=>{ closeDialog(); const n=NPCS.findIndex(q=>q.id===o.cap); setTimeout(()=>{ const m=NPCS.findIndex(q=>q.id===o.cap); if(m>=0 && areaId===c.room) NPCS.splice(m,1); },6000); }}]); };
+  const hitCoc=o=>{ if(combat.active) return; if(cocOpen(o)) return;
+    o.hitT=gt; o.hits=(o.hits||0)+1; shake=Math.max(shake,2); floatText([o.i,o.j],o.hits<2?'Thwack':'Rrrip','#e8e0d0');
+    if(o.cap){ if(o.hits<2){ logMsg(CAPS[o.cap].kind==='goblin'?'Something small inside squeals and kicks.':'Something inside moans, and the silk bulges where a hand pushes back.','#d8c8b0'); return; } freeCap(o); return; }
+    if(o.hits<2) return;
+    COC()[o.cid]=today(); autosaveSoon(200); openCoc(o);
+    const r=(hsh(o.cid+':'+today())%100)/100;
+    if(r<0.42){ const L=LOOT(), id=L[hsh(o.cid+'L'+today())%L.length]; give(id,o); if(r<0.12){ const cu=12+hsh(o.cid+'c')%20; player.purse+=cu; updateHud(); floatText([o.i,o.j+1],'+'+formatCoin(cu),'#e8c060'); } }
+    else if(r<0.74){ const n=r<0.6?1:2, fac='silk_hatch_'+areaId+'_'+Math.floor(dayClock*10); for(let k=0;k<n;k++){ const sp=spot(o.i,o.j); if(sp) spawnFoe('Spiderling'+' '.repeat(k+3),'spider',SPIDER({size:'ling'}),sp,fac,0.45); }
+      shake=Math.max(shake,5); logMsg(n>1?'The cocoon bursts and spiderlings pour out of it!':'Something skitters out of the torn silk!','#e08060'); }
+    else logMsg(['Nothing inside but a dried-out deer, light as paper.','Old bones, and a scrap of somebody\'s cloak. Nothing worth taking.','Empty. Whatever was in here was eaten long ago.'][hsh(o.cid+'e')%3],'#b8b0a0'); };
+  onUse(['cocoon'],hitCoc);
+  onUse(['cocoon_open'],o=>pzSay(o.cap?'Torn silk. Whoever was in it is free.':'A split, empty cocoon. Spiders will spin a new one here before long.','#b8b0a0'));
+  Object.assign(NEAR_NAME,{ cocoon:'A silk cocoon', cocoon_open:'A torn cocoon', eggsac:'A cluster of spider eggs', webs:'Cobwebs' });
+  // ── drawing: webs, silk, eggs, cocoons ──
+  OBJ_DRAW.webs=o=>{ const q=P(o.i+0.5,o.j+0.5), s=o.s||1, cx=q.x, cy=q.y-46*s, R=34*s; g.save(); g.strokeStyle='rgba(236,232,222,0.32)'; g.lineWidth=0.8;
+    for(let k=0;k<9;k++){ const a=k/9*Math.PI*2+0.2; g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R*0.9); g.stroke(); }
+    for(let r=5;r<R;r+=4.5*s){ g.beginPath(); for(let k=0;k<=9;k++){ const a=k/9*Math.PI*2+0.2, rr=r*(0.92+0.08*Math.sin(k*2.1)); const px=cx+Math.cos(a)*rr, py=cy+Math.sin(a)*rr*0.9+(k%2?1.2:0); k?g.lineTo(px,py):g.moveTo(px,py); } g.stroke(); }
+    g.strokeStyle='rgba(236,232,222,0.18)'; g.beginPath(); g.moveTo(cx-R,cy+R*0.9); g.lineTo(cx-R*0.3,q.y); g.moveTo(cx+R,cy+R*0.8); g.lineTo(cx+R*0.4,q.y); g.stroke(); g.restore(); };
+  OBJ_DRAW.silkmat=o=>{ const q=P(o.i+0.5,o.j+0.5); g.save(); const gr=g.createRadialGradient(q.x,q.y,2,q.x,q.y,46); gr.addColorStop(0,'rgba(230,226,214,0.42)'); gr.addColorStop(1,'rgba(230,226,214,0)'); g.fillStyle=gr; g.beginPath(); g.ellipse(q.x,q.y,50,24,0,0,Math.PI*2); g.fill();
+    g.strokeStyle='rgba(240,236,226,0.3)'; g.lineWidth=0.7; for(let k=0;k<10;k++){ const a=k*0.63+o.i, b=a+2.2; g.beginPath(); g.moveTo(q.x+Math.cos(a)*40,q.y+Math.sin(a)*18); g.quadraticCurveTo(q.x,q.y-3,q.x+Math.cos(b)*40,q.y+Math.sin(b)*18); g.stroke(); } g.restore(); };
+  OBJ_DRAW.eggsac=o=>{ const q=P(o.i+0.5,o.j+0.5); g.save(); const n=5+(o.i+o.j)%3; for(let k=0;k<n;k++){ const a=k*2.4+o.i, r=k?9+(k%3)*3:0, ex=q.x+Math.cos(a)*r, ey=q.y-8-Math.sin(a)*r*0.4-(k%2)*6;
+      const gr=g.createRadialGradient(ex-2,ey-3,1,ex,ey,8); gr.addColorStop(0,'rgba(255,252,236,0.95)'); gr.addColorStop(0.7,'rgba(214,206,182,0.9)'); gr.addColorStop(1,'rgba(150,140,118,0.85)'); g.fillStyle=gr; g.beginPath(); g.ellipse(ex,ey,7.5,6.5,0,0,Math.PI*2); g.fill();
+      g.fillStyle='rgba(60,50,40,0.35)'; g.beginPath(); g.arc(ex+1,ey+1,1.6+Math.sin(gt*2+k)*0.3,0,Math.PI*2); g.fill(); }
+    g.strokeStyle='rgba(240,236,226,0.45)'; g.lineWidth=0.6; for(let k=0;k<6;k++){ g.beginPath(); g.moveTo(q.x-16+k*6,q.y-2); g.quadraticCurveTo(q.x-8+k*3,q.y-22,q.x+16-k*5,q.y-4); g.stroke(); } g.restore(); };
+  const CAP_LOOK={ human:{skin:'#d8a888'}, elf:{skin:'#f0dcc8', ear:true}, goblin:{skin:'#6a9a48', hand:true} };
+  OBJ_DRAW.cocoon=o=>{ const q=P(o.i+0.5,o.j+0.5), big=o.big?1.3:1, ht=o.hitT!=null?gt-o.hitT:9, shk=ht<0.4?Math.sin(ht*60)*4*(1-ht/0.4):0, wr=o.cap?Math.sin(gt*5+o.i)*Math.max(0,Math.sin(gt*0.9+o.j))*2.2:0, sway=Math.sin(gt*0.8+o.i*1.7)*1.5+shk+wr;
+    const H=48*big, rx=11*big, cx=q.x+sway*0.5, cy=q.y-H/2-4; g.save();
+    g.fillStyle='rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(q.x,q.y,16*big,6,0,0,Math.PI*2); g.fill();
+    g.strokeStyle='rgba(236,232,222,0.4)'; g.lineWidth=0.8; for(let k=-1;k<=1;k++){ g.beginPath(); g.moveTo(cx+k*3,cy-H/2+2); g.lineTo(q.x+k*14+sway,cy-H/2-60); g.stroke(); }   /* hung from the roof */
+    g.translate(cx,cy); g.rotate(sway*0.02);
+    const shape=()=>{ g.beginPath(); g.moveTo(0,-H/2); g.bezierCurveTo(rx*1.25,-H*0.38,rx*1.15,H*0.3,0,H/2); g.bezierCurveTo(-rx*1.15,H*0.3,-rx*1.25,-H*0.38,0,-H/2); g.closePath(); };
+    const gr=g.createLinearGradient(-rx,0,rx,0); gr.addColorStop(0,'#8e887a'); gr.addColorStop(0.35,'#e6e0d0'); gr.addColorStop(0.6,'#d4cdbb'); gr.addColorStop(1,'#7a7468'); shape(); g.fillStyle=gr; g.fill();
+    g.save(); shape(); g.clip();
+    g.strokeStyle='rgba(120,112,98,0.55)'; g.lineWidth=0.9; for(let k=-8;k<10;k++){ const y0=k*H/14; g.beginPath(); g.moveTo(-rx*1.3,y0); g.quadraticCurveTo(0,y0+6+(k%3),rx*1.3,y0-4); g.stroke(); }
+    g.strokeStyle='rgba(255,252,240,0.5)'; g.lineWidth=0.7; for(let k=-7;k<8;k++){ const y0=k*H/12+3; g.beginPath(); g.moveTo(-rx*1.3,y0+5); g.quadraticCurveTo(-2,y0-3,rx*1.3,y0+8); g.stroke(); }
+    if(o.cap){ const L=CAP_LOOK[(CAPS[o.cap]||{}).kind]||CAP_LOOK.human;   /* a face pressed against the silk, an ear, a hand */
+      g.fillStyle=L.skin; g.globalAlpha=0.75; g.beginPath(); g.ellipse(-1,-H*0.3,rx*0.5,rx*0.6,0,0,Math.PI*2); g.fill(); g.globalAlpha=1;
+      g.fillStyle='rgba(40,30,24,0.6)'; g.fillRect(-4,-H*0.32,2,1.4); g.fillRect(1,-H*0.32,2,1.4); g.beginPath(); g.ellipse(-0.5,-H*0.25,1.8,1.2,0,0,Math.PI*2); g.fill();
+      g.strokeStyle='rgba(236,232,222,0.7)'; g.lineWidth=1; for(let k=0;k<4;k++){ g.beginPath(); g.moveTo(-rx,-H*0.36+k*3); g.lineTo(rx,-H*0.33+k*3.4); g.stroke(); } }
+    g.restore();
+    if(o.cap){ const L=CAP_LOOK[(CAPS[o.cap]||{}).kind]||CAP_LOOK.human;
+      if(L.ear){ g.fillStyle=L.skin; g.beginPath(); g.moveTo(rx*0.6,-H*0.33); g.lineTo(rx*1.25,-H*0.42); g.lineTo(rx*0.7,-H*0.26); g.closePath(); g.fill(); g.strokeStyle='rgba(80,60,50,0.5)'; g.lineWidth=0.6; g.stroke(); }
+      if(L.hand){ const t=Math.sin(gt*3+o.j)*2; g.fillStyle=L.skin; g.beginPath(); g.ellipse(-rx*1.05,H*0.02+t,3.2,2.4,0.6,0,Math.PI*2); g.fill(); for(let f=0;f<3;f++){ g.strokeStyle=L.skin; g.lineWidth=1.3; g.beginPath(); g.moveTo(-rx*1.1,H*0.02+t); g.lineTo(-rx*1.1-4-f,H*0.02+t-3+f*2.5); g.stroke(); } }
+      else { g.fillStyle=L.skin; g.globalAlpha=0.85; g.beginPath(); g.ellipse(rx*0.85,H*0.05+Math.sin(gt*2.5)*1.5,2.6,3.4,0,0,Math.PI*2); g.fill(); g.globalAlpha=1; } }
+    shape(); g.strokeStyle='rgba(60,54,46,0.7)'; g.lineWidth=1; g.stroke();
+    g.restore(); };
+  OBJ_DRAW.cocoon_open=o=>{ const q=P(o.i+0.5,o.j+0.5), big=o.big?1.3:1; g.save(); g.fillStyle='rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(q.x,q.y,18*big,6,0,0,Math.PI*2); g.fill();
+    [[-1,-0.3],[1,0.4]].forEach(([s,rot])=>{ g.save(); g.translate(q.x+s*9*big,q.y-5); g.rotate(rot); const gr=g.createLinearGradient(-8,0,8,0); gr.addColorStop(0,'#8a8476'); gr.addColorStop(0.5,'#ddd6c4'); gr.addColorStop(1,'#7a7468'); g.fillStyle=gr;
+      g.beginPath(); g.moveTo(-9*big,0); g.quadraticCurveTo(-7*big,-12*big,0,-14*big); g.lineTo(3,-9*big); g.lineTo(-1,-6*big); g.lineTo(5,-3*big); g.quadraticCurveTo(8*big,2,7*big,4); g.closePath(); g.fill(); g.strokeStyle='rgba(60,54,46,0.6)'; g.lineWidth=0.8; g.stroke(); g.restore(); });
+    g.strokeStyle='rgba(236,232,222,0.4)'; g.lineWidth=0.7; for(let k=0;k<5;k++){ g.beginPath(); g.moveTo(q.x-14+k*7,q.y-4); g.quadraticCurveTo(q.x-6+k*3,q.y-48-k*6,q.x-10+k*8,q.y-80); g.stroke(); } g.restore(); };
+  // ── spiders on the field ──
+  { const _v=victory; victory=function(faction){ const r=_v.apply(this,arguments); try{ if(typeof faction!=='string') return r;
+      if(faction.startsWith('silk_')){ const n=mobs.filter(m=>m.faction===faction && m.dead && (m.type==='spider')).filter(()=>Math.random()<0.55).length; for(let k=0;k<n;k++) giveQuestItem('spider_silk',true); if(n) logMsg('You cut '+(n>1?n+' skeins':'a skein')+' of silk from the dead spiders.','#d8d0c0'); }
+      if(faction==='vessk'){ const first=!CHOICE.vesskSlain; CHOICE.vesskDead=today(); CHOICE.vesskSlain=true; for(let k=0;k<4;k++) giveQuestItem('spider_silk',true); if(first){ giveQuestItem('brood_fang',true); player.purse+=120; updateHud(); try{ giveXp(200,'vessk'); }catch(e){} }
+        banner('Vessk is dead','#e8d8c0',2600); logMsg(first?"The Broodmother's legs fold in on her one by one, and the voice in your head goes quiet. You take a fang the length of your hand.":"The Broodmother is dead again. Another of her brood had already crawled into her place.",'#e8d8c0'); autosaveSoon(200); }
+    }catch(e){} return r; }; }
+  // the Broodmother's lair spits her young at you when you get close
+  // ── Ranger Ilvaris ──
+  TALKERS.ilvaris=()=>{ const n=freed().length, Q=CHOICE.silkQ, back={label:'Back.', fn:()=>TALKERS.ilvaris()};
+    if(Q==='done'){ say(IL,["“The road is quieter for what you did. The scouts drink to you; Sariel even smiles about it, when she thinks no one is looking.”",CHOICE.vesskSlain?"“And Vessk is dead. Something will crawl into her nest in time. Something always does. When it does, I will know whom to send for.”":"“Vessk still lives in the deepest cave. If you kill her, the brood scatters for a while. Bring me proof and I'll see you paid twice.”"],
+      [...(!CHOICE.vesskPaid && hasItem('brood_fang')?[{label:'Show her Vessk\'s fang.', fn:()=>{ CHOICE.vesskPaid=true; player.purse+=200; updateHud(); say(IL,["<i>She turns the fang over, and for a moment she looks very old.</i> “She took eleven of us, over the years. Keep this; it is yours. And this, from the wardens.” <small>("+formatCoin(200)+")</small>"],[bye]); }}]:[]),bye]); return; }
+    if(n>=6){ say(IL,["<i>She counts the faces behind her twice, as if she doesn't trust the first count.</i> “All of them. Elf, human, and the two little green ones who will not stop talking. All of them.”","“The Wardens of Sylvhaven pay their debts. Take this cloak; it was going to be Sariel's, and she insists. And the purse.”"],
+        [{label:'Accept.', fn:()=>{ CHOICE.silkQ='done'; CHOICE.silkDoneDay=today(); player.purse+=300; updateHud(); giveQuestItem(ITEMS.elf_cloak?'elf_cloak':'potion',true); try{ giveXp(250,'silk'); }catch(e){} remember('silk','done',"You freed all six of the Silkhollow's captives. Ranger Ilvaris paid you, and gave you an elven cloak."); banner('Quest complete','#e8d8a8',2000); closeDialog(); }}]); return; }
+    if(Q){ say(IL,["“"+(n?n+" of six out, and alive. ":"")+"The rest are still in there, in the silk. The Larder first, then the Egg Gallery, and the last two in Vessk's own cave.”","“Cut the cocoons that move. The still ones… some hold old bones, some hold her young. Be ready either way.”"],[bye]); return; }
+    say(IL,["<i>An elf in a grey-green cloak is crouched by the cave mouth, an arrow on the string, watching the dark.</i> “Stop there. Don't go in. Not without hearing me.”","“That cave is the Silkhollow. A spider the size of a hay cart nests in it: Vessk, the Broodmother. Two of my scouts went in after a goblin child they heard crying. None of them came out.”","“She doesn't kill them. Not at once. She wraps them and hangs them up to keep. There may be others too: a pedlar went missing on this road, and a woodcutter. Six, perhaps.”"],
+      [{label:'“I\'ll bring them out.”', fn:()=>{ CHOICE.silkQ='active'; remember('silk','asked',"Ranger Ilvaris, on the Elf Road, says six people are wrapped in cocoons in the Silkhollow: two elven scouts, a pedlar, a woodcutter and two goblins. Cut them free."); say(IL,["“Then go with the moon. Cut the cocoons that move; leave the eggs alone if you can. I'll keep the road open behind you.”"],[bye]); }}, {label:'“Not yet.”', fn:closeDialog}]); };
+  Object.keys(CAPS).forEach(id=>{ TALKERS[id]=()=>{ const c=CAPS[id]; say(c.name,[areaId==='elfroad'?c.camp:"“Go, go! I'll find my way out. I know it now.”"],[bye]); }; });
+  { const _h=npcHasNews; npcHasNews=function(n){ if(n && n.id==='ilvaris'){ if(!CHOICE.silkQ) return '!'; if(CHOICE.silkQ!=='done' && freed().length>=6) return '?'; if(CHOICE.silkQ==='done' && !CHOICE.vesskPaid && hasItem('brood_fang')) return '?'; return null; } return _h.apply(this,arguments); }; }
+  JOURNAL.push(['Threads in the Silkhollow', ()=>{ const Q=CHOICE.silkQ, n=freed().length; if(!Q) return null; if(Q==='done') return ['done',"You freed all six captives from the Silkhollow, off the Elf Road. Ranger Ilvaris and the Wardens of Sylvhaven paid you."+(CHOICE.vesskSlain?" You killed Vessk the Broodmother as well.":"")];
+    return ['active', n>=6 ? "All six are free. Return to Ranger Ilvaris by the cave mouth on the Elf Road." : "Free the captives wrapped in cocoons in the Silkhollow, off the Elf Road ("+n+"/6): cut the cocoons that move. Some still ones hide loot, some hide spiders."]; }]);
+  window.SILK_CAPS=CAPS;
 }
 </script>
 </body>

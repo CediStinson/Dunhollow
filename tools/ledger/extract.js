@@ -1,0 +1,52 @@
+const {open}=require('../play.js'); const fs=require('fs');
+const OUT=__dirname+'/out/'; fs.mkdirSync(OUT+'r',{recursive:true});
+(async()=>{ const {page,errors,close}=await open({});
+  const meta=await page.evaluate(()=>{
+    const ids=Object.keys(ITEMS).filter(id=>!/^[tw]_/.test(id));
+    const ORDER=['weapon','offhand','head','torso','armor','cloak','shoulders','hands','legs','feet','neck','special','food','misc'];
+    ids.sort((a,b)=>(ORDER.indexOf(ITEMS[a].slot)-ORDER.indexOf(ITEMS[b].slot)) || (ITEMS[a].name||a).localeCompare(ITEMS[b].name||b));
+    // tooltips, the game's own: hover a fake shop slot
+    const keep=player.opts.equip; player.opts.equip={}; const slot=document.createElement('div'); slot.className='shop-slot'; slot.style.cssText='position:fixed;left:5px;top:5px;width:20px;height:20px'; document.body.appendChild(slot);
+    const tipEl=()=>document.getElementById('item-tip');
+    const recs=ids.map((id,k)=>{ slot.dataset.item=id; let tip=''; try{ slot.dispatchEvent(new PointerEvent('pointerover',{bubbles:true,pointerType:'mouse',clientX:10,clientY:10})); tip=tipEl()?tipEl().innerHTML:''; }catch(e){}
+      const it=ITEMS[id]; let st=null; try{ st=itemStat(id); }catch(e){}
+      const sets=[]; try{ [['EMBER_SET','Emberforged'],['STARFALL_SET','Starfall'],['TIDE_SET','Tidewrack'],['SILK_SET','Silkweave']].forEach(([v,n])=>{ const S=window[v]||eval('typeof '+v+'!=="undefined"?'+v+':null'); if(S && S.includes && S.includes(id)) sets.push(n); }); }catch(e){}
+      return {id, name:it.name||id, slot:it.slot, slotName:(SLOT_NAMES[it.slot]||it.slot), price:PRICES[id]||0, stat:st&&st.short||'', tip, base:it.base||'', sets}; });
+    slot.remove(); player.opts.equip=keep; document.getElementById('item-tip').style.display='none';
+    // the tooltip's own CSS
+    let css=''; for(const sh of document.styleSheets){ try{ for(const r of sh.cssRules){ if(/item-tip/.test(r.selectorText||'')) css+=r.cssText+'\n'; } }catch(e){} }
+    return {recs, css};
+  });
+  console.log('items',meta.recs.length,'tip empty',meta.recs.filter(r=>!r.tip).length);
+  // icon atlas
+  const IC=64, COLS=24;
+  const icon=await page.evaluate(([ids,IC,COLS])=>{ const rows=Math.ceil(ids.length/COLS), cv=document.createElement('canvas'); cv.width=IC*COLS; cv.height=IC*rows; const c=cv.getContext('2d');
+    ids.forEach((id,k)=>{ const ic=document.createElement('canvas'); ic.width=ic.height=40; try{ paintItemArt(ic.getContext('2d'),id,40); }catch(e){} c.imageSmoothingEnabled=true; c.drawImage(ic,(k%COLS)*IC+2,Math.floor(k/COLS)*IC+2,IC-4,IC-4); });
+    return cv.toDataURL('image/png'); },[meta.recs.map(r=>r.id),IC,COLS]);
+  fs.writeFileSync(OUT+'icons.png',Buffer.from(icon.split(',')[1],'base64'));
+  // renders: wearables, 16 views each, 12 items per sheet
+  const WEAR=new Set(['weapon','offhand','head','torso','armor','cloak','shoulders','hands','legs','feet','neck','special']);
+  const wear=meta.recs.filter(r=>WEAR.has(r.slot)); const CW=130, CH=190, S=1.65, PER=12; let sheet=0;
+  for(let i=0;i<wear.length;i+=PER){ const chunk=wear.slice(i,i+PER).map(r=>[r.id,r.slot]);
+    const url=await page.evaluate(([chunk,CW,CH,S])=>{ const cv=document.createElement('canvas'); cv.width=CW*16; cv.height=CH*chunk.length; const c=cv.getContext('2d');
+      chunk.forEach(([id,slot],r)=>{ ['f','m'].forEach((g,gi)=>{ for(let d=0;d<8;d++){ const eq={head:null,torso:null,armor:null,cloak:null,shoulders:null,hands:null,legs:null,feet:null,weapon:null,offhand:null,neck:null,special:null}; eq[slot]=id;
+        c.save(); c.beginPath(); c.rect((gi*8+d)*CW,r*CH,CW,CH); c.clip(); c.translate((gi*8+d)*CW+CW/2,r*CH+CH-8); c.scale(S,S);
+        try{ drawChar(c,0,0,{gender:g,race:'human',skin:2,hair:1,hairColor:4,beard:g==='m'?1:0,face:0,equip:eq},0,d); }catch(e){} c.restore(); } }); });
+      return cv.toDataURL('image/webp',0.88); },[chunk,CW,CH,S]);
+    fs.writeFileSync(OUT+'r/s'+sheet+'.webp',Buffer.from(url.split(',')[1],'base64'));
+    wear.slice(i,i+PER).forEach((r,k)=>{ r.sheet=sheet; r.row=k; }); sheet++; }
+  // sets: the game's own (with their bonus), then matching outfits from outfits.json
+  const SRC=fs.readFileSync(__dirname+'/../../index.html','utf8'), bonus={};
+  for(const m of SRC.matchAll(/\[typeof (\w+_SET)!=='undefined'&&\1,(?:'([^']+)'|"([^"]+)"),'([^']+)'\]/g)) if(!bonus[m[1]]) bonus[m[1]]={name:m[2]||m[3], text:m[4]};
+  const formal=await page.evaluate(names=>names.map(n=>{ try{ return [n, eval(n).slice()]; }catch(e){ return [n,null]; } }).filter(x=>x[1]), Object.keys(bonus));
+  const SETS=[...formal.map(([n,ids])=>({key:n, name:bonus[n].name, bonus:bonus[n].text, ids, formal:true})), ...JSON.parse(fs.readFileSync(__dirname+'/outfits.json','utf8')).map(o=>({key:o.name, name:o.name, bonus:o.note, ids:o.ids, formal:false}))];
+  const setUrl=await page.evaluate(([SETS,CW,CH,S])=>{ const cv=document.createElement('canvas'); cv.width=CW*4; cv.height=CH*SETS.length; const c=cv.getContext('2d');
+    SETS.forEach((st,r)=>{ const eq={head:null,torso:null,armor:null,cloak:null,shoulders:null,hands:null,legs:null,feet:null,weapon:null,offhand:null,neck:null,special:null};
+      st.ids.forEach(id=>{ const sl=ITEMS[id]&&ITEMS[id].slot; if(sl && sl in eq && !eq[sl]) eq[sl]=id; });
+      [['f',0],['f',1],['m',0],['m',1]].forEach(([g,d],k)=>{ c.save(); c.beginPath(); c.rect(k*CW,r*CH,CW,CH); c.clip(); c.translate(k*CW+CW/2,r*CH+CH-8); c.scale(S,S);
+        try{ drawChar(c,0,0,{gender:g,race:'human',skin:2,hair:1,hairColor:4,beard:g==='m'?1:0,face:0,equip:eq},0,d); }catch(e){} c.restore(); }); });
+    return cv.toDataURL('image/webp',0.88); },[SETS,CW,CH,S]);
+  fs.writeFileSync(OUT+'sets.webp',Buffer.from(setUrl.split(',')[1],'base64'));
+  const data={sets:SETS, generated:new Date().toISOString().slice(0,10), iconSize:IC, iconCols:COLS, cell:[CW,CH], items:meta.recs.map((r,k)=>({...r, icon:k}))};
+  fs.writeFileSync(OUT+'items.json',JSON.stringify(data)); fs.writeFileSync(OUT+'tip.css',meta.css);
+  console.log('sheets',sheet,'errors',errors.slice(0,3)); await close(); })();

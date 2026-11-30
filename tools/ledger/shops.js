@@ -1,0 +1,18 @@
+const {open}=require('../play.js'); const fs=require('fs');
+(async()=>{ const {page,close}=await open({});
+  const r=await page.evaluate(()=>{
+    const SHOPS={}; let curTalker=null, curName=null;
+    const rec=(who,ids)=>{ if(!Array.isArray(ids)) return; const k=String(who); (SHOPS[k]=SHOPS[k]||{talker:curTalker,ids:new Set()}); ids.forEach(i=>{ if(typeof i==='string') SHOPS[k].ids.add(i); }); };
+    const _ts=todaysStock; todaysStock=function(who,pool,n){ try{ rec('@'+who,pool); }catch(e){} const o=pool.slice(); o.key=who; return o; };
+    const _sf=shopFrom; shopFrom=function(who,stock){ try{ rec(who,stock); }catch(e){} return; };
+    // area of each talker
+    const where={}; for(const a in AREAS){ try{ const L=typeof AREAS[a].npcs==='function'?AREAS[a].npcs():AREAS[a].npcs; (L||[]).forEach(n=>{ if(n&&n.id&&!where[n.id]) where[n.id]={area:AREAS[a].label||a, name:n.name}; }); }catch(e){} }
+    const RX=/buy|wares|shop|trade|show me|look at|what have you|browse|stock|sell|goods|work|order|commission|draught|food|bread|cloth|fit|tailor|weave|forge|smith|cut|silk|armour|armor|weapons?|gear|make/i;
+    let queue=[];
+    const _sd=showDialog; showDialog=function(name,text,opts){ curName=name; (Array.isArray(opts)?opts:[]).forEach(o=>{ if(o && typeof o.fn==='function' && RX.test(o.label||'')) queue.push(o.fn); }); };
+    const extra=['adaFarmTalk', 'adaTalk', 'aerwenTalk', 'aldoTalk', 'apprenticeTalk', 'bardTalk', 'baronTalk', 'berthaTalk', 'bladeTalk', 'brakkaTalk', 'bramTalk', 'bulgaTalk', 'calandorGraveTalk', 'calandorTalk', 'carterTalk', 'coleTalk', 'collTalk', 'crabanTalk', 'crateTalk', 'crierTalk', 'crownClerkTalk', 'dallaTalk', 'deepTalk', 'denTalk', 'diggerTalk', 'drakeTalk', 'drunkTalk', 'dwarfTalk', 'elderTalk', 'ellinTalk', 'elowenTalk', 'envoyTalk', 'faelanGateTalk', 'faelanTalk', 'ferrantTalk', 'gerdTalk', 'gislaTalk', 'gormTalk', 'graneTalk', 'gretaTalk', 'grocerTalk', 'guardTalk', 'gunnarTalk', 'halTalk', 'hallGuardTalk', 'halvardTalk', 'harlTalk', 'heraldTalk', 'hildeTalk', 'holtTalk', 'hunterTalk', 'ilkaTalk', 'isoldeTalk', 'kguardTalk', 'ledgerTalk', 'liraelTalk', 'maelisTalk', 'mageTalk', 'magistrateTalk', 'maraPitsTalk', 'maraTalk', 'mguardTalk', 'miraTalk', 'moonTalk', 'mootTalk', 'morraTalk', 'mwTalk', 'nimLowTalk', 'nimTalk', 'nimueTalk', 'nitchTalk', 'orvellTalk', 'owAditTalk', 'petitionerTalk', 'pilgrimTalk', 'pimTalk', 'planterTalk', 'poolTalk', 'priestTalk', 'priestessTalk', 'pupAdoptTalk', 'pupDeliverTalk', 'roadManTalk', 'rulerTalk', 'ruvinSeaTalk', 'ruvinTalk', 'scribeTalk', 'secretWayTalk', 'seedTalk', 'sellaTalk', 'shadeTalk', 'singerTalk', 'smithTalk', 'snagTalk', 'spicerTalk', 'stewardTalk', 'strangerTalk', 'strippedTalk', 'succTalk', 'surveyorTalk', 'tailorTalk', 'tamTalk', 'temperTalk', 'tessalyTalk', 'testGobTalk', 'thaneTalk', 'thugTalk', 'tirnelTalk', 'tobbPubTalk', 'tollTalk', 'tomasTalk', 'traderTalk', 'trainTalk', 'tuckTalk', 'ullaTalk', 'vennTalk', 'vesnaTalk', 'vossTalk', 'wardenTalk', 'weaveTalk', 'wennaTalk', 'yseldeTalk']; const talkers=[...Object.keys(TALKERS).filter(t=>t!=='testgob')];
+    [...talkers,...extra].forEach(t=>{ curTalker=t; queue=[]; try{ (TALKERS[t]||eval(t))(); }catch(e){} let n=0; while(queue.length && n<25){ const f=queue.shift(); n++; try{ f(); }catch(e){} } });
+    showDialog=_sd; shopFrom=_sf; todaysStock=_ts;
+    const out={}; for(const k in SHOPS) out[k]={talker:SHOPS[k].talker, where:where[SHOPS[k].talker]||null, ids:[...SHOPS[k].ids]};
+    return out; });
+  fs.writeFileSync(__dirname+'/out/shops.json',JSON.stringify(r,null,1)); console.log(Object.keys(r).length, Object.entries(r).map(([k,v])=>k+'('+v.talker+','+(v.where&&v.where.area)+'):'+v.ids.length).join('\n')); await close(); })();

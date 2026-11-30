@@ -1,0 +1,136 @@
+<title>Dunhollow Item Ledger</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* Layout: a filter rail over a dense grid of inventory tiles; picking one opens its ledger entry (game tooltip + 16 renders) beside or below. One look, lantern-lit leather, like the game's own UI. */
+:root{
+  --bg:#17120c; --panel:#211a12; --tile:#2b2218; --line:#4a3a24; --ink:#efdcae; --dim:#a8916a; --gold:#e3b866; --leaf:#9ad08a;
+  --display:"Cormorant Garamond",Georgia,serif; --body:Inter,system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+  color-scheme:dark;
+}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+h1{font-family:var(--display);font-weight:700;font-size:2.1rem;margin:0;color:var(--gold);letter-spacing:.01em;text-wrap:balance}
+.sub{color:var(--dim);margin:.2rem 0 1rem;font-size:.9rem}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+#q{flex:1 1 240px;min-width:0;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:9px 12px;font:inherit}
+#q:focus,button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chip{background:var(--panel);border:1px solid var(--line);color:var(--dim);border-radius:999px;padding:4px 11px;font:500 12px var(--body);cursor:pointer}
+.chip b{font-weight:500;color:var(--ink);opacity:.6;margin-left:4px;font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#1a1208}
+.chip[aria-pressed="true"] b{color:#1a1208}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px);gap:18px;align-items:start}
+@media (max-width:980px){ .wrap{grid-template-columns:minmax(0,1fr)} #detail{position:fixed;inset:auto 0 0 0;top:auto;max-height:78vh;border-radius:12px 12px 0 0;z-index:20;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));box-shadow:0 -10px 30px rgba(0,0,0,.6)} #detail.closed{display:none} .grid{padding-bottom:20px} }
+#close{display:none} @media (max-width:980px){ #close{display:inline-block;margin-left:auto} }
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px}
+.it{display:flex;gap:10px;align-items:center;background:var(--tile);border:1px solid var(--line);border-radius:6px;padding:6px 8px;cursor:pointer;text-align:left;color:inherit;font:inherit;min-width:0}
+.it:hover{border-color:#8a6a3a}
+.it[aria-current="true"]{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+.ic{flex:none;width:48px;height:48px;border-radius:4px;background-color:#3a3022;background-repeat:no-repeat;box-shadow:inset 0 0 0 1px #6a5430}
+.it .t{min-width:0}
+.it .n{font-size:13px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+.it .i{font:11px var(--mono);color:var(--dim);overflow-wrap:anywhere}
+.it .s{font-size:11px;color:var(--leaf)}
+#detail{position:sticky;top:max(12px,env(safe-area-inset-top,0px));max-height:calc(100vh - 24px);overflow-y:auto;overscroll-behavior:contain;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+.dh{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.dh .ic{width:72px;height:72px}
+.dh h2{font-family:var(--display);font-size:1.6rem;margin:0;line-height:1.1;color:var(--gold)}
+.idrow{display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap}
+code{font:12px var(--mono);background:#120d08;border:1px solid var(--line);border-radius:4px;padding:2px 6px;color:var(--ink);user-select:all}
+.copy{background:none;border:1px solid var(--line);color:var(--dim);border-radius:4px;padding:2px 8px;font:11px var(--body);cursor:pointer}
+.meta{font-size:12px;color:var(--dim);margin-top:4px}
+.cols{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}.cols>div{min-width:0}
+.src{flex:1 1 200px;background:#1a140d;border:1px solid var(--line);border-radius:7px;padding:8px 12px;font-size:13px;line-height:1.45}
+.src ul{margin:0;padding-left:18px}.src li+li{margin-top:4px}
+/* the game's own tooltip, as it looks in the inventory */
+.itip{min-width:150px;max-width:260px;padding:8px 10px;border-radius:7px;background:rgba(24,16,8,0.96);border:1px solid #8a6a3a;color:#f0dca0;font:12px Georgia,serif;box-shadow:0 4px 14px rgba(0,0,0,0.6)}
+.itip b{display:block;font-size:13px;color:#ffe2a0;margin-bottom:2px}.itip i{display:block;color:#a88a5a;font-size:11px;margin-bottom:5px}
+.itip .r{display:flex;justify-content:space-between;gap:12px}.itip .r span{color:#9ad08a}.itip small{color:#a8a08a}
+.itip .fl{color:#e0cc98;font-style:italic;line-height:1.35;margin-bottom:5px}
+.itip .fl.lore{color:#8a8274;font-size:11px;margin:6px 0 2px;padding-top:5px;border-top:1px solid rgba(138,106,58,0.3)}
+.itip .up{color:#7ad07a;font-size:10px}.itip .dn{color:#e07060;font-size:10px}
+.lbl{font:600 11px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:16px 0 6px}
+.views{overflow-x:auto;padding-bottom:4px}
+.vrow{display:grid;grid-template-columns:repeat(8,65px);gap:2px;margin-bottom:6px}
+.v{width:65px;height:95px;background-repeat:no-repeat;background-color:#2b2218;border-radius:4px;position:relative}
+.v span{position:absolute;left:3px;top:2px;font:10px var(--mono);color:var(--dim)}
+.big .vrow{grid-template-columns:repeat(8,130px)} .big .v{width:130px;height:190px}
+.none{color:var(--dim);font-size:13px;font-style:italic}
+.empty{color:var(--dim);padding:24px 0}
+.setlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:10px}
+.set{background:var(--tile);border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+.set h3{font-family:var(--display);font-size:1.35rem;margin:0;color:var(--gold)}
+.set .tag{display:inline-block;font:600 10px var(--body);letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:999px;margin-left:6px;vertical-align:3px}
+.tag.bonus{background:var(--gold);color:#1a1208}.tag.look{border:1px solid var(--line);color:var(--dim)}
+.set p{margin:4px 0 8px;font-size:13px;color:var(--ink);opacity:.85;line-height:1.4}
+.set .sr{display:flex;gap:2px;overflow-x:auto;margin-bottom:8px}
+.set .sr .v{flex:none}
+.pieces{display:flex;flex-wrap:wrap;gap:4px}
+.pc{background:#3a3022;border:1px solid #6a5430;border-radius:4px;width:44px;height:44px;padding:0;cursor:pointer;background-repeat:no-repeat}
+.pc:hover,.pc:focus-visible{border-color:var(--gold)}
+.partof{font-size:12px;color:var(--dim);margin-top:4px}.partof button{background:none;border:0;color:var(--gold);font:inherit;cursor:pointer;padding:0;text-decoration:underline}
+@media (prefers-reduced-motion:no-preference){ .it{transition:border-color .12s} }
+</style>
+
+<h1>Dunhollow Item Ledger</h1>
+<p class="sub" id="sub">Every item in the game: inventory icon, internal id, the in-game tooltip, how to get it, and renders in all eight directions on her and him.</p>
+<div class="bar"><input id="q" type="search" placeholder="Search name, id, slot, tooltip or where to get it" aria-label="Search items" autocomplete="off"></div>
+<div class="chips" id="chips"></div>
+<div class="wrap">
+  <div><div class="grid" id="grid"></div><p class="empty" id="empty" hidden>No item matches that search.</p></div>
+  <aside id="detail" aria-live="polite"></aside>
+</div>
+
+<script>
+const DIRS=['S','SE','E','NE','N','NW','W','SW'];
+let D=null, slot='all', cur=null, big=false;
+try{ big=localStorage.getItem('ledger.big')==='1'; }catch(e){}
+const $=s=>document.querySelector(s);
+const iconStyle=(k,px)=>{ const s=px/D.iconSize, c=D.iconCols; return `background-image:url(icons.png);background-size:${c*D.iconSize*s}px auto;background-position:-${(k%c)*D.iconSize*s}px -${Math.floor(k/c)*D.iconSize*s}px`; };
+const esc=t=>String(t).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const plain=h=>{ const d=document.createElement('div'); d.innerHTML=h; return d.textContent.toLowerCase(); };
+const hashOf=id=>'item-'+id.replace(/_/g,'-');
+fetch('items.json').then(r=>r.json()).then(j=>{ D=j;
+  D.items.forEach(i=>i._s=(i.name+' '+i.id+' '+i.slotName+' '+(i.sets||[]).join(' ')+' '+plain(i.tip)+' '+(i.src||[]).join(' ')).toLowerCase());
+  $('#sub').textContent=`${D.items.length} items. Icon, internal id, in-game tooltip, how to get it, and renders in all eight directions on her and him (worn alone, nothing else on). Built from the game on ${D.generated}.`;
+  const counts={}; D.items.forEach(i=>counts[i.slot]=(counts[i.slot]||0)+1);
+  const slots=[['sets','Sets',D.sets.length],['all','All',D.items.length],...[...new Set(D.items.map(i=>i.slot))].map(s=>[s,D.items.find(i=>i.slot===s).slotName,counts[s]])];
+  $('#chips').innerHTML=slots.map(([s,n,c])=>`<button class="chip" data-s="${s}" aria-pressed="${s==='all'}">${esc(n)}<b>${c}</b></button>`).join('');
+  $('#chips').onclick=e=>{ const b=e.target.closest('.chip'); if(!b) return; slot=b.dataset.s; document.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b)); render(); };
+  $('#q').oninput=render; render(); route(); addEventListener('hashchange',route);
+  D.setOf={}; D.sets.forEach((st,r)=>{ st.row=r; st.ids.forEach(id=>(D.setOf[id]=D.setOf[id]||[]).push(st)); });
+}).catch(()=>{ $('#grid').innerHTML='<p class="empty">The item list did not load. Reload the page to try again.</p>'; });
+function render(){ const q=$('#q').value.trim().toLowerCase(), parts=q.split(/\s+/).filter(Boolean);
+  if(slot==='sets'){ renderSets(parts); return; }
+  const L=D.items.filter(i=>(slot==='all'||i.slot===slot) && parts.every(p=>i._s.includes(p)));
+  $('#empty').hidden=L.length>0;
+  $('#grid').innerHTML=L.map(i=>`<button class="it" data-id="${i.id}" aria-current="${cur&&cur.id===i.id}"><span class="ic" style="${iconStyle(i.icon,48)}"></span><span class="t"><span class="n">${esc(i.name)}</span><br><span class="i">${i.id}</span>${i.stat?`<br><span class="s">${esc(i.stat)}</span>`:''}</span></button>`).join('');
+  if(!cur && L.length){ show(L[0],false); if(innerWidth<=980) $('#detail').classList.add('closed'); } }
+function renderSets(parts){ const byId=Object.fromEntries(D.items.map(i=>[i.id,i]));
+  const L=D.sets.filter(st=>parts.every(p=>(st.name+' '+st.bonus+' '+st.ids.map(id=>byId[id]?byId[id].name+' '+id:id).join(' ')).toLowerCase().includes(p)));
+  $('#empty').hidden=L.length>0; const [W,H]=D.cell, k=0.5;
+  $('#grid').innerHTML='<div class="setlist" style="grid-column:1/-1">'+L.map(st=>`<section class="set"><h3>${esc(st.name)}<span class="tag ${st.formal?'bonus':'look'}">${st.formal?'Set bonus':'Matching look'}</span></h3>
+    <p>${st.formal?'<b>4 pieces:</b> ':''}${esc(st.bonus)}</p>
+    <div class="sr">${['Her S','Her SE','Him S','Him SE'].map((lb,c)=>`<div class="v" title="${lb}" style="background-image:url(sets.webp);background-size:${W*4*k}px auto;background-position:-${c*W*k}px -${st.row*H*k}px"><span>${lb}</span></div>`).join('')}</div>
+    <div class="pieces">${st.ids.filter(id=>byId[id]).map(id=>`<button class="pc" data-id="${id}" title="${esc(byId[id].name)}" aria-label="${esc(byId[id].name)}" style="${iconStyle(byId[id].icon,42)}"></button>`).join('')}</div></section>`).join('')+'</div>'; }
+$('#grid').onclick=e=>{ const pc=e.target.closest('.pc'); if(pc){ show(D.items.find(i=>i.id===pc.dataset.id),true); return; } const b=e.target.closest('.it'); if(!b) return; const it=D.items.find(i=>i.id===b.dataset.id); show(it,true); };
+function route(){ const h=location.hash.slice(1); if(!h.startsWith('item-')) return; const it=D.items.find(i=>hashOf(i.id)===h); if(it) show(it,false); }
+function views(it){ if(it.sheet===undefined) return '<p class="none">Not worn, so there is nothing to render on the body.</p>';
+  const [W,H]=D.cell, k=big?1:0.5, url=`r/s${it.sheet}.webp`;
+  const row=(g,label)=>`<div class="lbl">${label}</div><div class="vrow">`+DIRS.map((d,i)=>`<div class="v" title="${label}, facing ${d}" style="background-image:url(${url});background-size:${W*16*k}px auto;background-position:-${(g*8+i)*W*k}px -${it.row*H*k}px"><span>${d}</span></div>`).join('')+'</div>';
+  return `<div class="views${big?' big':''}">${row(0,'Her')}${row(1,'Him')}</div>`; }
+function show(it,push){ cur=it; $('#detail').classList.remove('closed'); document.querySelectorAll('.it').forEach(b=>b.setAttribute('aria-current',b.dataset.id===it.id));
+  if(push && location.hash.slice(1)!==hashOf(it.id)) history.replaceState(null,'','#'+hashOf(it.id));
+  $('#detail').innerHTML=`<div class="dh"><span class="ic" style="${iconStyle(it.icon,72)}"></span><div style="min-width:0;flex:1">
+    <h2>${esc(it.name)}</h2><div class="idrow"><code>${it.id}</code><button class="copy" id="cp">Copy id</button><button class="copy" id="close">Close</button></div>
+    <div class="meta">${esc(it.slotName)}${it.base?` · drawn as <code>${esc(it.base)}</code>`:''} · ${it.price?it.price+'c in shops':'not sold'}</div>${(D.setOf[it.id]||[]).length?`<div class="partof">Part of ${D.setOf[it.id].map(st=>`<button data-set="${esc(st.name)}">${esc(st.name)}</button>`).join(', ')}</div>`:''}</div></div>
+    <div class="cols"><div><div class="lbl">In-game tooltip</div><div class="itip">${it.tip}</div></div><div style="flex:1 1 200px"><div class="lbl">How to get it</div><div class="src"><ul>${(it.src||[]).map(t=>'<li>'+esc(t)+'</li>').join('')}</ul></div></div></div>
+    ${it.sheet!==undefined?`<div class="lbl" style="display:flex;justify-content:space-between;align-items:center">Renders<button class="copy" id="sz">${big?'Smaller':'Full size'}</button></div>`:'<div class="lbl">Renders</div>'}${views(it)}`;
+  $('#cp').onclick=()=>{ const done=()=>{ $('#cp').textContent='Copied'; setTimeout(()=>{ const b=$('#cp'); if(b) b.textContent='Copy id'; },1200); };
+    try{ navigator.clipboard.writeText(it.id).then(done,()=>sel()); }catch(e){ sel(); } };
+  const sel=()=>{ const r=document.createRange(); r.selectNodeContents($('#detail code')); const s=getSelection(); s.removeAllRanges(); s.addRange(r); };
+  $('#detail').querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{ slot='sets'; document.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x.dataset.s==='sets')); $('#q').value=b.dataset.set; render(); });
+  $('#close').onclick=()=>$('#detail').classList.add('closed');
+  const sz=$('#sz'); if(sz) sz.onclick=()=>{ big=!big; try{ localStorage.setItem('ledger.big',big?'1':'0'); }catch(e){} show(cur,false); };
+  $('#detail').scrollTop=0; }
+</script>

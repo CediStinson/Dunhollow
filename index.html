@@ -17329,7 +17329,7 @@ function itemStatLines(id){ const L=[]; const st=ITEM_STATS[id]||{};
   if(st.ap) L.push(['Attack power','+'+st.ap]);
   if(st.aspd) L.push(['Swing speed','+'+st.aspd+'%']);
   { const SETS=[[typeof RUNE_SET!=='undefined'&&RUNE_SET,'Forge-Heat','every third blow you land bursts with fire for extra damage'],[typeof MAGISTER_SET!=='undefined'&&MAGISTER_SET,"The Magister's Economy",'every third spell you cast costs no mana'],
-      [typeof STARFALL_SET!=='undefined'&&STARFALL_SET,'Starfall','one spell in four strikes twice, the second for half'],[typeof SILK_SET!=='undefined'&&SILK_SET,'Silkstep','one blow in seven slides off you, and one of your hits in three envenoms the foe: the poison grows with spell power, agility and attack power'],[typeof EMBER_SET!=='undefined'&&EMBER_SET,'Kindled','your spells set foes burning, and a foe that strikes you is sometimes lashed by flame'],[typeof TIDE_SET!=='undefined'&&TIDE_SET,'Boarding Party','a perfect parry is followed at once by a free cut of your blade']];
+      [typeof STARFALL_SET!=='undefined'&&STARFALL_SET,'Starfall','one spell in four strikes twice, the second for half'],[typeof SILK_SET!=='undefined'&&SILK_SET,'Silkstep','one blow in ten slides off you, and one of your hits in three envenoms the foe for '+(typeof silkVenomDmg==='function'?silkVenomDmg():2)+' a second over 5 seconds (it grows with spell power, agility and attack power; the dead and the made do not feel it)'],[typeof EMBER_SET!=='undefined'&&EMBER_SET,'Kindled','your spells set foes burning, and a foe that strikes you is sometimes lashed by flame'],[typeof TIDE_SET!=='undefined'&&TIDE_SET,'Boarding Party','a perfect parry is followed at once by a free cut of your blade']];
     SETS.forEach(([S,nm,txt])=>{ if(!S || !S.includes(unWoven(id))) return; const n=typeof setCount==='function'?setCount(S):0, on=n>=Math.min(4,S.length);   // how many you have on, and whether it is awake
       L.push([nm+' (any four pieces)', txt+(on?' <span style="color:#e8a040">✦ active</span>':' <small>('+n+' of 4 worn)</small>')]); }); }
   if(id==='duel_boots') L.push(['Riposte Step','after you dodge a blow, your next strike within 2 seconds lands 40% harder']);
@@ -22087,6 +22087,7 @@ var ITEM_LORE={
   fishing_rod:"Hazel rod, horsehair line, a bent iron hook. Find quiet water and be patient.",
   old_boot:"An old boot, full of water and a very surprised frog. Nobody wants it."
 };
+var ITEM_DESC=ITEM_LORE;   // later modules write descriptions into ITEM_DESC: they are the same table, so the tooltip shows them
 // ── quest zero for both kinds of magic: the wood for your first staff ──
 Object.assign(ITEMS,{ storm_limb:{ name:'A Limb of Storm-Oak', slot:'misc', title:"A limb from the great oak that lightning split on the Fen Causeway. The wood is black along one side and smells of hot stone. Magister Orvell will cut a staff from it." },
   blackthorn_stave:{ name:'A Blackthorn Stave', slot:'misc', title:"Cut at night from the blackthorn that grew where Edric died. The thorns are long and the bark is cold. Vesna will make it into a staff." } });
@@ -34204,7 +34205,7 @@ ITEM_ICON.brood_fang=(g2,id,size)=>{ g2.save(); g2.scale(size/40,size/40); g2.fi
     const solid=new Set(), keepsWay=(i,j)=>{ solid.add(i+','+j); const ex=Object.keys(r.ex), S=ucEdge(r,ex[0]), seen=new Set([S.join(',')]), Q=[S];
       while(Q.length){ const [a,b]=Q.shift(); [[1,0],[-1,0],[0,1],[0,-1]].forEach(([c,e])=>{ const x=a+c, y=b+e, k=x+','+y; if(x<0||y<0||x>=r.w||y>=r.h||seen.has(k)||solid.has(k)) return; seen.add(k); Q.push([x,y]); }); }
       const near=(x,y)=>[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]].some(([c,e])=>seen.has((x+c)+','+(y+e)));
-      const ok=ex.every(d=>seen.has(ucEdge(r,d).join(','))) && W.every(([x,y])=>solid.has(x+','+y)||seen.has(x+','+y)) && near(i,j) && out.every(o=>o.type!=='cocoon' || near(o.i,o.j)); if(!ok) solid.delete(i+','+j); return ok; };
+      const ok=ex.every(d=>seen.has(ucEdge(r,d).join(','))) && W.every(([x,y])=>solid.has(x+','+y)||seen.has(x+','+y)) && near(i,j) && out.every(o=>!['cocoon','threadtablet','spideridol','webaltar','offerbowl','pickup','frostaltar','icepillar'].includes(o.type) || [[1,0],[-1,0],[0,1],[0,-1]].some(([c,e])=>seen.has((o.i+c)+','+(o.j+e)))); if(!ok) solid.delete(i+','+j); return ok; };
     const spot=(pref)=>{ const L=W.slice().reverse().filter(([i,j])=>free(i,j) && (pref?pref(i,j):true)); for(const s of L){ if(keepsWay(s[0],s[1])){ take(...s); return s; } } return null; };
     // webs on the back walls, silk underfoot, the old dead
     W.forEach(([i,j])=>{ if(!free(i,j)) return; const hv=hn(i*13+seed,j*29+r.Y);
@@ -34230,7 +34231,7 @@ ITEM_ICON.brood_fang=(g2,id,size)=>{ g2.save(); g2.scale(size/40,size/40); g2.fi
     // rock where the cave pinches in, in the wide caves
     if(r.square || r.kind==='vault'){ [[0,0],[r.w-1,r.h-1]].forEach(([i,j],k)=>{ if(free(i,j) && keepsWay(i,j)){ out.push({type:'boulder', i, j}); take(i,j); } }); }
     // dead ends: what an earlier victim dropped
-    if(r.kind==='end'){ const s=spot(); if(s){ const key=r.id+':'+s[0]+','+s[1]; if(!collectedPickups.has(key)) out.push({type:'pickup', i:s[0], j:s[1], item:SK_LOOT[(r.X*7+r.Y*3+seed)%SK_LOOT.length]}); } }
+    if(r.kind==='end'){ const s=spot(); if(s){ const key=r.id+':'+s[0]+','+s[1]; if(!collectedPickups.has(key)) out.push({type:'pickup', i:s[0], j:s[1], item:silkGearPick(key)||SK_LOOT[(r.X*7+r.Y*3+seed)%SK_LOOT.length]}); } }
     return out.map(o=>o.type==='cocoon'&&cocOpen(o)?{...o, type:'cocoon_open'}:o); };
   const skMobs=r=>{ const list=[], h=r.hs, deep=r.q==='deep', fac='silk_'+r.id;
     if(r.id===skId(5,2)){ if(!(CHOICE.vesskDead && today()-CHOICE.vesskDead<(CHOICE.ysthra==='broken'?7:3))) list.push({ name:'Vessk the Broodmother', type:'broodmother', faction:'vessk', hpMul:2.4, opts:SPIDER({size:'brood'}) });
@@ -34280,9 +34281,9 @@ ITEM_ICON.brood_fang=(g2,id,size)=>{ g2.save(); g2.scale(size/40,size/40); g2.fi
     if(o.hits<2) return;
     COC()[o.cid]=today(); autosaveSoon(200); openCoc(o);
     const r=(hsh(o.cid+':'+today())%100)/100;
-    if(r<0.42){ const L=LOOT(), id=L[hsh(o.cid+'L'+today())%L.length]; give(id,o); if(r<0.12){ const cu=12+hsh(o.cid+'c')%20; player.purse+=cu; updateHud(); floatText([o.i,o.j+1],'+'+formatCoin(cu),'#e8c060'); } }
-    else if(r<0.74){ const n=r<0.6?1:2, fac='silk_hatch_'+areaId+'_'+Math.floor(dayClock*10); for(let k=0;k<n;k++){ const sp=spot(o.i,o.j); if(sp) spawnFoe((AREAS[areaId]||{}).frostCave?'Rime Spiderling'+' '.repeat(k+3):'Spiderling'+' '.repeat(k+3),'spider',SPIDER({size:'ling', frost:!!(AREAS[areaId]||{}).frostCave}),sp,fac,0.45); }
-      shake=Math.max(shake,5); logMsg(n>1?'The cocoon bursts and spiderlings pour out of it!':'Something skitters out of the torn silk!','#e08060'); }
+    if(r<0.42){ const L=LOOT(), gear=(hsh(o.cid+'G'+today())%100)<55 ? silkGearPick(o.cid+':'+today()) : null, id=gear||L[hsh(o.cid+'L'+today())%L.length]; give(id,o); if(r<0.12){ const cu=12+hsh(o.cid+'c')%20; player.purse+=cu; updateHud(); floatText([o.i,o.j+1],'+'+formatCoin(cu),'#e8c060'); } }
+    else if(r<0.74){ const n=r<0.6?1:2, fac='silk_hatch_'+areaId+'_'+Math.floor(dayClock*10); for(let k=0;k<n;k++){ const sp=spot(o.i,o.j); if(sp) spawnFoe((AREAS[areaId]||{}).frostCave?'Rime Webspinner'+' '.repeat(k+3):'Webspinner'+' '.repeat(k+3),'spider',SPIDER({frost:!!(AREAS[areaId]||{}).frostCave}),sp,fac,1.15); /* a grown spider, woken hungry */ }
+      shake=Math.max(shake,5); logMsg(n>1?'The cocoon bursts and two spiders come out of it, hungry!':'A full-grown spider unfolds out of the torn silk!','#e08060'); }
     else logMsg(['Nothing inside but a dried-out deer, light as paper.','Old bones, and a scrap of somebody\'s cloak. Nothing worth taking.','Empty. Whatever was in here was eaten long ago.'][hsh(o.cid+'e')%3],'#b8b0a0'); };
   onUse(['cocoon'],hitCoc);
   onUse(['cocoon_open'],o=>pzSay(o.cap?'Torn silk. Whoever was in it is free.':'A split, empty cocoon. Spiders will spin a new one here before long.','#b8b0a0'));
@@ -34299,7 +34300,7 @@ ITEM_ICON.brood_fang=(g2,id,size)=>{ g2.save(); g2.scale(size/40,size/40); g2.fi
       g.fillStyle='rgba(60,50,40,0.35)'; g.beginPath(); g.arc(ex+1,ey+1,1.6+Math.sin(gt*2+k)*0.3,0,Math.PI*2); g.fill(); }
     g.strokeStyle='rgba(240,236,226,0.45)'; g.lineWidth=0.6; for(let k=0;k<6;k++){ g.beginPath(); g.moveTo(q.x-16+k*6,q.y-2); g.quadraticCurveTo(q.x-8+k*3,q.y-22,q.x+16-k*5,q.y-4); g.stroke(); } g.restore(); };
   const CAP_LOOK={ human:{skin:'#d8a888'}, elf:{skin:'#f0dcc8', ear:true}, goblin:{skin:'#6a9a48', hand:true} };
-  OBJ_DRAW.cocoon=o=>{ const q=P(o.i+0.5,o.j+0.5), big=o.big?1.3:1, ht=o.hitT!=null?gt-o.hitT:9, shk=ht<0.4?Math.sin(ht*60)*4*(1-ht/0.4):0, wr=o.cap?Math.sin(gt*5+o.i)*Math.max(0,Math.sin(gt*0.9+o.j))*2.2:0, sway=Math.sin(gt*0.8+o.i*1.7)*1.5+shk+wr;
+  OBJ_DRAW.cocoon=o=>{ const q=P(o.i+0.5,o.j+0.5), big=1, ht=o.hitT!=null?gt-o.hitT:9, shk=ht<0.4?Math.sin(ht*60)*4*(1-ht/0.4):0, wr=0, sway=Math.sin(gt*0.8+o.i*1.7)*1.5+shk+wr;
     const H=48*big, rx=11*big, cx=q.x+sway*0.5, cy=q.y-H/2-4; g.save();
     g.fillStyle='rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(q.x,q.y,16*big,6,0,0,Math.PI*2); g.fill();
     g.strokeStyle='rgba(236,232,222,0.4)'; g.lineWidth=0.8; for(let k=-1;k<=1;k++){ g.beginPath(); g.moveTo(cx+k*3,cy-H/2+2); g.lineTo(q.x+k*14+sway,cy-H/2-60); g.stroke(); }   /* hung from the roof */
@@ -34309,18 +34310,18 @@ ITEM_ICON.brood_fang=(g2,id,size)=>{ g2.save(); g2.scale(size/40,size/40); g2.fi
     g.save(); shape(); g.clip();
     g.strokeStyle='rgba(120,112,98,0.55)'; g.lineWidth=0.9; for(let k=-8;k<10;k++){ const y0=k*H/14; g.beginPath(); g.moveTo(-rx*1.3,y0); g.quadraticCurveTo(0,y0+6+(k%3),rx*1.3,y0-4); g.stroke(); }
     g.strokeStyle='rgba(255,252,240,0.5)'; g.lineWidth=0.7; for(let k=-7;k<8;k++){ const y0=k*H/12+3; g.beginPath(); g.moveTo(-rx*1.3,y0+5); g.quadraticCurveTo(-2,y0-3,rx*1.3,y0+8); g.stroke(); }
-    if(o.cap){ const L=CAP_LOOK[(CAPS[o.cap]||{}).kind]||CAP_LOOK.human;   /* a face pressed against the silk, an ear, a hand */
+    if(false){ const L=CAP_LOOK[(CAPS[o.cap]||{}).kind]||CAP_LOOK.human;   /* (captives no longer show through: every cocoon looks alike until you cut it) */
       g.fillStyle=L.skin; g.globalAlpha=0.75; g.beginPath(); g.ellipse(-1,-H*0.3,rx*0.5,rx*0.6,0,0,Math.PI*2); g.fill(); g.globalAlpha=1;
       g.fillStyle='rgba(40,30,24,0.6)'; g.fillRect(-4,-H*0.32,2,1.4); g.fillRect(1,-H*0.32,2,1.4); g.beginPath(); g.ellipse(-0.5,-H*0.25,1.8,1.2,0,0,Math.PI*2); g.fill();
       g.strokeStyle='rgba(236,232,222,0.7)'; g.lineWidth=1; for(let k=0;k<4;k++){ g.beginPath(); g.moveTo(-rx,-H*0.36+k*3); g.lineTo(rx,-H*0.33+k*3.4); g.stroke(); } }
     g.restore();
-    if(o.cap){ const L=CAP_LOOK[(CAPS[o.cap]||{}).kind]||CAP_LOOK.human;
+    if(false){ const L=CAP_LOOK[(CAPS[o.cap]||{}).kind]||CAP_LOOK.human;
       if(L.ear){ g.fillStyle=L.skin; g.beginPath(); g.moveTo(rx*0.6,-H*0.33); g.lineTo(rx*1.25,-H*0.42); g.lineTo(rx*0.7,-H*0.26); g.closePath(); g.fill(); g.strokeStyle='rgba(80,60,50,0.5)'; g.lineWidth=0.6; g.stroke(); }
       if(L.hand){ const t=Math.sin(gt*3+o.j)*2; g.fillStyle=L.skin; g.beginPath(); g.ellipse(-rx*1.05,H*0.02+t,3.2,2.4,0.6,0,Math.PI*2); g.fill(); for(let f=0;f<3;f++){ g.strokeStyle=L.skin; g.lineWidth=1.3; g.beginPath(); g.moveTo(-rx*1.1,H*0.02+t); g.lineTo(-rx*1.1-4-f,H*0.02+t-3+f*2.5); g.stroke(); } }
       else { g.fillStyle=L.skin; g.globalAlpha=0.85; g.beginPath(); g.ellipse(rx*0.85,H*0.05+Math.sin(gt*2.5)*1.5,2.6,3.4,0,0,Math.PI*2); g.fill(); g.globalAlpha=1; } }
     shape(); g.strokeStyle='rgba(60,54,46,0.7)'; g.lineWidth=1; g.stroke();
     g.restore(); };
-  OBJ_DRAW.cocoon_open=o=>{ const q=P(o.i+0.5,o.j+0.5), big=o.big?1.3:1; g.save(); g.fillStyle='rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(q.x,q.y,18*big,6,0,0,Math.PI*2); g.fill();
+  OBJ_DRAW.cocoon_open=o=>{ const q=P(o.i+0.5,o.j+0.5), big=1; g.save(); g.fillStyle='rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(q.x,q.y,18*big,6,0,0,Math.PI*2); g.fill();
     [[-1,-0.3],[1,0.4]].forEach(([s,rot])=>{ g.save(); g.translate(q.x+s*9*big,q.y-5); g.rotate(rot); const gr=g.createLinearGradient(-8,0,8,0); gr.addColorStop(0,'#8a8476'); gr.addColorStop(0.5,'#ddd6c4'); gr.addColorStop(1,'#7a7468'); g.fillStyle=gr;
       g.beginPath(); g.moveTo(-9*big,0); g.quadraticCurveTo(-7*big,-12*big,0,-14*big); g.lineTo(3,-9*big); g.lineTo(-1,-6*big); g.lineTo(5,-3*big); g.quadraticCurveTo(8*big,2,7*big,4); g.closePath(); g.fill(); g.strokeStyle='rgba(60,54,46,0.6)'; g.lineWidth=0.8; g.stroke(); g.restore(); });
     g.strokeStyle='rgba(236,232,222,0.4)'; g.lineWidth=0.7; for(let k=0;k<5;k++){ g.beginPath(); g.moveTo(q.x-14+k*7,q.y-4); g.quadraticCurveTo(q.x-6+k*3,q.y-48-k*6,q.x-10+k*8,q.y-80); g.stroke(); } g.restore(); };
@@ -34510,9 +34511,9 @@ Object.assign(ITEM_STATS,{ silk_hood:{hp:5,agi:2}, silk_jerkin:{hp:10,agi:3}, si
 Object.assign(GEAR_HP,{ silk_hood:5, silk_jerkin:10, silkweave_gloves:3, silk_leggings:6, silk_boots:4, silk_cloak:6 });
 Object.assign(PRICES,{ silk_hood:60, silk_jerkin:140, silkweave_gloves:45, silk_leggings:90, silk_boots:60, silk_cloak:110 });
 const SILK_SET=['silk_hood','silk_jerkin','silkweave_gloves','silk_leggings','silk_boots','silk_cloak'];
-{ const _h=hurtPlayer; hurtPlayer=function(n,label){ try{ if(n>0 && setOn(SILK_SET) && Math.random()<0.15){ floatText(tileOf(player),'Slipped!','#e8e4d8'); return _h.call(this,0,'Slipped'); } }catch(e){} return _h.apply(this,arguments); }; }
+{ const _h=hurtPlayer; hurtPlayer=function(n,label){ try{ if(n>0 && setOn(SILK_SET) && Math.random()<0.10){ floatText(tileOf(player),'Slipped!','#e8e4d8'); return _h.call(this,0,'Slipped'); } }catch(e){} return _h.apply(this,arguments); }; }
 { const _rs=refreshStatPanel; refreshStatPanel=function(){ _rs.apply(this,arguments); try{ const P2=document.getElementById('stat-panel'); if(!P2) return; const n=setCount(SILK_SET); if(n<2) return; const on=n>=4, d=document.createElement('div'); d.className='stat-row set-row';
-    d.dataset.help='Silkweave set: one blow in seven slides off you without a mark, and one of your hits in three envenoms the foe ('+silkVenomDmg()+' a second for 5 seconds; grows with spell power, agility and attack power).'+(on?'':' Wear '+(4-n)+' more to wake it.'); d.innerHTML='<b>Set</b><span style="color:'+(on?'#ffb050':'#8a7a5a')+'">'+(on?'✦ ':'')+'Silkstep '+Math.min(n,4)+'/4</span>'; P2.appendChild(d); }catch(e){} }; }
+    d.dataset.help='Silkweave set: one blow in ten slides off you without a mark, and one of your hits in three envenoms the foe ('+silkVenomDmg()+' a second for 5 seconds; grows with spell power, agility and attack power).'+(on?'':' Wear '+(4-n)+' more to wake it.'); d.innerHTML='<b>Set</b><span style="color:'+(on?'#ffb050':'#8a7a5a')+'">'+(on?'✦ ':'')+'Silkstep '+Math.min(n,4)+'/4</span>'; P2.appendChild(d); }catch(e){} }; }
 { const RECIPES=[['silk_hood',4,40],['silkweave_gloves',3,30],['silk_boots',4,40],['silk_leggings',6,60],['silk_cloak',6,80],['silk_jerkin',8,90]];
   const weave=()=>{ const have=invCount('spider_silk');
     say('Maelis the Weaver',["<i>She pulls a skein of your silk between her fingers and holds it to the light, and for a moment forgets you are there.</i> “Cave-spider silk. Oh, this is beautiful. Bring me enough and I will weave you something no blade likes.”","<small>You carry "+have+" skein"+(have===1?'':'s')+" of spider silk.</small>"],
@@ -34574,7 +34575,7 @@ BEASTS.unshift({ k:'frostspider', is:f=>f.type==='spider' && f.opts && f.opts.fr
     const solid=new Set(), keepsWay=(i,j)=>{ solid.add(i+','+j); const ex=Object.keys(r.ex), S=ucEdge(r,ex[0]), seen=new Set([S.join(',')]), Q=[S];
       while(Q.length){ const [a,b]=Q.shift(); [[1,0],[-1,0],[0,1],[0,-1]].forEach(([c,e])=>{ const x=a+c, y=b+e, k=x+','+y; if(x<0||y<0||x>=r.w||y>=r.h||seen.has(k)||solid.has(k)) return; seen.add(k); Q.push([x,y]); }); }
       const near=(x,y)=>[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]].some(([c,e])=>seen.has((x+c)+','+(y+e)));
-      const ok=ex.every(d=>seen.has(ucEdge(r,d).join(','))) && W.every(([x,y])=>solid.has(x+','+y)||seen.has(x+','+y)) && near(i,j) && out.every(o=>o.type!=='cocoon' || near(o.i,o.j)); if(!ok) solid.delete(i+','+j); return ok; };
+      const ok=ex.every(d=>seen.has(ucEdge(r,d).join(','))) && W.every(([x,y])=>solid.has(x+','+y)||seen.has(x+','+y)) && near(i,j) && out.every(o=>!['cocoon','threadtablet','spideridol','webaltar','offerbowl','pickup','frostaltar','icepillar'].includes(o.type) || [[1,0],[-1,0],[0,1],[0,-1]].some(([c,e])=>seen.has((o.i+c)+','+(o.j+e)))); if(!ok) solid.delete(i+','+j); return ok; };
     const spot=(pref)=>{ const L=W.slice().reverse().filter(([i,j])=>free(i,j) && (pref?pref(i,j):true)); for(const s of L){ if(keepsWay(s[0],s[1])){ take(...s); return s; } } return null; };
     W.forEach(([i,j])=>{ if(!free(i,j)) return; const hv=hn(i*17+seed,j*31+r.Y); if((i===0||j===0) && hv%3===0) out.push({type:'webs', i, j, noblock:true, s:0.7+(hv%5)/10}); else if(hv%9===1) out.push({type:'silkmat', i, j, noblock:true}); else if(hv%13===2) out.push({type:'bones', i, j, noblock:true}); });
     const nI=r.kind==='bend'?(seed%2):r.square?3:1+(seed>>>3)%2; for(let k=0;k<nI;k++){ const s=spot((i,j)=>i!==r.cx && j!==r.cy); if(s) out.push({type:'icepillar', i:s[0], j:s[1], v:(seed+k)%3}); }
@@ -34666,7 +34667,7 @@ BEASTS.unshift({ k:'frostspider', is:f=>f.type==='spider' && f.opts && f.opts.fr
 Object.assign(ITEMS,{ spiderfang:{ name:'Spiderfang', slot:'weapon', title:"A dagger whose blade is a giant spider's fang: black, glassy, curved like a claw, a channel down the inside where the venom ran. The hilt is wound in black silk; four little chitin legs make the guard." } });
 Object.assign(WEAPONS,{ spiderfang:{ wind:0.11, dmg:17, len:13 } }); BLEEDERS.add('spiderfang');
 Object.assign(ITEM_STATS,{ spiderfang:{agi:3,ap:1} }); PRICES.spiderfang=320;
-if(typeof ITEM_DESC!=='undefined') ITEM_DESC.spiderfang="A giant spider's fang bound to a silk hilt. Its cuts sometimes envenom.";
+if(typeof ITEM_DESC!=='undefined') ITEM_DESC.spiderfang="A giant spider's fang bound to a silk hilt. Its cuts sometimes envenom, and the venom bites harder the more spell power, agility and attack power you carry.";
 SILK_SET.push('spiderfang');
 { const go=(fn)=>(c,hx,hy,ang,id,s)=>{ c.save(); c.translate(hx,hy); c.rotate(ang); c.scale(s,s); try{ fn(c); } finally{ c.restore(); } };
   WEAPON_ART.spiderfang=go(c=>{
@@ -34681,7 +34682,7 @@ SILK_SET.push('spiderfang');
     c.strokeStyle='rgba(120,200,80,0.6)'; c.lineWidth=0.35; c.beginPath(); c.moveTo(3.4,0.3); c.quadraticCurveTo(9,0,13.4,0.9); c.stroke();   // the venom channel
     c.fillStyle='rgba(140,220,90,0.85)'; c.beginPath(); c.ellipse(16.1,3.2+Math.sin(gt*2)*0.15,0.45,0.7,0,0,Math.PI*2); c.fill(); });
   ITEM_ICON.spiderfang=(g2,id,size)=>{ g2.save(); g2.scale((size||40)/40,(size||40)/40); g2.translate(9,30); g2.rotate(-Math.PI/4); WEAPON_ART.spiderfang(g2,0,0,0,'spiderfang',1.65); g2.restore(); }; }
-{ const _w=wound; wound=function(f,n,label,col){ const r=_w.apply(this,arguments); try{ if(f && f!==player && n>0 && !f.dead && player.opts && player.opts.equip && player.opts.equip.weapon==='spiderfang' && combat.active && combat.foe===f && Math.random()<0.3 && !(f.st||[]).some(s=>s.kind==='venom')){ addStatus(f,'venom',5,silkVenomDmg()); floatText(tileOf(f),'Envenomed','#9ad060'); } }catch(e){} return r; }; }
+{ const _w=wound; wound=function(f,n,label,col){ const r=_w.apply(this,arguments); try{ if(f && f!==player && n>0 && !f.dead && player.opts && player.opts.equip && player.opts.equip.weapon==='spiderfang' && combat.active && combat.foe===f && !venomImmune(f) && Math.random()<0.3 && !(f.st||[]).some(s=>s.kind==='venom')){ addStatus(f,'venom',5,silkVenomDmg()); floatText(tileOf(f),'Envenomed','#9ad060'); } }catch(e){} return r; }; }
 // Maelis binds Vessk's fang to a hilt
 { const _m=TALKERS.maelis; TALKERS.maelis=function(){ if(!hasItem('brood_fang') || player.inv.includes('spiderfang') || CHOICE.fangBound) return _m.apply(this,arguments);
     return withExtraOpt(()=>_m.apply(this,arguments), {label:'“Could you make something of this fang?”', fn:()=>{ const silk=invCount('spider_silk'), ok=silk>=4 && player.purse>=120;
@@ -34736,13 +34737,22 @@ SILK_SET.push('spiderfang');
 }
 
 // ════════ the Silkweave set's venom: one hit in three, from blade or spell, poisons the foe; it bites harder the more spell power, agility and attack power you carry, so it suits a caster and a knife-fighter alike ════════
+const VENOM_IMMUNE=new Set(['skeleton','barrowking','golem','wisp','mwisp','ember','magmite','shardling','husk','hunger','echo','dummy']);
+function venomImmune(f){ try{ return !f || VENOM_IMMUNE.has(f.type) || !!(f.opts && (f.opts.bones||f.opts.ghost)) || (typeof SPIRIT_TYPES!=='undefined' && SPIRIT_TYPES.has(f.type)); }catch(e){ return false; } }   // the dead, the made and the spirits have no blood for it
 function silkVenomDmg(){ try{ return 1+Math.floor(gearSum('magic')/3+(gearSum('agi')+gearSum('ap'))/5); }catch(e){ return 2; } }
 { const _w=wound; wound=function(f,n,label,col){ const r=_w.apply(this,arguments);
-    try{ if(f && f!==player && n>0 && !f.dead && f.hp>0 && f.type!=='dummy' && combat.active && combat.foe===f && typeof setOn==='function' && setOn(SILK_SET) && (HIT_SRC==='melee'||HIT_SRC==='spell') && Math.random()<0.33){
+    try{ if(f && f!==player && n>0 && !f.dead && f.hp>0 && f.type!=='dummy' && combat.active && combat.foe===f && typeof setOn==='function' && setOn(SILK_SET) && (HIT_SRC==='melee'||HIT_SRC==='spell') && !venomImmune(f) && Math.random()<0.33){
       const d=silkVenomDmg(), v=(f.st||[]).find(s=>s.kind==='venom');
       if(v){ v.t=Math.max(v.t,5); v.dmg=Math.max(v.dmg||0,d); }   // already poisoned: the venom is topped up, never weakened
       else { addStatus(f,'venom',5,d); floatText(tileOf(f),'Envenomed','#9ad060'); } } }catch(e){}
     return r; }; }
+
+// ════════ Silkhollow loot that keeps up with you: the dead in the silk carried gear fit for the foes they fell to, about your own level ════════
+function silkGearPick(seed){ try{ const pl=playerLevel(), SETS=[typeof RUNE_SET!=='undefined'&&RUNE_SET,typeof MAGISTER_SET!=='undefined'&&MAGISTER_SET,typeof STARFALL_SET!=='undefined'&&STARFALL_SET,typeof EMBER_SET!=='undefined'&&EMBER_SET,typeof TIDE_SET!=='undefined'&&TIDE_SET,typeof SILK_SET!=='undefined'&&SILK_SET].filter(Boolean).flat();
+    const UNIQ=new Set(['king_signet','king_crown','bog_crown','warden_mantle','eye_of_deep','one_ring','spider_necklace','sun_mantle','sun_disc','khopesh','emberbrand','fire_blade','staff_crystal','staff_barrow','staff_kingroot','kingroot_shield','staff_star','staff_bog','staff_hex','staff_cinder','staff_oak','barrow_blade','grave_blade','grave_spade','roadcutter_axe','elf_blade','moon_amulet','heartseed','deepstone','lamplighter_badge','bear_necklace','bearskull_cloak','ermine_mantle','amber_mantle','rat_gloves','troop_band','mudlark_boots','varrow_mail','grave_twig','willow_wand','pitchfork','silk_veil','spiderfang','nautilus_lamp','pearl_earring','morwen_lantern','crystal_orb','grimoire','duel_band','duel_vest','duel_bracers','duel_legs','duel_boots','duel_shoulder','elf_scale','elf_circlet','robe_elf','elf_robe','elf_tunic','elf_bustier','ember_hood']);   // one of a kind, or earned elsewhere
+    const ok=id=>{ const it=ITEMS[id]; if(!it || UNIQ.has(id) || /^choir_/.test(id) || it.slot==='special' || /^[tw]_/.test(id) || !SLOTS.includes(it.slot) || it.slot==='torso' || !PRICES[id] || SETS.includes(id) || QUEST_ITEMS.has(id) || /^vet_/.test(id)) return false; const lv=itemLevel(id); if(!lv) return false; const GL=newLv(2*lv); return GL>=pl-5 && GL<=pl+4; };
+    const pool=Object.keys(ITEMS).filter(ok); if(!pool.length) return null; const h=[...String(seed)].reduce((a,c)=>(a*31+c.charCodeAt(0))|0,7); return pool[(h>>>0)%pool.length]; }catch(e){ return null; } }
+
 </script>
 </body>
 </html>

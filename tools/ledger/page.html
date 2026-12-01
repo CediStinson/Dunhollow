@@ -94,11 +94,11 @@ fetch('items.json').then(r=>r.json()).then(j=>{ D=j;
   D.items.forEach(i=>i._s=(i.name+' '+i.id+' '+i.slotName+' '+(i.sets||[]).join(' ')+' '+plain(i.tip)+' '+(i.src||[]).join(' ')).toLowerCase());
   $('#sub').textContent=`${D.items.length} items. Icon, internal id, in-game tooltip, how to get it, and renders in all eight directions on her and him (worn alone, nothing else on). Built from the game on ${D.generated}.`;
   const counts={}; D.items.forEach(i=>counts[i.slot]=(counts[i.slot]||0)+1);
-  const slots=[['sets','Sets',D.sets.length],['all','All',D.items.length],...[...new Set(D.items.map(i=>i.slot))].map(s=>[s,D.items.find(i=>i.slot===s).slotName,counts[s]])];
+  const slots=[['sets','Sets',(D.sets||[]).length],['all','All',D.items.length],...[...new Set(D.items.map(i=>i.slot))].map(s=>[s,D.items.find(i=>i.slot===s).slotName,counts[s]])];
   $('#chips').innerHTML=slots.map(([s,n,c])=>`<button class="chip" data-s="${s}" aria-pressed="${s==='all'}">${esc(n)}<b>${c}</b></button>`).join('');
   $('#chips').onclick=e=>{ const b=e.target.closest('.chip'); if(!b) return; slot=b.dataset.s; document.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b)); render(); };
+  D.setOf={}; (D.sets||[]).forEach((st,r)=>{ st.row=r; st.ids.forEach(id=>(D.setOf[id]=D.setOf[id]||[]).push(st)); });   // before the first render: the item panel reads it
   $('#q').oninput=render; render(); route(); addEventListener('hashchange',route);
-  D.setOf={}; D.sets.forEach((st,r)=>{ st.row=r; st.ids.forEach(id=>(D.setOf[id]=D.setOf[id]||[]).push(st)); });
 }).catch(()=>{ $('#grid').innerHTML='<p class="empty">The item list did not load. Reload the page to try again.</p>'; });
 function render(){ const q=$('#q').value.trim().toLowerCase(), parts=q.split(/\s+/).filter(Boolean);
   if(slot==='sets'){ renderSets(parts); return; }
@@ -123,7 +123,7 @@ function show(it,push){ cur=it; $('#detail').classList.remove('closed'); documen
   if(push && location.hash.slice(1)!==hashOf(it.id)) history.replaceState(null,'','#'+hashOf(it.id));
   $('#detail').innerHTML=`<div class="dh"><span class="ic" style="${iconStyle(it.icon,72)}"></span><div style="min-width:0;flex:1">
     <h2>${esc(it.name)}</h2><div class="idrow"><code>${it.id}</code><button class="copy" id="cp">Copy id</button><button class="copy" id="close">Close</button></div>
-    <div class="meta">${esc(it.slotName)}${it.base?` · drawn as <code>${esc(it.base)}</code>`:''} · ${it.price?it.price+'c in shops':'not sold'}</div>${(D.setOf[it.id]||[]).length?`<div class="partof">Part of ${D.setOf[it.id].map(st=>`<button data-set="${esc(st.name)}">${esc(st.name)}</button>`).join(', ')}</div>`:''}</div></div>
+    <div class="meta">${esc(it.slotName)}${it.base?` · drawn as <code>${esc(it.base)}</code>`:''} · ${it.price?it.price+'c in shops':'not sold'}</div>${((D.setOf||{})[it.id]||[]).length?`<div class="partof">Part of ${D.setOf[it.id].map(st=>`<button data-set="${esc(st.name)}">${esc(st.name)}</button>`).join(', ')}</div>`:''}</div></div>
     <div class="cols"><div><div class="lbl">In-game tooltip</div><div class="itip">${it.tip}</div></div><div style="flex:1 1 200px"><div class="lbl">How to get it</div><div class="src"><ul>${(it.src||[]).map(t=>'<li>'+esc(t)+'</li>').join('')}</ul></div></div></div>
     ${it.sheet!==undefined?`<div class="lbl" style="display:flex;justify-content:space-between;align-items:center">Renders<button class="copy" id="sz">${big?'Smaller':'Full size'}</button></div>`:'<div class="lbl">Renders</div>'}${views(it)}`;
   $('#cp').onclick=()=>{ const done=()=>{ $('#cp').textContent='Copied'; setTimeout(()=>{ const b=$('#cp'); if(b) b.textContent='Copy id'; },1200); };

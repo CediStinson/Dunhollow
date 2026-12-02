@@ -35,6 +35,16 @@ EXTRA={'blackmail':"The Baron's guard sergeant sometimes drops armour when the g
  'straw_hat':"One lies in the farmhouse at the start; Tuck the Rat-catcher sells his 'genuine rat-catcher's hat' for 3 copper.",
  'sword':"One lies in Mara Blackthorn's camp.",'tunic_gold':"Alaric Craban gives the Gold Brothers' livery once you are a Partner of the Company (the last Gold Brothers rank). Not sold anywhere.",
  'tunic_red':"Aldo the Clothier's reward in the stripped-traveller quest.",'cooked_meat':"Gunnar keeps a roast for you once a day after his romance; cook raw meat at a campfire."}
+# quest rewards in kind, chest finds and the Ashen Forge: read from the game so they stay current
+QG={}; m=re.search(r"var QUEST_GEAR=\{(.*?)\};",L,re.S)
+if m:
+    for q in re.finditer(r"""(['"])(.+?)\1\s*:\s*'(\w+)'""",m.group(1)): QG.setdefault(q.group(3),[]).append(q.group(2))
+NOCOIN=set(re.findall(r"'(\w+)'",(re.search(r"const NO_COIN=new Set\(\[(.*?)\]\)",L,re.S) or re.search('(x)^','')).group(1))) if 'const NO_COIN' in L else set()
+CF={}; m=re.search(r"const CHEST_FINDS=\{(.*?)\};",L,re.S)
+if m:
+    for q in re.finditer(r"'([^']+)':\[([^\]]*)\]",m.group(1)):
+        for i in re.findall(r"'(\w+)'",q.group(2)): CF[i]=q.group(1)
+ASH=set(re.findall(r"'(\w+)'",(re.search(r"const ASH_FORGE=\[(.*?)\]",L) or re.search('(x)?','')).group(1) or ''))
 for it in D['items']:
     i=it['id']; src=[]
     shops=[]
@@ -44,9 +54,13 @@ for it in D['items']:
     if shops: src.append('Sold by '+'; '.join(n+(' ('+WHERE[n]+')' if n in WHERE else '') for n in shops)+'.')
     if i in M: src.append(M[i])
     if i in EXTRA: src.append(EXTRA[i])
+    for q in QG.get(i,[]): src.append('The fighter\'s reward for finishing “'+q+'” (a staff-wielder is offered a caster\'s piece instead).')
+    if i in CF: src.append('Sometimes found, once only, in a chest, crate or barrel '+('on the Wrack Coast' if CF[i]=='The Wrack Coast' else 'in the desert')+'.')
+    if i in ASH and EMBER not in src: src.append(EMBER)
     if i not in M:
         for k,t in LTXT.items():
             seg=LISTS.get(k,'')
+            if k=='RW_MELEE' and i in NOCOIN: continue
             if re.search(r"'"+i+r"'",seg) and t not in src: src.append(t)
         if i in ('kettle','jerkin','mail','gloves','hood','boots','shirt','trousers','dagger','sword','morningstar','shield','studded','gambeson','hood_red','riding_boots') and LTXT['LOOT_TIERS'] not in src: src.append(LTXT['LOOT_TIERS'])
     if not src: src.append('Source not traced yet.')
@@ -55,6 +69,6 @@ for it in D['items']:
     it['npcOnly']=any(t.startswith('Not obtainable') for t in src)
 json.dump(D,open(P('out/items.json'),'w'))
 miss=[it['id'] for it in D['items'] if it['src']==['Source not traced yet.']]
-auto=[it['id'] for it in D['items'] if it['id'] not in M and it['id'] not in sold and it['id'] not in EXTRA]
+auto=[it['id'] for it in D['items'] if it['id'] not in M and it['id'] not in sold and it['id'] not in EXTRA and it['id'] not in QG and it['id'] not in CF and it['id'] not in ASH]
 print(len(D['items']),'items;',len(miss),'with no source:',miss)
 if auto: print('Only auto-detected sources (check and add a line to sources.py):',auto)

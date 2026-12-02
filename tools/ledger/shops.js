@@ -2,7 +2,7 @@ const {open}=require('../play.js'); const fs=require('fs');
 (async()=>{ const {page,close}=await open({});
   const r=await page.evaluate(()=>{
     const SHOPS={}; let curTalker=null, curName=null;
-    const rec=(who,ids)=>{ if(!Array.isArray(ids)) return; const k=String(who); (SHOPS[k]=SHOPS[k]||{talker:curTalker,ids:new Set()}); ids.forEach(i=>{ if(typeof i==='string') SHOPS[k].ids.add(i); }); };
+    const rec=(who,ids)=>{ if(!Array.isArray(ids)) return; if(typeof NO_COIN!=='undefined') ids=ids.filter(i=>!NO_COIN.has(i)); const k=String(who); (SHOPS[k]=SHOPS[k]||{talker:curTalker,ids:new Set()}); ids.forEach(i=>{ if(typeof i==='string') SHOPS[k].ids.add(i); }); };
     const _ts=todaysStock; todaysStock=function(who,pool,n){ try{ rec('@'+who,pool); }catch(e){} const o=pool.slice(); o.key=who; return o; };
     const _sf=shopFrom; shopFrom=function(who,stock){ try{ rec(who,stock); }catch(e){} return; };
     // area of each talker

@@ -29,5 +29,7 @@ for n,l in enumerate(lines):
                 depth-=1
                 if depth==0: end=k+1; break
         res.setdefault('@'+m.group(1),set()).update(ids_in(seg[:end]))
+m=re.search(r"const NO_COIN=new Set\(\[(.*?)\]\)",src,re.S); NOCOIN=set(re.findall(r"'(\w+)'",m.group(1))) if m else set()   # the game filters these out of every coin shop
+res={k:{i for i in v if i not in NOCOIN} for k,v in res.items()}
 json.dump({k:sorted(v) for k,v in res.items()},open(os.path.join(H,'out/sshops.json'),'w'),indent=1)
 for k,v in res.items(): print(k,len(v))

@@ -34753,6 +34753,28 @@ function silkGearPick(seed){ try{ const pl=playerLevel(), SETS=[typeof RUNE_SET!
     const ok=id=>{ const it=ITEMS[id]; if(!it || UNIQ.has(id) || /^choir_/.test(id) || it.slot==='special' || /^[tw]_/.test(id) || !SLOTS.includes(it.slot) || it.slot==='torso' || !PRICES[id] || SETS.includes(id) || QUEST_ITEMS.has(id) || /^vet_/.test(id)) return false; const lv=itemLevel(id); if(!lv) return false; const GL=newLv(2*lv); return GL>=pl-5 && GL<=pl+4; };
     const pool=Object.keys(ITEMS).filter(ok); if(!pool.length) return null; const h=[...String(seed)].reduce((a,c)=>(a*31+c.charCodeAt(0))|0,7); return pool[(h>>>0)%pool.length]; }catch(e){ return null; } }
 
+
+// ════════ nothing you are meant to use may be walled in: after a room is laid out, anything boxed in by clutter gets a way cleared to it, and a dropped find on a tile you cannot reach is moved to one you can ════════
+{ const KEEP=new Set(['water','deepwater','pool','lava','molten','tidewater','bonegate','thornhedge','thorns','block','gate','house','bldg','chapel','keep','pavilion','roundhut','wall','outerwall','ruinwall','drywall','teleporter','stairs','stairsdown','fence','cave','cliff','dwarfcliff','isle','worldtree','reedbank','brook','ice','icepillar','cage','cagefront','pen','kennel']);
+  const CLEAR=o=>!o.noblock && !o.fp && !o.breakable && o.type!=='pickup' && !PUZ_TYPES.has(o.type) && !KEEP.has(o.type) && !o.cap && !o.item;
+  const D8=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+  function unbox(){ try{ if(!ROOM || ROOM.w*ROOM.h>4000) return; const P=padNow(), inb=(i,j)=>i>=-P.l && j>=-P.t && i<ROOM.w && j<ROOM.h, free=(i,j)=>inb(i,j) && !blocked.has(i+','+j);
+      const reach=()=>{ const st=[player.i,player.j], seen=new Set([st.join(',')]), Q=[st]; while(Q.length){ const [a,b]=Q.shift(); for(const [c,d] of D8){ const x=a+c, y=b+d, k=x+','+y; if(seen.has(k) || !free(x,y) || (c&&d&&!(free(a+c,b)&&free(a,b+d)))) continue; seen.add(k); Q.push([x,y]); } } return seen; };
+      let R=reach(); if(R.size<6) return; const near=(i,j)=>D8.some(([c,d])=>R.has((i+c)+','+(j+d)));
+      const want=OBJECTS.filter(o=>!o.fp && (o.type==='pickup' || o.type==='campfire' || o.type==='dirtmound' || (PUZ_TYPES.has(o.type) && !KEEP.has(o.type))) && !near(o.i,o.j));
+      want.forEach(o=>{ if(near(o.i,o.j)) return;
+        const at=(i,j)=>OBJECTS.filter(x=>!x.noblock && x!==o && (x.fp?(i>=x.i&&j>=x.j&&i<x.i+x.fp[0]&&j<x.j+x.fp[1]):(x.i===i&&x.j===j)));
+        const cost=(i,j)=>{ if(!inb(i,j)) return 1e9; if(free(i,j)) return 0; const L=at(i,j); return L.length && L.every(CLEAR) ? 1 : 1e9; };
+        // cheapest way from what you can reach to a tile beside it, counting each piece of clutter in the way
+        const dist={}, prev={}, Q=[]; R.forEach(k=>{ dist[k]=0; Q.push(k); }); let goal=null;
+        while(Q.length){ Q.sort((a,b)=>dist[a]-dist[b]); const k=Q.shift(), [a,b]=k.split(',').map(Number); if(Math.max(Math.abs(a-o.i),Math.abs(b-o.j))===1 && cost(a,b)<1e9){ goal=k; break; }
+          for(const [c,d] of [[1,0],[-1,0],[0,1],[0,-1]]){ const x=a+c, y=b+d, kk=x+','+y, w=cost(x,y); if(w>=1e9 || (x===o.i&&y===o.j)) continue; const nd=dist[k]+w; if(dist[kk]==null || nd<dist[kk]){ dist[kk]=nd; prev[kk]=k; Q.push(kk); } } }
+        if(goal && dist[goal]<=3){ let k=goal; while(k && !R.has(k)){ const [a,b]=k.split(',').map(Number); at(a,b).forEach(x=>{ const q=OBJECTS.indexOf(x); if(q>=0) OBJECTS.splice(q,1); }); blocked.delete(k); k=prev[k]; } R=reach(); return; }
+        if(o.type==='pickup'){ let best=null, bd=1e9; R.forEach(k=>{ const [a,b]=k.split(',').map(Number); if(OBJECTS.some(x=>x.i===a&&x.j===b) || NPCS.some(n=>n.i===a&&n.j===b) || (a===player.i&&b===player.j)) return; const dd=Math.abs(a-o.i)+Math.abs(b-o.j); if(dd<bd){ bd=dd; best=[a,b]; } });
+          if(best){ blocked.delete(o.i+','+o.j); if(o.oi==null){ o.oi=o.i; o.oj=o.j; } o.i=best[0]; o.j=best[1]; blocked.add(o.i+','+o.j); R=reach(); } } }); }catch(e){} }
+  window.__unbox=unbox;
+  const _sa=switchArea; switchArea=function(){ const r=_sa.apply(this,arguments); unbox(); return r; };
+  const _cp=collectPickup; collectPickup=function(o){ const had=OBJECTS.includes(o), r=_cp.apply(this,arguments); try{ if(had && o && o.oi!=null && o.item!=='moonbell' && !OBJECTS.includes(o)) collectedPickups.add(areaId+':'+o.oi+','+o.oj); }catch(e){} return r; }; }
 </script>
 </body>
 </html>

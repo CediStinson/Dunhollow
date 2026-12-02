@@ -15,6 +15,14 @@ h1{font-family:var(--display);font-weight:700;font-size:2.1rem;margin:0;color:va
 #q{flex:1 1 240px;min-width:0;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:9px 12px;font:inherit}
 #q:focus,button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.filters{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:-4px 0 14px;font-size:12px;color:var(--dim)}
+.filters label{display:flex;gap:6px;align-items:center}
+.filters select,.filters input[type=number]{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:5px;padding:4px 6px;font:12px var(--body)}
+.filters input[type=number]{width:4.2em}
+.filters input[type=checkbox]{accent-color:var(--gold)}
+.filters select:focus-visible,.filters input:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+#reset{background:none;border:1px solid var(--line);color:var(--dim);border-radius:5px;padding:4px 9px;font:12px var(--body);cursor:pointer}
+.it .lv{font:10px var(--mono);color:var(--dim);margin-left:4px}
 .chip{background:var(--panel);border:1px solid var(--line);color:var(--dim);border-radius:999px;padding:4px 11px;font:500 12px var(--body);cursor:pointer}
 .chip b{font-weight:500;color:var(--ink);opacity:.6;margin-left:4px;font-variant-numeric:tabular-nums}
 .chip[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#1a1208}
@@ -76,8 +84,17 @@ code{font:12px var(--mono);background:#120d08;border:1px solid var(--line);borde
 <p class="sub" id="sub">Every item in the game: inventory icon, internal id, the in-game tooltip, how to get it, and renders in all eight directions on her and him.</p>
 <div class="bar"><input id="q" type="search" placeholder="Search name, id, slot, tooltip or where to get it" aria-label="Search items" autocomplete="off"></div>
 <div class="chips" id="chips"></div>
+<div class="filters" id="filters">
+  <label>Has stat <select id="fstat"><option value="">any</option></select></label>
+  <label>Gear level <input id="fmin" type="number" min="0" max="30" placeholder="from" aria-label="Lowest gear level"> to <input id="fmax" type="number" min="0" max="30" placeholder="to" aria-label="Highest gear level"></label>
+  <label>Sort <select id="fsort"><option value="">game order</option><option value="name">name</option><option value="lvl">gear level</option><option value="price">price</option><option value="stat">chosen stat, highest first</option></select></label>
+  <label><input type="checkbox" id="fobt"> Obtainable only</label>
+  <label><input type="checkbox" id="fshop"> Sold in shops</label>
+  <label><input type="checkbox" id="fnoshop"> Not sold in shops</label>
+  <button id="reset">Clear filters</button>
+</div>
 <div class="wrap">
-  <div><div class="grid" id="grid"></div><p class="empty" id="empty" hidden>No item matches that search.</p></div>
+  <div><div class="grid" id="grid"></div><p class="empty" id="empty" hidden>No item matches that search and those filters.</p></div>
   <aside id="detail" aria-live="polite"></aside>
 </div>
 
@@ -98,13 +115,20 @@ fetch('items.json').then(r=>r.json()).then(j=>{ D=j;
   $('#chips').innerHTML=slots.map(([s,n,c])=>`<button class="chip" data-s="${s}" aria-pressed="${s==='all'}">${esc(n)}<b>${c}</b></button>`).join('');
   $('#chips').onclick=e=>{ const b=e.target.closest('.chip'); if(!b) return; slot=b.dataset.s; document.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b)); render(); };
   D.setOf={}; (D.sets||[]).forEach((st,r)=>{ st.row=r; st.ids.forEach(id=>(D.setOf[id]=D.setOf[id]||[]).push(st)); });   // before the first render: the item panel reads it
+  const SN={hp:'Health',armor:'Armour',ap:'Attack power',agi:'Agility',magic:'Spell power',aspd:'Swing speed',mreg:'Mana regeneration'};
+  const keys=[...new Set(D.items.flatMap(i=>Object.keys(i.stats||{})))].sort((a,b)=>(SN[a]||a).localeCompare(SN[b]||b));
+  $('#fstat').innerHTML='<option value="">any</option>'+keys.map(k=>`<option value="${k}">${esc(SN[k]||k)}</option>`).join('');
+  ['#fstat','#fmin','#fmax','#fsort','#fobt','#fshop','#fnoshop'].forEach(s=>{ $(s).oninput=render; $(s).onchange=render; });
+  $('#reset').onclick=()=>{ $('#fstat').value=''; $('#fmin').value=''; $('#fmax').value=''; $('#fsort').value=''; $('#fobt').checked=$('#fshop').checked=$('#fnoshop').checked=false; render(); };
   $('#q').oninput=render; render(); route(); addEventListener('hashchange',route);
 }).catch(()=>{ $('#grid').innerHTML='<p class="empty">The item list did not load. Reload the page to try again.</p>'; });
 function render(){ const q=$('#q').value.trim().toLowerCase(), parts=q.split(/\s+/).filter(Boolean);
   if(slot==='sets'){ renderSets(parts); return; }
-  const L=D.items.filter(i=>(slot==='all'||i.slot===slot) && parts.every(p=>i._s.includes(p)));
+  const fs=$('#fstat').value, mn=parseInt($('#fmin').value), mx=parseInt($('#fmax').value), so=$('#fsort').value, ob=$('#fobt').checked, sh=$('#fshop').checked, ns=$('#fnoshop').checked;
+  const L=D.items.filter(i=>(slot==='all'||i.slot===slot) && parts.every(p=>i._s.includes(p)) && (!fs || (i.stats||{})[fs]) && (isNaN(mn) || i.lvl>=mn) && (isNaN(mx) || (i.lvl && i.lvl<=mx)) && (!ob || !i.npcOnly) && (!sh || i.shop) && (!ns || !i.shop));
+  const by={name:(a,b)=>a.name.localeCompare(b.name), lvl:(a,b)=>(b.lvl||0)-(a.lvl||0), price:(a,b)=>(b.price||0)-(a.price||0), stat:(a,b)=>((b.stats||{})[fs]||0)-((a.stats||{})[fs]||0)}[so]; if(by) L.sort(by);
   $('#empty').hidden=L.length>0;
-  $('#grid').innerHTML=L.map(i=>`<button class="it" data-id="${i.id}" aria-current="${cur&&cur.id===i.id}"><span class="ic" style="${iconStyle(i.icon,48)}"></span><span class="t"><span class="n">${esc(i.name)}</span><br><span class="i">${i.id}</span>${i.stat?`<br><span class="s">${esc(i.stat)}</span>`:''}</span></button>`).join('');
+  $('#grid').innerHTML=L.map(i=>`<button class="it" data-id="${i.id}" aria-current="${cur&&cur.id===i.id}"><span class="ic" style="${iconStyle(i.icon,48)}"></span><span class="t"><span class="n">${esc(i.name)}</span><br><span class="i">${i.id}</span>${i.lvl?`<span class="lv">Lv ${i.lvl}</span>`:''}${i.stat?`<br><span class="s">${esc(i.stat)}</span>`:''}</span></button>`).join('');
   if(!cur && L.length){ show(L[0],false); if(innerWidth<=980) $('#detail').classList.add('closed'); } }
 function renderSets(parts){ const byId=Object.fromEntries(D.items.map(i=>[i.id,i]));
   const L=D.sets.filter(st=>parts.every(p=>(st.name+' '+st.bonus+' '+st.ids.map(id=>byId[id]?byId[id].name+' '+id:id).join(' ')).toLowerCase().includes(p)));
@@ -123,7 +147,7 @@ function show(it,push){ cur=it; $('#detail').classList.remove('closed'); documen
   if(push && location.hash.slice(1)!==hashOf(it.id)) history.replaceState(null,'','#'+hashOf(it.id));
   $('#detail').innerHTML=`<div class="dh"><span class="ic" style="${iconStyle(it.icon,72)}"></span><div style="min-width:0;flex:1">
     <h2>${esc(it.name)}</h2><div class="idrow"><code>${it.id}</code><button class="copy" id="cp">Copy id</button><button class="copy" id="close">Close</button></div>
-    <div class="meta">${esc(it.slotName)}${it.base?` · drawn as <code>${esc(it.base)}</code>`:''} · ${it.price?it.price+'c in shops':'not sold'}</div>${((D.setOf||{})[it.id]||[]).length?`<div class="partof">Part of ${D.setOf[it.id].map(st=>`<button data-set="${esc(st.name)}">${esc(st.name)}</button>`).join(', ')}</div>`:''}</div></div>
+    <div class="meta">${esc(it.slotName)}${it.base?` · drawn as <code>${esc(it.base)}</code>`:''} · ${it.shop?it.price+'c in shops':'not sold in shops'+(it.price?' (worth '+it.price+'c)':'')}</div>${((D.setOf||{})[it.id]||[]).length?`<div class="partof">Part of ${D.setOf[it.id].map(st=>`<button data-set="${esc(st.name)}">${esc(st.name)}</button>`).join(', ')}</div>`:''}</div></div>
     <div class="cols"><div><div class="lbl">In-game tooltip</div><div class="itip">${it.tip}</div></div><div style="flex:1 1 200px"><div class="lbl">How to get it</div><div class="src"><ul>${(it.src||[]).map(t=>'<li>'+esc(t)+'</li>').join('')}</ul></div></div></div>
     ${it.sheet!==undefined?`<div class="lbl" style="display:flex;justify-content:space-between;align-items:center">Renders<button class="copy" id="sz">${big?'Smaller':'Full size'}</button></div>`:'<div class="lbl">Renders</div>'}${views(it)}`;
   $('#cp').onclick=()=>{ const done=()=>{ $('#cp').textContent='Copied'; setTimeout(()=>{ const b=$('#cp'); if(b) b.textContent='Copy id'; },1200); };

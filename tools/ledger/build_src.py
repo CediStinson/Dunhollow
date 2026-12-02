@@ -51,6 +51,8 @@ for it in D['items']:
         if i in ('kettle','jerkin','mail','gloves','hood','boots','shirt','trousers','dagger','sword','morningstar','shield','studded','gambeson','hood_red','riding_boots') and LTXT['LOOT_TIERS'] not in src: src.append(LTXT['LOOT_TIERS'])
     if not src: src.append('Source not traced yet.')
     it['src']=src
+    it['shop']=bool(shops)
+    it['npcOnly']=any(t.startswith('Not obtainable') for t in src)
 json.dump(D,open(P('out/items.json'),'w'))
 miss=[it['id'] for it in D['items'] if it['src']==['Source not traced yet.']]
 auto=[it['id'] for it in D['items'] if it['id'] not in M and it['id'] not in sold and it['id'] not in EXTRA]

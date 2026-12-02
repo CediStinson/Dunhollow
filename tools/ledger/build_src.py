@@ -33,7 +33,7 @@ EXTRA={'blackmail':"The Baron's guard sergeant sometimes drops armour when the g
  'elf_cloak':"Lady Aerwen's gift of Sylvhaven (choose it); Calandor gives one once Maren is laid to rest; also Maelis for Silver Leaves and in Rootdeep's tunnels.",
  'shovel':"One lies in a dug pit in the barrow.",'staff_oak':"Orvell makes it from the Limb of Storm-Oak (his staff quest).",
  'straw_hat':"One lies in the farmhouse at the start; Tuck the Rat-catcher sells his 'genuine rat-catcher's hat' for 3 copper.",
- 'sword':"One lies in Mara Blackthorn's camp.",'tunic_gold':"Alaric Craban gives the Gold Brothers' livery once you have a rank with them.",
+ 'sword':"One lies in Mara Blackthorn's camp.",'tunic_gold':"Alaric Craban gives the Gold Brothers' livery once you are a Partner of the Company (the last Gold Brothers rank). Not sold anywhere.",
  'tunic_red':"Aldo the Clothier's reward in the stripped-traveller quest.",'cooked_meat':"Gunnar keeps a roast for you once a day after his romance; cook raw meat at a campfire."}
 for it in D['items']:
     i=it['id']; src=[]

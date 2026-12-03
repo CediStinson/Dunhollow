@@ -30,7 +30,6 @@ M = {
  'pitchfork': "Starting weapon for the Warrior; also turns up in farm loot.",
  'rune_maul': GORM,
  'seal_broken': "Elder Hamond gives it with Dunhollow's wedge in The Valley Seal; it fills in as each of the seven peoples hands over their wedge.",
- 'moon_leggings': LEAF,
  'varrow_boots': GORM,
  'spiderfang': "Maelis makes it from Vessk's Fang plus 4 spider silk (ask her about the fang).",
  'staff_star': "Tessaly's master's staff: she gives it if you let her go, or you take it if you beat her (The Runaway Apprentice). Starting weapon for the Mage look.",

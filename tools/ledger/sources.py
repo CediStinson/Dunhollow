@@ -29,6 +29,7 @@ M = {
  'staff_hex': "Vesna gives it for the Blackthorn Stave (necromancer path); the Wolfwood hedge-witch drops it 40% of the time.",
  'pitchfork': "Starting weapon for the Warrior; also turns up in farm loot.",
  'rune_maul': GORM,
+ 'varrow_boots': GORM,
  'spiderfang': "Maelis makes it from Vessk's Fang plus 4 spider silk (ask her about the fang).",
  'staff_star': "Tessaly's master's staff: she gives it if you let her go, or you take it if you beat her (The Runaway Apprentice). Starting weapon for the Mage look.",
  'staff_barrow': NPC_ONLY.format("barrow wights"),

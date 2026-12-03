@@ -29,6 +29,7 @@ M = {
  'staff_hex': "Vesna gives it for the Blackthorn Stave (necromancer path); the Wolfwood hedge-witch drops it 40% of the time.",
  'pitchfork': "Starting weapon for the Warrior; also turns up in farm loot.",
  'rune_maul': GORM,
+ 'seal_broken': "Elder Hamond gives it with Dunhollow's wedge in The Valley Seal; it fills in as each of the seven peoples hands over their wedge.",
  'moon_leggings': LEAF,
  'varrow_boots': GORM,
  'spiderfang': "Maelis makes it from Vessk's Fang plus 4 spider silk (ask her about the fang).",

@@ -28928,7 +28928,7 @@ ITEM_ICON.valley_seal=(g2,id,size)=>{ g2.save(); g2.scale(size/40,size/40); g2.t
   g2.strokeStyle='#4a3010'; g2.lineWidth=1.2; g2.beginPath(); g2.arc(0,0,15,0,Math.PI*2); g2.stroke(); g2.fillStyle='#e8d8a0'; g2.beginPath(); g2.arc(0,0,2.6,0,Math.PI*2); g2.fill(); g2.restore(); };
 ITEM_ICON.reliquary_key=(g2,id,size)=>{ g2.save(); g2.scale(size/40,size/40); g2.strokeStyle='#a83a2a'; g2.lineWidth=1.4; g2.beginPath(); g2.moveTo(8,8); g2.quadraticCurveTo(14,4,16,12); g2.stroke();
   g2.strokeStyle='#d8b048'; g2.lineWidth=3; g2.beginPath(); g2.arc(16,15,4.4,0,Math.PI*2); g2.stroke(); g2.beginPath(); g2.moveTo(19,18); g2.lineTo(31,30); g2.moveTo(27,26); g2.lineTo(30,23); g2.moveTo(30,29); g2.lineTo(33,26); g2.stroke(); g2.restore(); };
-function gotPart(k,how){ const S=SEAL(); if(!S || S.parts[k]) return; S.parts[k]=how; giveQuestItem('seal_'+k,true); updateHud();
+function gotPart(k,how){ const S=SEAL(); if(!S || S.parts[k]) return; S.parts[k]=how; if(!hasItem('seal_broken')) giveQuestItem('seal_broken',true); sealIconFresh(); updateHud();
   banner('Part of the Valley Seal ('+sealCount()+'/7)','#e8c060',1900); try{ SND.fx('page'); }catch(e){}
   logMsg('You receive '+SEAL_INFO[k].name+'. '+(sealCount()>=7 ? 'That is all seven. The valley should gather at the Boundary Stones.' : (7-sealCount())+' still to find.'),'#e8c060'); }
 
@@ -29094,7 +29094,7 @@ function cadocFight(){ const S=SEAL(); closeDialog(); FIGHT_UNDO=()=>{ S.cadoc='
 function sealSetAsk(){ say('Magistrate Aldous',["“Then set it. The tall stone, where the moon-shadow ends. The old king's mark is still on it.”","<i>The seven wedges are heavy in your pack, and warm, and they are humming now, all together, one long low note.</i>"],
   [{label:'Set the seal into the stone.', fn:sealSet}]); }
 function sealSet(){ const S=SEAL(); closeDialog();
-  SEAL_KEYS.forEach(k=>{ const i=player.inv.indexOf('seal_'+k); if(i>=0) player.inv[i]=null; }); giveQuestItem('valley_seal',true);
+  SEAL_KEYS.forEach(k=>{ const i=player.inv.indexOf('seal_'+k); if(i>=0) player.inv[i]=null; }); { const i=player.inv.indexOf('seal_broken'); if(i>=0) player.inv[i]=null; } giveQuestItem('valley_seal',true);
   S.moot=Math.floor(dayClock/DAY_LEN); S.opened=1; shake=18; try{ SND.fx('growl',1); }catch(e){} banner('The Hollow wakes','#b08ae0',2400);
   logMsg('The seven wedges slide together in your hands and the lines between them vanish. You press the seal to the tall stone, and the stone splits from top to bottom. Light goes down into the crack, and something far below breathes in.','#c8a8f0');
   setTimeout(()=>{ try{ const pos={i:player.i,j:player.j}; switchArea('stones','fromGraves'); player.i=pos.i; player.j=pos.j; player.x=pos.i+0.5; player.y=pos.j+0.5; centerCam(); }catch(e){}
@@ -35153,6 +35153,23 @@ let LACE_USED=false, GARTER_USED=false;
         if(choirOn('choir_string') && player.hp<player.maxHp){ player.hp=Math.min(player.maxHp,player.hp+1); updateHud(); if(Math.random()<0.3) setFx('draught',player); }
         if(choirOn('choir_coins') && (f.dead || f.hp<=0) && !f._tithed){ f._tithed=true; const cu=3+Math.floor(Math.random()*6); player.purse+=cu; updateHud(); floatText([player.i,player.j-0.003],'+'+cu+'c','#f0d070'); setFx('coins',f); } } }catch(e){}
     return r; }; }
+
+// ════════ the Valley Seal is gathered into one broken seal that fills in, wedge by wedge, instead of seven loose pieces in the pack ════════
+ITEMS.seal_broken={ name:'The Broken Valley Seal', slot:'misc', get title(){ const P=sealParts(), got=SEAL_KEYS.filter(k=>P[k]), miss=SEAL_KEYS.filter(k=>!P[k]);
+    return 'A round seal of old bronze, broken into seven wedges long ago. You have fitted '+got.length+' of them together'+(got.length?': '+got.map(k=>SEAL_INFO[k].name.replace(/^The /,'')).join(', '):'')+'.'+(miss.length?' Still missing: '+miss.map(k=>SEAL_INFO[k].name.replace(/^The /,'')).join(', ')+'.':' It is whole but for the setting. Take it to the Boundary Stones.'); } };
+QUEST_ITEMS.add('seal_broken');
+function sealIconFresh(){ try{ for(const k of [...ICON_CACHE.keys()]) if(k.startsWith('seal_broken|')) ICON_CACHE.delete(k); }catch(e){} }
+ITEM_ICON.seal_broken=(g2,id,size)=>{ const P=sealParts(); g2.save(); g2.scale(size/40,size/40); g2.translate(20,20);
+  SEAL_KEYS.forEach((k,n)=>{ const a0=-Math.PI/2+n*Math.PI*2/7, a1=a0+Math.PI*2/7, have=!!P[k];
+    g2.beginPath(); g2.moveTo(0,0); g2.arc(0,0,15,a0+0.03,a1-0.03); g2.closePath();
+    if(have){ g2.fillStyle=n%2?'#a87a40':'#b88a48'; g2.fill(); g2.strokeStyle='#4a3010'; g2.lineWidth=0.9; g2.stroke(); g2.fillStyle=SEAL_INFO[k].col; g2.beginPath(); g2.arc(Math.cos(a0+Math.PI/7)*9,Math.sin(a0+Math.PI/7)*9,2,0,Math.PI*2); g2.fill(); }
+    else { g2.fillStyle='rgba(60,46,30,0.35)'; g2.fill(); g2.setLineDash([1.2,1.2]); g2.strokeStyle='rgba(200,170,110,0.55)'; g2.lineWidth=0.7; g2.stroke(); g2.setLineDash([]); } });
+  const n=SEAL_KEYS.filter(k=>P[k]).length; g2.fillStyle='#f0e0b0'; g2.font='bold 9px Georgia,serif'; g2.textAlign='center'; g2.textBaseline='middle'; g2.strokeStyle='#2a1a08'; g2.lineWidth=2.4; g2.strokeText(n+'/7',0,0.5); g2.fillText(n+'/7',0,0.5);
+  g2.restore(); };
+// old saves carried the wedges loose: fold them into the one seal
+setInterval(()=>{ try{ if(typeof running==='undefined' || !running || !player || !player.inv) return; let loose=false;
+    SEAL_KEYS.forEach(k=>{ const i=player.inv.indexOf('seal_'+k); if(i>=0){ player.inv[i]=null; loose=true; } });
+    if(loose){ if(!hasItem('seal_broken') && !hasItem('valley_seal')) giveQuestItem('seal_broken',true); sealIconFresh(); updateHud(); } }catch(e){} },1000);
 </script>
 </body>
 </html>

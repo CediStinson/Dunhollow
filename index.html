@@ -13416,7 +13416,7 @@ function sellTo(who,back,o){                     // o (optional): only these ite
     grid.appendChild(cell); });
   const hint=document.createElement('div'); hint.className='shop-hint'; hint.textContent=matchMedia('(hover:none)').matches?'Tap to inspect, tap again to sell.':'Hover to inspect, click to sell.';
   box.prepend(hint); box.prepend(grid); GEST_SHOP=true; buybackRow(box,grid,()=>sellTo(who,back,o));
-  const JUNK=new Set([...(typeof JUNK_COMMON!=='undefined'?JUNK_COMMON:[]),...(typeof JUNK_FINE!=='undefined'?JUNK_FINE:[])]), junk=goods.filter(({id})=>JUNK.has(id));   // odds and ends from crates and pockets: away in one go
+  const JUNK=new Set([...(typeof JUNK_COMMON!=='undefined'?JUNK_COMMON:[]),...(typeof JUNK_FINE!=='undefined'?JUNK_FINE:[])]), junk=goods.filter(({id})=>JUNK.has(id) && !(typeof CRAFT_USES!=='undefined' && CRAFT_USES[id]));   /* brass buttons are worth keeping */   // odds and ends from crates and pockets: away in one go
   if(junk.length){ const price=id=>o&&o.price?o.price(id):Math.max(1,Math.round(PRICES[id]*sellRate())); let n=0, c=0; junk.forEach(({id,k})=>{ const m=stackAt(k); n+=m; c+=price(id)*m; });
     const jb=document.createElement('button'); jb.className='dlg-opt'; jb.innerHTML='<span>Sell all junk ('+n+' odds and ends)</span><small>+'+formatCoin(c)+'</small>';
     jb.addEventListener('click',()=>{ let got=0, cnt=0; junk.forEach(({id})=>{ let m=0; for(let k=player.inv.indexOf(id); k>=0; k=player.inv.indexOf(id)){ player.inv[k]=null; got+=price(id); cnt++; m++; } if(m) soldNote(id,m,price(id)); }); player.purse+=got; updateHud(); logMsg('Sold '+cnt+' odds and ends for '+formatCoin(got)+'.','#e8c060'); sellTo(who,back,o); });
@@ -29357,22 +29357,25 @@ ITEM_ICON.ember_pauldron=iconWrap(g2=>{ g2.translate(20,26); for(let k=0;k<4;k++
 // Ilka sells it at the Sunken Forge
 // the Emberforged set is not off a rack: Ilka forges each piece to order, for coin and Ember Cores (the heart of the fire goes into it)
 const EMBER_CORES={ ember_crown:2, ember_cuirass:4, ember_pauldron:2, ember_gauntlets:2, ember_breeches:3, ember_sabatons:2, obsidian_helm:1, ash_mantle:2, cinder_gloves:1, scorched_greaves:1, emberstep_boots:1 };
+const EMBER_BUTTONS={ ember_cuirass:6, ember_breeches:3 };   // the coat and breeches close with brass: bring the buttons
 const ASH_FORGE=['obsidian_helm','ash_mantle','cinder_gloves','scorched_greaves','emberstep_boots'];   // the Ashen Forge pieces: cores too, fewer of them
 function ilkaForge(){ const I='Ilka, Spirit of the Forge', have=invCount('ember_core');
   say(I,["“Cloth will not hold this fire. Bring me cores, the hearts of things that burned, and I will weave them into the work.”",`<i>You carry <b>${have}</b> Ember Core${have===1?'':'s'}.</i>`],[{label:'Back.', fn:ilkaTalk}, bye],true);
   const box=document.getElementById('dlg-opts'), grid=document.createElement('div'); grid.className='shop-grid';
   const core=()=>{ const cv=document.createElement('canvas'); cv.width=cv.height=40; cv.style.width=cv.style.height='14px'; cv.style.verticalAlign='-2px'; try{ drawItemIcon(cv.getContext('2d'),'ember_core',40); }catch(e){} return cv; };
-  [...EMBER_SET,...ASH_FORGE].filter(id=>ITEMS[id]).forEach(id=>{ const c=Math.round((PRICES[id]||200)*0.6), n=EMBER_CORES[id]||2, ok=player.purse>=c && have>=n;
+  [...EMBER_SET,...ASH_FORGE].filter(id=>ITEMS[id]).forEach(id=>{ const c=Math.round((PRICES[id]||200)*0.6), n=EMBER_CORES[id]||2, nb=EMBER_BUTTONS[id]||0, ok=player.purse>=c && have>=n && invCount('brass_buttons')>=nb;
     const cell=document.createElement('div'); cell.className='shop-cell'+(ok?'':' off');
     const sl=document.createElement('div'); sl.className='slot filled shop-slot'; sl.dataset.item=id; const cv=document.createElement('canvas'); cv.width=cv.height=104; cv.style.width=cv.style.height='52px'; drawItemIcon(cv.getContext('2d'),id,104); sl.appendChild(cv);
-    const pl=document.createElement('div'); pl.className='shop-price'; pl.style.color='#ffc890'; pl.style.lineHeight='1.25'; pl.style.textAlign='center'; pl.append(formatCoin(c)); pl.appendChild(document.createElement('br')); pl.append(n+' '); pl.appendChild(core());
+    const pl=document.createElement('div'); pl.className='shop-price'; pl.style.color='#ffc890'; pl.style.lineHeight='1.25'; pl.style.textAlign='center'; pl.append(formatCoin(c)); pl.appendChild(document.createElement('br')); pl.append(n+' '); pl.appendChild(core()); if(nb){ pl.append(' '+nb+' '); const bv=document.createElement('canvas'); bv.width=bv.height=40; bv.style.width=bv.style.height='14px'; bv.style.verticalAlign='-2px'; try{ drawItemIcon(bv.getContext('2d'),'brass_buttons',40); }catch(e){} bv.title='Brass Buttons'; pl.appendChild(bv); }
     cell.appendChild(sl); cell.appendChild(pl);
     cell.addEventListener('pointerdown',e=>{ cell._touch=e.pointerType==='touch'; });
     cell.addEventListener('click',()=>{ if(cell._touch && !cell.classList.contains('armed')){ grid.querySelectorAll('.armed').forEach(x=>x.classList.remove('armed')); cell.classList.add('armed'); return; }
       const t=document.getElementById('item-tip'), t2=document.getElementById('item-tip2'); if(t) t.style.display='none'; if(t2) t2.style.display='none';
+      if(nb && invCount('brass_buttons')<nb && player.purse>=c && invCount('ember_core')>=n){ say(I,"“The fire I can give it. The fastenings I cannot: bring me "+nb+" brass buttons, and it will close over your heart.”",[{label:'Back.', fn:ilkaForge}, bye],true); return; }
       if(player.purse<c || invCount('ember_core')<n){ say(I,player.purse<c?"“Coin for the coal. Even spirits keep a forge.”":"“"+n+" cores for that one. Bring me fire, and I will give it back to you, shaped.”",[{label:'Back.', fn:ilkaForge}, bye],true); return; }
       for(let k=0;k<n;k++){ const q=player.inv.indexOf('ember_core'); if(q>=0) player.inv[q]=null; }
-      const f=slotFor(id); if(f<0){ for(let k=0;k<n;k++){ const e=player.inv.indexOf(null); if(e>=0) player.inv[e]='ember_core'; } say(I,"“Your pack is full. It will wait in the coals.”",[{label:'Back.', fn:ilkaForge}, bye],true); return; }
+      for(let k=0;k<nb;k++) removeOne('brass_buttons');
+      const f=slotFor(id); if(f<0){ for(let k=0;k<n;k++){ const e=slotFor('ember_core'); if(e>=0) player.inv[e]='ember_core'; } for(let k=0;k<nb;k++){ const e=slotFor('brass_buttons'); if(e>=0) player.inv[e]='brass_buttons'; } say(I,"“Your pack is full. It will wait in the coals.”",[{label:'Back.', fn:ilkaForge}, bye],true); return; }
       player.purse-=c; player.inv[f]=id; updateHud(); logMsg('Ilka forges you: '+ITEMS[id].name+'.','#ffb060'); try{ SND.clang(0.6); }catch(e){} try{ autosaveSoon(400); }catch(e){} ilkaForge(); });
     grid.appendChild(cell); });
   const hint=document.createElement('div'); hint.className='shop-hint'; hint.textContent=matchMedia('(hover:none)').matches?'Tap to inspect, tap again to have it forged.':'Hover to inspect, click to have it forged.';
@@ -33357,7 +33360,7 @@ Object.entries(UNDIES).forEach(([id,[name,col,kind,trim,st,price]])=>{ ITEMS[id]
     g.restore(); }; });
 // Ashmira keeps a little trade in the Weeping Hollow after the feast, by night, if the Choir was left alive
 wrap('hollowrite','npcs',l=> RITE_DONE() && CHOICE.succ!=='fought' && nightAmt()>0.35 ? [...l,{ id:'ashmira_s', name:'Ashmira', i:7, j:5, dir:6, opts:SUCC({skin:41,hairColor:13,succ:{horn:'#e8dcc8',wing:'#3a2a4a'},equip:{head:null,torso:'succ_bodice',armor:null,hands:null,legs:'choir_coins',feet:null,weapon:null,offhand:null}}) }] : l);
-const ashmiraWares=()=>shopFrom('Ashmira',Object.keys(UNDIES),1,[CHOICE.succ==='joined' ? "“Sister-in-blood.” Ashmira smiles with all her teeth. “You knelt in our circle. Let me dress you properly underneath, at least. The rest of you can stay as dull as you like.”"
+const ashmiraWares=()=>choirShop([CHOICE.succ==='joined' ? "“Sister-in-blood.” Ashmira smiles with all her teeth. “You knelt in our circle. Let me dress you properly underneath, at least. The rest of you can stay as dull as you like.”"
   : "“The little watcher in the dark.” Ashmira laughs. “You stayed hidden at the feast. Hide something pretty, then. Silk, lace, a thread or two. We never cared much for what goes on top.”"]);
 // Ellin re-sews: the worn piece keeps every stat and is only drawn in another piece's cut; she can unpick it again
 const MOG_SLOTS=['head','torso','armor','cloak','shoulders','hands','legs','feet'], mogCost=id=>20+Math.round((PRICES[unWoven(id)]||30)/5), MOG_UNDO=15;
@@ -35123,28 +35126,28 @@ ITEM_ICON.crystal_orb=(c,id,size)=>{ c.save(); c.scale(size/40,size/40); c.lineJ
   c.fillStyle='rgba(255,255,255,0.9)'; c.beginPath(); c.arc(18.6,12,0.9,0,Math.PI*2); c.fill(); c.restore(); };
 
 // ════════ THE HOLLOW CHOIR'S NIGHT-THINGS: no plain stats, each its own small gift ════════
-const CHOIR_ABIL={ choir_lace:["Siren's Lace",'the first blow aimed at you in each fight goes wide, the foe forgetting itself for a moment'],
-  choir_string:['Thorn-Tithe','every blow and spell you land gives you back 1 health'],
-  choir_garter:['Hidden Blade','once a fight, when you fall below a third of your health, a knife from the garter strikes the foe for a tenth of its strength'],
-  choir_ribbon:['Night Hymn','between dusk and dawn your blows and spells land 15% harder'],
-  choir_coins:['Tithe of Coins','every foe you bring down leaves 3 to 8 extra coppers'] };
+const CHOIR_ABIL={ choir_lace:["Siren's Lace",'the first two blows aimed at you in each fight go wide, and after that one blow in eight, the foe forgetting itself for a moment'],
+  choir_string:['Thorn-Tithe','every blow and spell you land gives you back 4% of the harm it does (at least 2 health)'],
+  choir_garter:['Hidden Blade','once a fight, when you fall below a third of your health, a knife from the garter takes a quarter of the foe\'s health and stuns it for a moment and a half'],
+  choir_ribbon:['Night Hymn','between dusk and dawn your blows and spells land 25% harder and you swing 10% faster; by day they still land 10% harder'],
+  choir_coins:['Tithe of Coins','every foe you bring down leaves 10 to 25 extra coppers, and crates, barrels and chests give twice the coin'] };
 Object.keys(CHOIR_ABIL).forEach(id=>{ if(ITEMS[id]){ ITEM_STATS[id]={}; if(typeof GEAR_HP!=='undefined') GEAR_HP[id]=0; } });
 const choirOn=id=>{ try{ return unWoven((player.opts&&player.opts.equip&&player.opts.equip.legs)||'')===id; }catch(e){ return false; } };
 { const _isl=itemStatLines; itemStatLines=function(id){ let L=_isl.apply(this,arguments); try{ const A=CHOIR_ABIL[unWoven(id)]; if(A){ L=L.filter(r=>r[0]!=='Gear level'); L.push([A[0], A[1]]); } }catch(e){} return L; }; }
-let LACE_USED=false, GARTER_USED=false;
-{ const _sc=startCombat; startCombat=function(){ LACE_USED=false; GARTER_USED=false; return _sc.apply(this,arguments); }; }
+let LACE_N=0, GARTER_USED=false;
+{ const _sc=startCombat; startCombat=function(){ LACE_N=0; GARTER_USED=false; return _sc.apply(this,arguments); }; }
 { const _h=hurtPlayer; hurtPlayer=function(n,label){
-    try{ if(n>0 && !LACE_USED && combat.active && choirOn('choir_lace')){ LACE_USED=true; floatText(tileOf(player),'Charmed','#e8a0c0'); setFx('wide',player); return _h.call(this,0,label); } }catch(e){}
+    try{ if(n>0 && combat.active && choirOn('choir_lace') && (LACE_N<2 || Math.random()<0.125)){ LACE_N++; floatText(tileOf(player),'Charmed','#e8a0c0'); setFx('wide',player); return _h.call(this,0,label); } }catch(e){}
     const r=_h.apply(this,arguments);
     try{ const f=combat.foe; if(!GARTER_USED && combat.active && f && !f.dead && f.hp>0 && choirOn('choir_garter') && player.hp>0 && player.hp<player.maxHp/3){ GARTER_USED=true;
-        const was=HIT_SRC; HIT_SRC='thorns'; try{ woundRaw(f,Math.max(6,Math.round((f.maxHp||40)*0.1)),'Hidden Blade!','#e86a8a'); } finally{ HIT_SRC=was; } setFx('board',f); } }catch(e){}
+        const was=HIT_SRC; HIT_SRC='thorns'; try{ woundRaw(f,Math.max(10,Math.round((f.maxHp||40)*0.25)),'Hidden Blade!','#e86a8a'); } finally{ HIT_SRC=was; } setFx('board',f); if(!f.dead && f.hp>0){ f._stunUntil=clock+1.5; floatText([f.i,f.j-0.002],'Stunned','#f0c0d0'); } } }catch(e){}
     return r; }; }
 { const _w=wound; wound=function(f,n,label,col){
-    try{ if(f && f!==player && n>0 && (HIT_SRC==='melee'||HIT_SRC==='spell') && choirOn('choir_ribbon') && NIGHT()) n=Math.round(n*1.15); }catch(e){}
+    try{ if(f && f!==player && n>0 && (HIT_SRC==='melee'||HIT_SRC==='spell') && choirOn('choir_ribbon')) n=Math.round(n*(NIGHT()?1.25:1.10)); }catch(e){}
     const r=_w.call(this,f,n,label,col);
     try{ if(f && f!==player && n>0 && combat.active && (HIT_SRC==='melee'||HIT_SRC==='spell')){
-        if(choirOn('choir_string') && player.hp<player.maxHp){ player.hp=Math.min(player.maxHp,player.hp+1); updateHud(); if(Math.random()<0.3) setFx('draught',player); }
-        if(choirOn('choir_coins') && (f.dead || f.hp<=0) && !f._tithed){ f._tithed=true; const cu=3+Math.floor(Math.random()*6); player.purse+=cu; updateHud(); floatText([player.i,player.j-0.003],'+'+cu+'c','#f0d070'); setFx('coins',f); } } }catch(e){}
+        if(choirOn('choir_string') && player.hp<player.maxHp){ player.hp=Math.min(player.maxHp,player.hp+Math.max(2,Math.round(n*0.04))); updateHud(); if(Math.random()<0.3) setFx('draught',player); }
+        if(choirOn('choir_coins') && (f.dead || f.hp<=0) && !f._tithed){ f._tithed=true; const cu=10+Math.floor(Math.random()*16); player.purse+=cu; updateHud(); floatText([player.i,player.j-0.003],'+'+cu+'c','#f0d070'); setFx('coins',f); } } }catch(e){}
     return r; }; }
 
 // ════════ the Valley Seal is gathered into one broken seal that fills in, wedge by wedge, instead of seven loose pieces in the pack ════════
@@ -35182,6 +35185,53 @@ const CRAFT_USES={
   wolf_fang:"Brann the Hunter strings three into a Wolf-Tooth Necklace.",
   old_bone:"Vesna the Grave-Speaker wants old bones for her grave-work.",
   lurker_ink:"Bulga the goblin barber needs three, with an ember core." };
+
+// ════════ HUMAN HEARTS (a rare, grim thing off the bodies of people you kill), and Ashmira's dear night-things ════════
+ITEMS.human_heart={ name:'Human Heart', slot:'misc', stack:true, title:"A heart, cut out and wrapped in a strip of oilcloth. It is still faintly warm, which it should not be. Only the Hollow Choir would want such a thing." };
+PRICES.human_heart=8;
+ITEM_ICON.human_heart=(g,i,s)=>{ g.save(); g.scale(s/40,s/40); g.fillStyle='rgba(0,0,0,0.28)'; g.beginPath(); g.ellipse(20,34,11,2.4,0,0,Math.PI*2); g.fill();
+  g.fillStyle='#c8b890'; g.strokeStyle='#6a5a3a'; g.lineWidth=0.8; g.beginPath(); g.moveTo(7,30); g.quadraticCurveTo(20,36,33,30); g.lineTo(31,33); g.quadraticCurveTo(20,37,9,33); g.closePath(); g.fill(); g.stroke();   // the oilcloth
+  const gr=g.createRadialGradient(17,17,2,20,21,15); gr.addColorStop(0,'#e0586a'); gr.addColorStop(0.55,'#9a1a2a'); gr.addColorStop(1,'#4a0810'); g.fillStyle=gr;
+  g.beginPath(); g.moveTo(20,32); g.bezierCurveTo(10,27,8,19,11,14); g.bezierCurveTo(13,10,18,10,20,13); g.bezierCurveTo(23,9,29,10,30,15); g.bezierCurveTo(32,21,28,27,20,32); g.closePath(); g.fill(); g.strokeStyle='#3a060c'; g.lineWidth=1; g.stroke();
+  g.fillStyle='#7a1220'; g.strokeStyle='#3a060c'; g.lineWidth=0.8; [[15,12,3,7],[22,11,2.6,6],[26,12,2.2,5]].forEach(([x,y,w,h])=>{ g.beginPath(); g.rect(x-w/2,y-h,w,h); g.fill(); g.stroke(); g.fillStyle='#2a0408'; g.beginPath(); g.ellipse(x,y-h,w/2,0.9,0,0,Math.PI*2); g.fill(); g.fillStyle='#7a1220'; });   // the cut vessels
+  g.strokeStyle='rgba(120,20,40,0.9)'; g.lineWidth=0.8; g.beginPath(); g.moveTo(21,15); g.quadraticCurveTo(17,22,20,29); g.stroke(); g.beginPath(); g.moveTo(24,17); g.quadraticCurveTo(26,22,23,26); g.stroke();
+  g.fillStyle='rgba(255,220,220,0.55)'; g.beginPath(); g.ellipse(14,18,1.6,3,0.4,0,Math.PI*2); g.fill(); g.restore(); };
+Object.assign(CRAFT_USES,{ human_heart:"Ashmira of the Hollow Choir takes one, with a great deal of coin, for each of her night-things.",
+  brass_buttons:"Ilka of the Sunken Forge closes the Pyromancer's Coat with six of them and the Emberweave Breeches with three." });
+if(ITEMS.brass_buttons) ITEMS.brass_buttons.stack=true;
+const HEART_RACES=new Set(['human','elf','dwarf']);
+const heartFoe=m=> m && m.opts && (!m.type || m.type==='bandit' || m.type==='brute') && HEART_RACES.has(m.opts.race||'human') && !m.opts.succ && !m.opts.wrapped && !m.opts.charred;
+{ const _v=victory; victory=function(faction){ try{ (typeof mobs!=='undefined'?mobs:[]).forEach(m=>{ if(!m.dead || m.heartRoll || (faction && m.faction!==faction)) return; m.heartRoll=true;
+      if(heartFoe(m) && Math.random()<0.03 && giveQuestItem('human_heart')){ logMsg('You cut a heart from '+(m.name||'the body')+'. It is still warm.','#d05060'); try{ floatText([player.i,player.j-0.003],'+ Human Heart','#e06070'); }catch(e){} } }); }catch(e){} return _v.apply(this,arguments); }; }
+// the knife from the garter stuns: the foe stands still a moment
+{ const _ft=foeTimeScale; foeTimeScale=function(f){ const s=_ft.apply(this,arguments); try{ if(f && f._stunUntil>clock) return 0; }catch(e){} return s; }; }
+// Night Hymn: a quicker swing between dusk and dawn
+{ let base=ITEM_STATS.choir_ribbon||{}; Object.defineProperty(ITEM_STATS,'choir_ribbon',{ configurable:true, get(){ try{ if(combat && combat.active && NIGHT()) return {...base, aspd:(base.aspd||0)+10}; }catch(e){} return base; }, set(v){ base=v||{}; } }); }
+// Tithe of Coins: twice the coin from anything you break open
+{ const _b=breakObject; breakObject=function(o){ const p0=player.purse; const r=_b.apply(this,arguments); try{ const got=player.purse-p0; if(got>0 && choirOn('choir_coins')){ player.purse+=got; updateHud(); floatText([player.i,player.j-0.004],'+'+got+'c tithe','#f0d070'); } }catch(e){} return r; }; }
+// Ashmira's wares: much coin, and one heart, for each
+const CHOIR_PRICE={ choir_lace:800, choir_string:900, choir_garter:1000, choir_ribbon:850, choir_coins:1100 };
+Object.assign(PRICES,CHOIR_PRICE);
+function choirShop(greet){ const A='Ashmira', hearts=invCount('human_heart');
+  say(A,[...greet,"“Silk is cheap. What we sew into it is not. Gold, and a heart for each: a human one, still warm. Bring me those and I will dress you in a gift.”",`<i>You carry <b>${hearts}</b> Human Heart${hearts===1?'':'s'}.</i>`],[{label:'Back.', fn:TALKERS.ashmira_s}, bye],true);
+  const box=document.getElementById('dlg-opts'), grid=document.createElement('div'); grid.className='shop-grid';
+  const heart=()=>{ const cv=document.createElement('canvas'); cv.width=cv.height=40; cv.style.width=cv.style.height='14px'; cv.style.verticalAlign='-2px'; try{ drawItemIcon(cv.getContext('2d'),'human_heart',40); }catch(e){} return cv; };
+  Object.keys(CHOIR_PRICE).filter(id=>ITEMS[id]).forEach(id=>{ const c=CHOIR_PRICE[id], ok=player.purse>=c && invCount('human_heart')>=1;
+    const cell=document.createElement('div'); cell.className='shop-cell'+(ok?'':' off');
+    const sl=document.createElement('div'); sl.className='slot filled shop-slot'; sl.dataset.item=id; const cv=document.createElement('canvas'); cv.width=cv.height=104; cv.style.width=cv.style.height='52px'; drawItemIcon(cv.getContext('2d'),id,104); sl.appendChild(cv);
+    const pl=document.createElement('div'); pl.className='shop-price'; pl.style.color='#f0a0b8'; pl.style.lineHeight='1.25'; pl.style.textAlign='center'; pl.append(formatCoin(c)); pl.appendChild(document.createElement('br')); pl.append('1 '); pl.appendChild(heart());
+    cell.appendChild(sl); cell.appendChild(pl);
+    cell.addEventListener('pointerdown',e=>{ cell._touch=e.pointerType==='touch'; });
+    cell.addEventListener('click',()=>{ if(cell._touch && !cell.classList.contains('armed')){ grid.querySelectorAll('.armed').forEach(x=>x.classList.remove('armed')); cell.classList.add('armed'); return; }
+      const t=document.getElementById('item-tip'), t2=document.getElementById('item-tip2'); if(t) t.style.display='none'; if(t2) t2.style.display='none';
+      const back=[{label:'Back.', fn:()=>choirShop(greet)}, bye];
+      if(invCount('human_heart')<1){ say(A,"“No heart, no gift. Take one from someone who will not miss it. Most people you kill will not.”",back,true); return; }
+      if(player.purse<c){ say(A,"“Gold too, little one. "+formatCoin(c)+". We are not a charity, whatever the priests say.”",back,true); return; }
+      removeOne('human_heart'); const f=slotFor(id); if(f<0){ giveQuestItem('human_heart',true); say(A,"“Your pack is full. Come back lighter.”",back,true); return; }
+      player.purse-=c; player.inv[f]=id; updateHud(); logMsg('Ashmira sells you the '+ITEMS[id].name+'. She takes the heart in both hands, and smiles.','#e06070'); try{ autosaveSoon(400); }catch(e){} choirShop(greet); });
+    grid.appendChild(cell); });
+  const hint=document.createElement('div'); hint.className='shop-hint'; hint.textContent=matchMedia('(hover:none)').matches?'Tap to inspect, tap again to buy.':'Hover to inspect, click to buy.';
+  box.prepend(hint); box.prepend(grid); GEST_SHOP=true; }
 </script>
 </body>
 </html>

@@ -38,7 +38,7 @@ const OUT=__dirname+'/out/'; fs.mkdirSync(OUT+'r',{recursive:true});
     wear.slice(i,i+PER).forEach((r,k)=>{ r.sheet=sheet; r.row=k; }); sheet++; }
   // sets: the game's own (with their bonus), then matching outfits from outfits.json
   const SRC=fs.readFileSync(__dirname+'/../../index.html','utf8'), bonus={};
-  for(const m of SRC.matchAll(/\[typeof (\w+_SET)!=='undefined'&&\1,(?:'([^']+)'|"([^"]+)"),'([^']+)'\]/g)) if(!bonus[m[1]]) bonus[m[1]]={name:m[2]||m[3], text:m[4]};
+  for(const m of SRC.matchAll(/\[typeof ((?:\w+_SET)|(?:PAIR_\w+))!=='undefined'&&\1,(?:'([^']+)'|"([^"]+)"),'([^']+)'\]/g)) if(!bonus[m[1]]) bonus[m[1]]={name:m[2]||m[3], text:m[4]};
   const formal=await page.evaluate(names=>names.map(n=>{ try{ const look=(typeof SET_LOOK_IN!=='undefined' && SET_LOOK_IN[n])||[]; return [n, eval(n).slice().concat(look), look]; }catch(e){ return [n,null]; } }).filter(x=>x[1]), Object.keys(bonus));
   const SETS=[...formal.map(([n,ids,look])=>({key:n, name:bonus[n].name, bonus:bonus[n].text, ids, look, formal:true})), ...JSON.parse(fs.readFileSync(__dirname+'/outfits.json','utf8')).map(o=>({key:o.name, name:o.name, bonus:o.note, ids:o.ids, formal:false}))];
   const setUrl=await page.evaluate(([SETS,CW,CH,S])=>{ const cv=document.createElement('canvas'); cv.width=CW*4; cv.height=CH*SETS.length; const c=cv.getContext('2d');

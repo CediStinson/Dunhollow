@@ -10,7 +10,7 @@ const OUT=__dirname+'/out/'; fs.mkdirSync(OUT+'r',{recursive:true});
     const tipEl=()=>document.getElementById('item-tip');
     const recs=ids.map((id,k)=>{ slot.dataset.item=id; let tip=''; try{ slot.dispatchEvent(new PointerEvent('pointerover',{bubbles:true,pointerType:'mouse',clientX:10,clientY:10})); tip=tipEl()?tipEl().innerHTML:''; }catch(e){}
       const it=ITEMS[id]; let st=null; try{ st=itemStat(id); }catch(e){}
-      const sets=[]; try{ [['RUNE_SET','Runeforged'],['MAGISTER_SET','Magister'],['EMBER_SET','Emberforged'],['STARFALL_SET','Starfall'],['TIDE_SET','Tidewrack'],['SILK_SET','Silkweave'],['DUEL_SET',"Duellist's Leafguard"],['VARROW_SET','Varrow-Forged'],['WYRM_SET','Wormscale'],['FENWITCH_SET','Fen-Witch']].forEach(([v,n])=>{ const S=window[v]||eval('typeof '+v+'!=="undefined"?'+v+':null'); if(S && S.includes && S.includes(id)) sets.push(n); }); }catch(e){}
+      const sets=[]; try{ [['RUNE_SET','Runeforged'],['MAGISTER_SET','Magister'],['EMBER_SET','Emberforged'],['STARFALL_SET','Starfall'],['TIDE_SET','Tidewrack'],['SILK_SET','Silkweave'],['DUEL_SET',"Duellist's Leafguard"],['VARROW_SET','Varrow-Forged'],['WYRM_SET','Wormscale'],['FENWITCH_SET','Fen-Witch'],['MOON_SET','Moonthread']].forEach(([v,n])=>{ const S=window[v]||eval('typeof '+v+'!=="undefined"?'+v+':null'); if(S && S.includes && (S.includes(id) || ((typeof SET_LOOK_IN!=='undefined' && SET_LOOK_IN[v])||[]).includes(id))) sets.push(n); }); }catch(e){}
       let lvl=0; try{ if(SLOTS.includes(it.slot) && it.slot!=='torso' && itemLevel(id)>0) lvl=newLv(2*itemLevel(id)); }catch(e){}
       return {id, name:it.name||id, slot:it.slot, slotName:(SLOT_NAMES[it.slot]||it.slot), price:PRICES[id]||0, stat:st&&st.short||'', stats:Object.assign({},ITEM_STATS[id]||{}), lvl, tip, base:it.base||'', sets}; });
     slot.remove(); player.opts.equip=keep; document.getElementById('item-tip').style.display='none';
@@ -39,8 +39,8 @@ const OUT=__dirname+'/out/'; fs.mkdirSync(OUT+'r',{recursive:true});
   // sets: the game's own (with their bonus), then matching outfits from outfits.json
   const SRC=fs.readFileSync(__dirname+'/../../index.html','utf8'), bonus={};
   for(const m of SRC.matchAll(/\[typeof (\w+_SET)!=='undefined'&&\1,(?:'([^']+)'|"([^"]+)"),'([^']+)'\]/g)) if(!bonus[m[1]]) bonus[m[1]]={name:m[2]||m[3], text:m[4]};
-  const formal=await page.evaluate(names=>names.map(n=>{ try{ return [n, eval(n).slice()]; }catch(e){ return [n,null]; } }).filter(x=>x[1]), Object.keys(bonus));
-  const SETS=[...formal.map(([n,ids])=>({key:n, name:bonus[n].name, bonus:bonus[n].text, ids, formal:true})), ...JSON.parse(fs.readFileSync(__dirname+'/outfits.json','utf8')).map(o=>({key:o.name, name:o.name, bonus:o.note, ids:o.ids, formal:false}))];
+  const formal=await page.evaluate(names=>names.map(n=>{ try{ const look=(typeof SET_LOOK_IN!=='undefined' && SET_LOOK_IN[n])||[]; return [n, eval(n).slice().concat(look), look]; }catch(e){ return [n,null]; } }).filter(x=>x[1]), Object.keys(bonus));
+  const SETS=[...formal.map(([n,ids,look])=>({key:n, name:bonus[n].name, bonus:bonus[n].text, ids, look, formal:true})), ...JSON.parse(fs.readFileSync(__dirname+'/outfits.json','utf8')).map(o=>({key:o.name, name:o.name, bonus:o.note, ids:o.ids, formal:false}))];
   const setUrl=await page.evaluate(([SETS,CW,CH,S])=>{ const cv=document.createElement('canvas'); cv.width=CW*4; cv.height=CH*SETS.length; const c=cv.getContext('2d');
     SETS.forEach((st,r)=>{ const eq={head:null,torso:null,armor:null,cloak:null,shoulders:null,hands:null,legs:null,feet:null,weapon:null,offhand:null,neck:null,special:null};
       st.ids.forEach(id=>{ const sl=ITEMS[id]&&ITEMS[id].slot; if(sl && sl in eq && !eq[sl]) eq[sl]=id; });

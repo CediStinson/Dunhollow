@@ -72,3 +72,7 @@ miss=[it['id'] for it in D['items'] if it['src']==['Source not traced yet.']]
 auto=[it['id'] for it in D['items'] if it['id'] not in M and it['id'] not in sold and it['id'] not in EXTRA and it['id'] not in QG and it['id'] not in CF and it['id'] not in ASH]
 print(len(D['items']),'items;',len(miss),'with no source:',miss)
 if auto: print('Only auto-detected sources (check and add a line to sources.py):',auto)
+# rarity is set by hand (how hard a thing is to come by): RARITY_LIST in the game. Items missing from it only get a guess.
+m=re.search(r"const RARITY_LIST=\{(.*?)\};",L,re.S); listed=set(re.findall(r"[a-z0-9_]+",' '.join(re.findall(r"`([^`]*)`",m.group(1))))) if m else set()
+norar=[it['id'] for it in D['items'] if it['id'] not in listed]
+if norar: print('No rarity line in RARITY_LIST (add one, by how hard it is to get):',norar)

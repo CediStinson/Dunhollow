@@ -31204,7 +31204,7 @@ SPELL_DEF.hour={ id:'hour', name:'Stilled Hour', col:'#c8b8f8', rgb:'200,184,248
       g.restore(); }}); }; }
 const HOUR_SITES={ dawn:{area:'singingdunes', i:14, j:8, from:5, to:8, name:'the Singing Dunes', what:'sand that sings', when:'at dawn'},
   noon:{area:'saltpan', i:7, j:7, from:11, to:14, name:'the Salt Pan', what:'salt-glass', when:'at noon'},
-  night:{area:'stones', i:6, j:5, from:23, to:26, name:'the Standing Stones', what:'grave-dust from the ring', when:'at midnight'} };
+  night:{area:'stones', i:6, j:5, from:23, to:26, name:'the Old Boundary Stones', what:'grave-dust from the middle of the stone ring', when:'at midnight'} };
 const hourQ=()=>CHOICE.hourQ||null, hourSands=()=>Array.isArray(CHOICE.hourSands)?CHOICE.hourSands:(CHOICE.hourSands=[]);
 const hourNow=(S)=>{ const h=HOUR(), h2=h<S.from-12?h+24:h; return h2>=S.from && h2<S.to; };
 Object.assign(ITEMS,{ orvell_glass:{ name:"Orvell's Hourglass", slot:'misc', title:"Two bulbs of old glass in a frame of black wood, quite empty. Orvell says it wants three sands, each taken at its own hour." } }); QUEST_ITEMS.add('orvell_glass');
@@ -31225,8 +31225,8 @@ onUse(['hourspot'],o=>{ const S=HOUR_SITES[o.k];
 { const oM=mageTalk; mageTalk=function(){ const K=Array.isArray(CHOICE.mageKnown)?CHOICE.mageKnown:[]; if(K.length<3 || CHOICE.mageQ || hourQ()==='done') return oM.apply(this,arguments);
     const O='Magister Orvell', back={label:'Back.', fn:()=>TALKERS.orvell()};
     if(!hourQ()){ say(O,["“You have every word I promised. So: one more, which I did not promise, because it is not mine to give. It is time's.”","“Fire burns, frost bites, light lies. None of them touch the one thing a fight is really made of: the moment between his arm going up and coming down. Stretch that moment, and a fool could parry.”",
-        "“Here. My old master's hourglass. Empty. Time will not be poured in: you have to catch it. Sand that sings, from the Singing Dunes, at dawn. Salt-glass from the Salt Pan, at noon. And dust from the ring of the Standing Stones, at midnight. Hold the glass over the ground at the right hour, and the sand will climb into it by itself.”"],[
-        {label:'“Three sands, three hours.”', fn:()=>{ giveQuestItem('orvell_glass',true); remember('hourQ','asked',"Orvell gave you his master's empty hourglass. Fill it at three places, each at its hour: the Singing Dunes at dawn, the Salt Pan at noon, the Standing Stones at midnight."); closeDialog(); }}, back]); return; }
+        "“Here. My old master's hourglass. Empty. Time will not be poured in: you have to catch it. Sand that sings, from the Singing Dunes, at dawn. Salt-glass from the Salt Pan, at noon. And dust from inside the ring of the Old Boundary Stones, by the Dunhollow graveyard, at midnight. Hold the glass over the ground at the right hour, and the sand will climb into it by itself.”"],[
+        {label:'“Three sands, three hours.”', fn:()=>{ giveQuestItem('orvell_glass',true); remember('hourQ','asked',"Orvell gave you his master's empty hourglass. Fill it at three places, each at its hour: the Singing Dunes at dawn, the Salt Pan at noon, the middle of the Old Boundary Stones (by the Dunhollow graveyard) at midnight."); closeDialog(); }}, back]); return; }
     const n=hourSands().length;
     if(n<3){ say(O,[`“${n} of three. `+Object.entries(HOUR_SITES).filter(([k])=>!hourSands().includes(k)).map(([k,S])=>`${S.name[0].toUpperCase()+S.name.slice(1)}, ${S.when}`).join('; ')+".” <i>He taps the glass.</i> “Time is very punctual. Be punctual back.”"],[back]); return; }
     say(O,["“Full. Look: three colours, and the sand is not falling. It is waiting.”","“Turn it. …Feel that? The candle flame has stopped leaning. Your heartbeat is a drum in a big room. That is <b>the Stilled Hour</b>. Speak it in a fight and for a few breaths everything he does comes slow. Once a fight: time is patient, not generous.”"],[
@@ -34058,6 +34058,15 @@ const RACE_SPECIAL=['pennant','crimson','champion'];
   // the wagon trails behind you along the way you came
   const along=d=>{ let acc=0; for(let k=trail.length-1;k>0;k--){ const a=trail[k], b=trail[k-1], s=Math.hypot(a[0]-b[0],a[1]-b[1]); if(acc+s>=d){ const t=(d-acc)/s; return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t]; } acc+=s; } return trail.length?[trail[0][0],trail[0][1]]:null; };
   const wagonPos=()=>{ if(trail.length<2) return null; const m=along(1.7), w=along(4.1); if(!m||!w) return null; return {m,w}; };
+  // click the wagon (or its mule) to talk to the driver on the road: keep going, or call the job off
+  { const _pu=pointerUp; pointerUp=function(px,py){ try{ const c=C(); if(c && drag.active && drag.moved<6 && !combat.active && !(typeof CS!=='undefined' && CS.on)){ const W=wagonPos(), r=gc.getBoundingClientRect(), gp=fromIso(px-r.left,py-r.top);
+        if(W && [W.m,W.w].some(([x,y])=>Math.hypot(gp.x-x,gp.y-y)<1.4)){ drag.active=false; gc.style.cursor='grab'; const J=JOBS[c.job], n1=DRV1();
+          say(DRV(),["<i>"+n1+" leans down from the box.</i> “Still "+(c.due>dayClock?"good on time":"a fair way")+" to "+J.name+". Something wrong?”"],[
+            {label:'“All well. Drive on.”', fn:closeDialog},
+            {label:'“I can\'t see this through. Turn back without me.”', fn:()=>say(DRV(),["“Turn back? Halfway down the road?”","<i>"+n1+" looks at you for a long moment, then shrugs.</i> “No pay, mind. I'll find another sword at the Gate Ward.”"],[
+               {label:'Call it off.', fn:()=>{ CHOICE.caravan=null; CHOICE.caravanDay=today(); trail=[]; ambushArea=null; try{ autosaveSoon(200); }catch(e){} closeDialog(); logMsg(n1+' turns the wagon round and rattles off the way you came.','#c8a870'); }},
+               {label:'“No, forget it. Drive on.”', fn:closeDialog}])} ]);
+          return; } } }catch(e){} return _pu.apply(this,arguments); }; }
   const phiOf=d=>(90-d*45)*Math.PI/180;
   const drawWagon=(W,mv,ph,rider)=>{ const [wx,wy]=W.w, [mx,my]=W.m; let fx=mx-wx, fy=my-wy; const L=Math.hypot(fx,fy)||1; fx/=L; fy/=L; const sx=-fy, sy=fx;
     const pt=(a,b,h)=>{ const p=P(wx+fx*a+sx*b, wy+fy*a+sy*b); return {x:p.x, y:p.y-h}; };
@@ -34140,7 +34149,7 @@ const RACE_SPECIAL=['pennant','crimson','champion'];
       say(ODO,["“Done! Walk beside me, or ride; Bess keeps up with anything short of a gallop. Raiders like a slow wagon, so keep your sword loose.”","“"+J.name[0].toUpperCase()+J.name.slice(1)+" by "+(J.time<1?'tonight':'tomorrow')+" and there's a bonus in it.”"],[bye]); NPCS.splice(0,NPCS.length,...NPCS.filter(n=>n.id!=='odo')); }}));
     say(ODO,["<i>A broad man in a straw hat is checking the straps on a covered wagon.</i> “Need a sword arm. Pays well, and it's only dangerous sometimes.”",(CHOICE.caravanRuns?"“You again! Good. The mule likes you.”":"“Short run to the Halfway Lantern on the Long Meadow, or the long haul north to the Varrow Pass. Your pick.”")],[...o,bye]); };
   { const _h=npcHasNews; npcHasNews=function(n){ if(n && n.id==='odo') return '!'; return _h.apply(this,arguments); }; }
-  JOURNAL.push(['The Wagon-Master', ()=>{ const c=C(); if(c){ const J=JOBS[c.job], left=c.due-dayClock; return ['active',"Escort "+(J.driver||'Odo Varrick')+"'s wagon to "+J.name+". "+(left>0?"Arrive within "+Math.max(1,Math.round(left/DAY_LEN*24))+" hours for the bonus.":"You're late; the bonus is gone, but he'll still pay.")+(c.fights?" Raiders driven off: "+c.fights+".":"")]; }
+  JOURNAL.push(['The Wagon-Master', ()=>{ const c=C(); if(c){ const J=JOBS[c.job], left=c.due-dayClock; return ['active',"Escort "+(J.driver||'Odo Varrick')+"'s wagon to "+J.name+". "+(left>0?"Arrive within "+Math.max(1,Math.round(left/DAY_LEN*24))+" hours for the bonus.":"You're late; the bonus is gone, but he'll still pay.")+(c.fights?" Raiders driven off: "+c.fights+".":"")+" (Click the wagon to talk to the driver, or to call the job off.)"]; }
       if(CHOICE.caravanRuns) return ['done',"You have seen Odo Varrick's wagon safely through "+CHOICE.caravanRuns+" time"+(CHOICE.caravanRuns>1?'s':'')+". He is in the Gate Ward most days, looking for a sword arm."]; return null; }]);
   if(typeof QUEST_AT!=='undefined') QUEST_AT['The Wagon-Master']='citygate';
     const hire=(who,k)=>()=>{ const J=JOBS[k], lv=(typeof playerLevel==='function'?playerLevel():1), done=CHOICE.caravanDay===today();

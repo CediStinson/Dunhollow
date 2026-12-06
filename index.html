@@ -3160,21 +3160,24 @@ function drawCharBody(c, x, B, opts, swing=0, view=0){
     const pts=F ? robeSide([[LN-CH-0.4,top+1.6],[LN-CH*0.45,top-0.6],[LN+CH*0.45,top-0.6],[LN+CH+0.4,top+1.6],[LN+CH+bR*0.5,top+5],[LN+WA+0.6,Y.WAIST-1],[LN+HI+2.4,-33],[LN+HI+7.5+sway,hem],[LN+sway*0.5,hem+1],[LN-HI-7.5+sway,hem],[LN-HI-2.4,-33],[LN-WA-0.6,Y.WAIST-1],[LN-CH-bL*0.5,top+5]])
       : robeSide([[LN-CH-0.6,Y.SHOULDER+1],[LN-4.5,top],[LN+4.5,top],[LN+CH+0.6,Y.SHOULDER+1],[LN+CH+bR+0.6,Y.SHOULDER+6],[LN+CH+bR,Y.SHOULDER+12],[LN+WA+1.6,Y.WAIST-1],[LN+HI+2.8,-34],[LN+HI+5.2+sway,hem],[LN+sway*0.5,hem+1],[LN-HI-5.2+sway,hem],[LN-HI-2.8,-34],[LN-WA-1.6,Y.WAIST-1],[LN-CH-bL,Y.SHOULDER+12],[LN-CH-bL-0.6,Y.SHOULDER+6]]);
     const px=LN+po*0.8, gaps=[];
-    const legs=[], neck=[];
+    const legs=[], neck=[]; let neckEdge=null;
     const qb=(p0,p1,p2,n=7)=>{ const o=[]; for(let k=0;k<=n;k++){ const t=k/n, u=1-t; o.push([u*u*p0[0]+2*u*t*p1[0]+t*t*p2[0], u*u*p0[1]+2*u*t*p1[1]+t*t*p2[1]]); } return o; };   // a curve, as points
     const slit=(sx,w,y0)=>{ const L2=qb([sx-0.3,y0],[sx-w*0.55+sway*0.5,(y0+hem)/2],[sx-w+sway,hem+2]), R2=qb([sx+w+sway,hem+2],[sx+w*0.55+sway*0.5,(y0+hem)/2],[sx+0.3,y0]); return [...L2,...R2]; };
-    if(F){ if(front && !side){ const nw=CH*0.86, nb=Y.WAIST-1.2;   // the neckline: a deep plunge, the bodice cupping the outer half of each breast, open between them down to the belt
-          neck.push([...qb([px-nw,top-0.6],[px-CH*0.42,top+4.6],[px-0.7,nb-1]),[px,nb],...qb([px+0.7,nb-1],[px+CH*0.42,top+4.6],[px+nw,top-0.6])]);
+    if(F){ if(front && !side){ const nb=Y.WAIST-1.2, bx=CH*0.5, cy=top+3.6;   // the neckline: each side of the bodice rises from under the arm in a cup over the outer breast, then plunges in a deep V between them to the belt
+          const cupL=[...qb([LN-CH-1.6,cy-0.6],[px-bx-CH*0.3,cy-3.4],[px-bx*0.55,cy-1.2],5),...qb([px-bx*0.45,cy-0.9],[px-0.6,cy+2],[px-0.5,nb-1],6).slice(1),[px,nb]];
+          const cupR=cupL.map(([a,b2])=>[2*px-a,b2]).reverse().slice(1);
+          neckEdge=[...cupL,...cupR];
+          neck.push([[LN-CH-4,top-7],...neckEdge,[LN+CH+4,top-7]]);
           [-1,1].forEach(sd=>legs.push(slit(LN+po*0.5+sd*(HI*0.52),3.4,Y.WAIST+5))); }   // slits from the hip bone, over each leg
       else if(side){ legs.push(slit(LN+po*0.3,4,Y.WAIST+5)); neck.push([...qb([px+po*0.05-1.6,top-0.6],[px+po*0.1-0.6,top+5],[px+po*0.25+0.4,Y.WAIST+2.4]),...qb([px+po*0.25+1.2,Y.WAIST+1],[px+po*0.45+2.6,top+4],[px+po*0.4+2.6,top-0.6])]); }
       else neck.push([[LN-CH*0.7,top-0.4],[LN+CH*0.7,top-0.4],[LN+CH*0.45,Y.WAIST-5],[LN,Y.WAIST+2],[LN-CH*0.45,Y.WAIST-5]]); }   // from behind: bare to the small of the back
     gaps.push(...neck,...legs);
     // what the cuts show is her, whatever is worn under the robe: skin at the breast and back, bare thigh in the slits (down to the boot tops)
     { const SKc=skin||'#F5C28A', poly=gp=>{ c.beginPath(); gp.forEach(([a,b2],k)=>k?c.lineTo(x+a,B+b2):c.moveTo(x+a,B+b2)); c.closePath(); };
-      neck.forEach(gp=>{ c.save(); poly(gp); c.clip(); const g2=c.createLinearGradient(0,B+top,0,B+Y.WAIST+4); g2.addColorStop(0,tone(SKc,0.06)); g2.addColorStop(1,tone(SKc,-0.12)); c.fillStyle=g2; c.fillRect(x-60,B+top-2,120,Y.WAIST-top+9);
-        if(front && !side){ const bx=CH*0.5, by=top+3.4, br=CH*0.56;   // her breasts, rounded and lit, the cleavage in shadow between them
+      neck.forEach(gp=>{ c.save(); if(neckEdge){ path(pts); c.clip(); } poly(gp); c.clip(); const g2=c.createLinearGradient(0,B+top,0,B+Y.WAIST+4); if(neckEdge){ const sk=SKc.length===7?SKc:'#F5C28A', rgb=[1,3,5].map(i=>parseInt(sk.slice(i,i+2),16)).join(','); g2.addColorStop(0,`rgba(${rgb},0)`); g2.addColorStop(0.18,`rgba(${rgb},1)`); g2.addColorStop(1,tone(SKc,-0.12)); } else { g2.addColorStop(0,tone(SKc,0.06)); g2.addColorStop(1,tone(SKc,-0.12)); } c.fillStyle=g2; c.fillRect(x-60,B+top-2,120,Y.WAIST-top+9);
+        if(front && !side){ const bx=CH*0.5, by=top+3.8, br=CH*0.54;   // her breasts, rounded and lit, the cleavage in shadow between them
           [-1,1].forEach(sd=>{ const cx2=x+px+sd*bx, cy2=B+by; const bg2=c.createRadialGradient(cx2-sd*0.6,cy2-1.2,0.3,cx2,cy2,br*1.15); bg2.addColorStop(0,tone(SKc,0.16)); bg2.addColorStop(0.6,tone(SKc,0.0)); bg2.addColorStop(1,tone(SKc,-0.2)); c.fillStyle=bg2; c.beginPath(); c.ellipse(cx2,cy2,br,br*0.92,0,0,Math.PI*2); c.fill();
-            c.strokeStyle=tone(SKc,-0.3,0.4); c.lineWidth=0.4; c.beginPath(); c.ellipse(cx2,cy2,br,br*0.92,0,sd>0?Math.PI*0.5:Math.PI*0.5,sd>0?Math.PI*0.85:Math.PI*0.15,sd<0); c.stroke();
+            c.strokeStyle=tone(SKc,-0.3,0.45); c.lineWidth=0.4; c.beginPath(); c.ellipse(cx2,cy2,br,br*0.92,0,sd>0?Math.PI*1.05:Math.PI*1.55,sd>0?Math.PI*1.45:Math.PI*1.95); c.stroke(); c.beginPath(); c.ellipse(cx2,cy2,br,br*0.92,0,sd>0?Math.PI*0.55:Math.PI*0.2,sd>0?Math.PI*0.8:Math.PI*0.45); c.stroke();
             c.fillStyle='rgba(255,245,235,0.14)'; c.beginPath(); c.ellipse(cx2-sd*br*0.2,cy2-br*0.35,br*0.4,br*0.22,-sd*0.4,0,Math.PI*2); c.fill(); });
           const cl=c.createLinearGradient(x+px-0.7,0,x+px+0.7,0); cl.addColorStop(0,'rgba(0,0,0,0)'); cl.addColorStop(0.5,tone(SKc,-0.3,0.45)); cl.addColorStop(1,'rgba(0,0,0,0)'); c.fillStyle=cl; c.fillRect(x+px-0.7,B+by-0.4,1.4,br*1.1);
           c.strokeStyle=tone(SKc,-0.2,0.3); c.lineWidth=0.35; c.beginPath(); c.moveTo(x+px,B+by+br*1.1); c.quadraticCurveTo(x+px+0.2,B+Y.WAIST-3,x+px,B+Y.WAIST+1); c.stroke();   // the line down her belly
@@ -3188,7 +3191,7 @@ function drawCharBody(c, x, B, opts, swing=0, view=0){
     mass(pts,R,RD);
     c.save(); path(pts); c.clip();
       litFill(pts,R,top,hem);
-      if(F && front && !side){ [-1,1].forEach(sd=>{ const cx2=x+px+sd*CH*0.5, cy2=B+top+3.4, br=CH*0.56; const hg=c.createRadialGradient(cx2+sd*0.6,cy2-1,0.4,cx2,cy2,br*1.25); hg.addColorStop(0,'rgba(190,150,240,0.38)'); hg.addColorStop(1,'rgba(190,150,240,0)'); c.fillStyle=hg; c.beginPath(); c.arc(cx2,cy2,br*1.25,0,Math.PI*2); c.fill();
+      if(F && front && !side){ [-1,1].forEach(sd=>{ const cx2=x+px+sd*CH*0.5, cy2=B+top+3.8, br=CH*0.54; const hg=c.createRadialGradient(cx2+sd*0.6,cy2-1,0.4,cx2,cy2,br*1.25); hg.addColorStop(0,'rgba(190,150,240,0.38)'); hg.addColorStop(1,'rgba(190,150,240,0)'); c.fillStyle=hg; c.beginPath(); c.arc(cx2,cy2,br*1.25,0,Math.PI*2); c.fill();
           c.strokeStyle='rgba(10,0,20,0.45)'; c.lineWidth=0.6; c.beginPath(); c.ellipse(cx2,cy2,br,br*0.92,0,Math.PI*0.15,Math.PI*0.85); c.stroke(); }); }   // the silk drawn tight over her bust, a shadow beneath it
       for(let k=-3;k<=3;k++){ const fx=LN+k*(HI+4)/3.2; c.strokeStyle=tone(R,-0.3,0.55); c.lineWidth=0.9; c.beginPath(); c.moveTo(x+LN+k*2,B+(F?Y.WAIST:Y.SHOULDER+6)); c.quadraticCurveTo(x+fx+k*0.4,B-24,x+fx+k*1.1+sway,B+hem); c.stroke(); c.strokeStyle=tone(R,0.22,0.35); c.lineWidth=0.5; c.beginPath(); c.moveTo(x+LN+k*2+1,B+(F?Y.WAIST:Y.SHOULDER+7)); c.quadraticCurveTo(x+fx+k*0.4+1,B-24,x+fx+k*1.1+1+sway,B+hem); c.stroke(); }
       // gold borders at the hem, a running key above them
@@ -3204,9 +3207,10 @@ function drawCharBody(c, x, B, opts, swing=0, view=0){
     c.restore();
     // gold edging along every cut, the corset laces across her neckline, the belt and its great stone
     c.strokeStyle=GD; c.lineWidth=0.75;
-    neck.forEach(gp=>{ c.beginPath(); gp.forEach(([a,b2],k)=>k?c.lineTo(x+a,B+b2):c.moveTo(x+a,B+b2)); c.closePath(); c.stroke(); });
+    if(neckEdge){ c.save(); path(pts); c.clip(); c.lineWidth=0.85; c.beginPath(); neckEdge.forEach(([a,b2],k)=>k?c.lineTo(x+a,B+b2):c.moveTo(x+a,B+b2)); c.stroke(); c.restore(); c.lineWidth=0.75; }
+    else neck.forEach(gp=>{ c.beginPath(); gp.forEach(([a,b2],k)=>k?c.lineTo(x+a,B+b2):c.moveTo(x+a,B+b2)); c.closePath(); c.stroke(); });
     legs.forEach(gp=>{ c.save(); c.beginPath(); c.rect(x-300,B-300,600,300+hem); c.clip(); c.beginPath(); gp.forEach(([a,b2],k)=>k?c.lineTo(x+a,B+b2):c.moveTo(x+a,B+b2)); c.stroke(); c.restore(); });
-    if(F){ c.save(); if(neck.length){ c.beginPath(); c.rect(x-300,B-300,600,600); neck.forEach(gp=>{ gp.forEach(([a,b2],k)=>k?c.lineTo(x+a,B+b2):c.moveTo(x+a,B+b2)); c.closePath(); }); c.clip('evenodd'); }
+    if(F && !neckEdge){ c.save(); if(neck.length){ c.beginPath(); c.rect(x-300,B-300,600,600); neck.forEach(gp=>{ gp.forEach(([a,b2],k)=>k?c.lineTo(x+a,B+b2):c.moveTo(x+a,B+b2)); c.closePath(); }); c.clip('evenodd'); }
       c.beginPath(); c.moveTo(x+LN-CH-0.4,B+top+1.6); c.quadraticCurveTo(x+LN,B+top-1.6,x+LN+CH+0.4,B+top+1.6); c.stroke(); c.restore();
  }
     if(front || !F){ const by=Y.WAIST-0.6, bw=WA+1.8; c.fillStyle=RD; c.fillRect(x+LN-bw,B+by-1.6,bw*2,3.2); c.strokeStyle=GD; c.lineWidth=0.55; c.strokeRect(x+LN-bw,B+by-1.6,bw*2,3.2);

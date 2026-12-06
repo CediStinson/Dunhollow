@@ -1036,6 +1036,12 @@ function withLook(opts,fn){
 // In the lighter mode (phones, weak machines) finished figures are cached as small bitmaps:
 // idle and walking frames repeat, so most figures cost one drawImage instead of hundreds of paths.
 const FIG_CACHE=new Map(), FIG_K=1.4, FIG_W=130, FIG_H=160, FIG_AX=65, FIG_AY=138;
+// dust and long wear for the Arch-Magister's things: a dusty bloom toward the bottom, old stains, specks and scuffs, all inside the current clip; seeded so it holds still as you walk
+function archGrime(c,cx,top,bot,hw,seed,k=1){ let s0=seed*9301+49297; const rnd=()=>{ s0=(s0*16807)%2147483647; return (s0%10000)/10000; }; const H=bot-top;
+  const g=c.createLinearGradient(0,top,0,bot); g.addColorStop(0,'rgba(150,130,100,0)'); g.addColorStop(0.5,`rgba(150,128,96,${0.1*k})`); g.addColorStop(1,`rgba(146,122,88,${0.46*k})`); c.fillStyle=g; c.fillRect(cx-hw,top,hw*2,H);
+  for(let i=0;i<7;i++){ c.fillStyle=`rgba(46,32,20,${(0.1+rnd()*0.1)*k})`; c.beginPath(); c.ellipse(cx+(rnd()*2-1)*hw*0.85,top+H*(0.25+rnd()*0.7),1.2+rnd()*3,0.8+rnd()*2,rnd()*3,0,Math.PI*2); c.fill(); }
+  for(let i=0;i<34;i++){ c.fillStyle=`rgba(205,190,162,${(0.14+rnd()*0.2)*k})`; c.beginPath(); c.arc(cx+(rnd()*2-1)*hw,top+H*Math.sqrt(rnd()),0.22+rnd()*0.3,0,Math.PI*2); c.fill(); }
+  c.lineWidth=0.35; for(let i=0;i<6;i++){ const sx=cx+(rnd()*2-1)*hw*0.8, sy=top+H*(0.3+rnd()*0.65); c.strokeStyle=`rgba(212,198,172,${0.16*k})`; c.beginPath(); c.moveTo(sx,sy); c.lineTo(sx+(rnd()*2-1)*2.4,sy+0.6+rnd()*1.6); c.stroke(); } }
 function drawChar(c,x,B,opts,swing=0,dir=0,pose=null){
   if(opts && opts.bones){                               // the risen dead: a skeleton wearing the gear
     const k=pose&&pose.kind==='raise'?-0.45*Math.min(1,pose.t):pose&&pose.kind==='strike'?Math.max(0,1-Math.min(1,pose.t)*0.6):0;
@@ -1198,6 +1204,7 @@ function drawCharBody(c, x, B, opts, swing=0, view=0){
       c.fillStyle=gr; c.fillRect(x+LN-HW2-10,B+Y.SHOULDER-4,(HW2+10)*2,90);
       const nf=SH.folds??3; for(let k=-nf;k<=nf;k++){ const ex=LN+ox+sw2+k*HW2/(nf+0.2)+sway*k*0.15; c.strokeStyle=tone(col,-0.3,0.6); c.lineWidth=1; c.beginPath(); c.moveTo(x+LN+ox*0.3+k*CHc/(nf+0.5),B+Y.SHOULDER+3); c.quadraticCurveTo(x+LN+ox*0.6+k*HW2/(nf+0.4),B+Y.WAIST+8,x+ex,B+hem+2); c.stroke();
         c.strokeStyle=tone(col,0.18,0.4); c.lineWidth=0.5; c.beginPath(); c.moveTo(x+LN+ox*0.3+k*CHc/(nf+0.5)+1,B+Y.SHOULDER+4); c.quadraticCurveTo(x+LN+ox*0.6+k*HW2/(nf+0.4)+1,B+Y.WAIST+8,x+ex+1,B+hem+2); c.stroke(); }
+      if(CKL.tower){ archGrime(c,x+LN+ox*0.5,B+Y.SHOULDER-2,B+hem+2,HW2+4,over?11:7,inside?0.7:1.1); }   // the Archmagi's cape: road dust and old stains, heaviest toward the torn hem
       if(SH.rag){ c.strokeStyle=tone(col,-0.4,0.8); c.lineWidth=0.6; for(let k=0;k<26;k++){ const t=k/25, u=1-2*t, xx=x+LN+ox+sw2+u*HW2*0.95, yy=B+hem-2-((k*5)%4); c.beginPath(); c.moveTo(xx,yy-3); c.lineTo(xx+(k%2?0.8:-0.8),yy+2); c.stroke(); } }   // shaggy hair at the bottom
       if(inside){ const lw=CKL.ermine?3.4:2.4; [-1,1].forEach(sd=>{ const L0=sd<0?pts[pts.length-1]:pts[2], S0=sd<0?pts[0]:pts[1], H0=sd<0?bot[bot.length-1]:bot[0];   // the lining, folded back along each front edge
           c.fillStyle=CKL.lining; c.beginPath(); c.moveTo(x+S0[0],B+S0[1]); c.quadraticCurveTo(x+L0[0],B+L0[1],x+H0[0],B+H0[1]); c.lineTo(x+H0[0]-sd*lw,B+H0[1]-1); c.quadraticCurveTo(x+L0[0]-sd*lw,B+L0[1],x+S0[0]-sd*lw*0.6,B+S0[1]+2); c.closePath(); c.fill();
@@ -1238,7 +1245,11 @@ function drawCharBody(c, x, B, opts, swing=0, view=0){
       c.strokeStyle=tone(CKL.main,-0.4,0.7); c.beginPath(); c.moveTo(x+LN-4,B+Y.SHOULDER+2); c.quadraticCurveTo(x+LN,B+Y.SHOULDER+7,x+LN+4,B+Y.SHOULDER+2); c.stroke(); }
     if(over && CKL.fur && !SH.one) furCollar(c,x+LN+ox*0.3,B+Y.SHOULDER+1,CHc+4,CKL,false);   // a collar of fur across the shoulders
     if(CKL.tower){ const hx=x+LN+ox*0.3, sy=B+Y.SHOULDER, G='#e0b850', DK=CKL.main;
-      const col=(pts)=>{ c.beginPath(); pts.forEach(([a,b2],k)=>k?c.lineTo(hx+a,sy+b2):c.moveTo(hx+a,sy+b2)); c.closePath(); const gg=c.createLinearGradient(0,sy-34,0,sy); gg.addColorStop(0,tone(DK,-0.35)); gg.addColorStop(1,tone(DK,0.12)); c.fillStyle=gg; c.fill(); c.strokeStyle=G; c.lineWidth=0.7; c.stroke(); };
+      const col=(pts)=>{ const T=pts.slice(1,-1), L0=T[0], R0=T[T.length-1], fl=over?11:V.prof>0.6?10:14.5;   // the collar: its crenellated top edged in gold, its base swelling out over the shoulders and fading into the cape
+        const shape=()=>{ c.beginPath(); c.moveTo(hx-fl,sy+6); c.quadraticCurveTo(hx+L0[0]+0.4,sy+2,hx+L0[0]+0.5,sy-6); T.forEach(([a,b2])=>c.lineTo(hx+a,sy+b2)); c.lineTo(hx+R0[0]-0.5,sy-6); c.quadraticCurveTo(hx+R0[0]-0.4,sy+2,hx+fl,sy+6); c.quadraticCurveTo(hx,sy+10,hx-fl,sy+6); c.closePath(); };
+        shape(); const gg=c.createLinearGradient(0,sy-30,0,sy+9), rgb=[1,3,5].map(i=>parseInt(DK.slice(i,i+2),16)).join(','); gg.addColorStop(0,tone(DK,-0.35)); gg.addColorStop(0.72,tone(DK,0.04)); gg.addColorStop(0.86,`rgba(${rgb},0.9)`); gg.addColorStop(1,`rgba(${rgb},0)`); c.fillStyle=gg; c.fill();
+        c.save(); shape(); c.clip(); { let s0=over?13:17; const rnd=()=>{ s0=(s0*16807)%2147483647; return (s0%10000)/10000; }; for(let i=0;i<5;i++){ c.fillStyle='rgba(46,32,20,0.14)'; c.beginPath(); c.ellipse(hx+(rnd()*2-1)*10,sy-22+rnd()*16,1+rnd()*2,0.7+rnd()*1.4,rnd()*3,0,Math.PI*2); c.fill(); } for(let i=0;i<16;i++){ c.fillStyle='rgba(205,190,162,0.22)'; c.beginPath(); c.arc(hx+(rnd()*2-1)*12,sy-26+rnd()*22,0.25,0,Math.PI*2); c.fill(); } } c.strokeStyle=tone(DK,-0.45,0.5); c.lineWidth=0.5; [-1,1].forEach(sd=>{ c.beginPath(); c.moveTo(hx+sd*(Math.abs(L0[0])-2.4),sy-16); c.quadraticCurveTo(hx+sd*(Math.abs(L0[0])-2),sy-4,hx+sd*(fl-3),sy+4); c.stroke(); }); c.restore();   // a fold where it curves down over each shoulder
+        c.strokeStyle=G; c.lineWidth=0.7; c.beginPath(); c.moveTo(hx+L0[0]+0.5,sy-6); T.forEach(([a,b2])=>c.lineTo(hx+a,sy+b2)); c.lineTo(hx+R0[0]-0.5,sy-6); c.stroke(); };
       if(!over){
         col([[-11,1],[-14,-25],[-7,-18],[0,-29],[7,-18],[14,-25],[11,1]]);
         c.fillStyle=G; for(let k=0;k<6;k++){ [-1,1].forEach(sd=>{ c.beginPath(); c.arc(hx+sd*(13.3-k*0.5),sy-22+k*4,0.5,0,Math.PI*2); c.fill(); }); } }
@@ -3172,7 +3183,7 @@ function drawCharBody(c, x, B, opts, swing=0, view=0){
       c.strokeStyle='rgba(90,80,70,0.55)'; c.lineWidth=0.35; for(let k=0;k<9;k++){ const t=k/8, xx=x+LN-CH-bL-1.4+(CH*2+bL+bR+2.8)*t; c.beginPath(); c.moveTo(x+LN,B+Y.SHOULDER-1); c.lineTo(xx,B+Y.SHOULDER+(k%2?11:7)); c.stroke(); }
       for(let r=3;r<12;r+=2.6){ c.beginPath(); c.ellipse(x+LN,B+Y.SHOULDER-1,r*1.3,r,0,0.15,Math.PI-0.15); c.stroke(); } } }
   function drawArchRobe(){   // the Arch-Magister's robe: violet and gold. His falls long and straight round a cream panel of runes; hers is cut off the shoulder, laced at the bodice, plunging at the breast, slit high at both sides and open down the back
-    const R='#3e1a5e', RD='#1e0a30', GD='#e0b850', GDk='#8a6418', CR='#e8d8a8', sway=swing*0.5, hem=-3, side=pr>0.8;
+    const R='#3e1a5e', RD='#1e0a30', GD='#c9a24e', GDk='#7a5616', CR='#ddd0a4', sway=swing*0.5, hem=-3, side=pr>0.8;
     const gl=(px,py,r,a)=>{ c.save(); c.globalCompositeOperation='lighter'; glow(px,py,r,r,'200,160,255',a); c.restore(); };
     const top=F?Y.SHOULDER+(front?4.6:3.4):Y.SHOULDER-1.6;
     const sideF=o=>{ if(!PFS) return o; o=o.slice(); const S=Y.SHOULDER; o.splice(10,1,[LN-HI-2.6,-29],[LN-HI-3.3,-36.5],[LN-HI-2.4,-41.5]); o.splice(4,2,[LN+CH+0.9,S+4.4],[LN+CH+bR+0.6,S+8],[LN+CH+bR+0.2,S+12],[LN+CH+bR*0.5+0.9,S+14.4]); return o; };   // her cut has fewer points than the plain robe, so it turns side-on by its own indices
@@ -3224,7 +3235,9 @@ function drawCharBody(c, x, B, opts, swing=0, view=0){
           for(let yy=p0+3.4, k=0; yy<hem-6; yy+=5.6, k++){ const t=(yy-p0)/(hem-p0), rx=x+px+sd*(pw*(0.8+0.6*t)+3.1)+sway*0.3*t, ry=B+yy, tw=0.5+0.4*Math.sin(gt*2.4+k*1.3+sd);   // and a column of glowing rings, each twinkling on its own
             gl(rx,ry,2.8,0.24*tw); c.strokeStyle=`rgba(190,140,255,${0.55+0.4*tw})`; c.lineWidth=0.45; c.beginPath(); c.arc(rx,ry,1.15,0,Math.PI*2); c.stroke(); c.fillStyle=`rgba(225,200,255,${0.5+0.45*tw})`; c.beginPath(); c.arc(rx,ry,0.4,0,Math.PI*2); c.fill(); } });
         for(let yy=p0+4.5; yy<hem-5; yy+=5.2){ const rx=x+px+sway*0.3*((yy-p0)/(hem-p0)); c.strokeStyle=`rgba(150,100,230,${pulse})`; c.lineWidth=0.5; c.beginPath(); c.moveTo(rx,B+yy-1.6); c.lineTo(rx+1.4,B+yy); c.lineTo(rx,B+yy+1.6); c.lineTo(rx-1.4,B+yy); c.closePath(); c.stroke(); gl(rx,B+yy,2.4,0.18*pulse); } }
-      else if(!F){ const sx=LN+po*0.3; c.strokeStyle=GD; c.lineWidth=0.5; c.beginPath(); c.arc(x+sx,B+Y.WAIST-6,3,0,Math.PI*2); c.stroke(); c.beginPath(); c.moveTo(x+sx,B+Y.WAIST-9.6); c.lineTo(x+sx,B+Y.WAIST-2.4); c.moveTo(x+sx-2.6,B+Y.WAIST-6); c.lineTo(x+sx+2.6,B+Y.WAIST-6); c.stroke(); }   // the tower's sigil between his shoulders
+      archGrime(c,x+LN,B+Y.SHOULDER,B+hem+1,HI+12,F?3:5,1);   // dusty from the long roads, darkest at the hem
+      c.strokeStyle='rgba(30,14,40,0.6)'; c.lineWidth=0.45; for(let xx=LN-HI-9, k=0; xx<LN+HI+9; xx+=1.7, k++){ const ln=0.8+((k*7)%5)*0.45; c.beginPath(); c.moveTo(x+xx+sway,B+hem-0.6); c.lineTo(x+xx+sway+((k%3)-1)*0.4,B+hem+ln); c.stroke(); }   // loose threads where the hem has frayed
+      if(!F && !front){ const sx=LN+po*0.3; c.strokeStyle=GD; c.lineWidth=0.5; c.beginPath(); c.arc(x+sx,B+Y.WAIST-6,3,0,Math.PI*2); c.stroke(); c.beginPath(); c.moveTo(x+sx,B+Y.WAIST-9.6); c.lineTo(x+sx,B+Y.WAIST-2.4); c.moveTo(x+sx-2.6,B+Y.WAIST-6); c.lineTo(x+sx+2.6,B+Y.WAIST-6); c.stroke(); }   // the tower's sigil between his shoulders
     c.restore();
     c.restore();
     // gold edging along every cut, the corset laces across her neckline, the belt and its great stone
@@ -35492,7 +35505,7 @@ Object.assign(PRICES,{ arch_circlet:300, arch_robe:480, arch_mantle:320, arch_gl
 Object.assign(WEAPONS,{ staff_hours:{ wind:0.24, dmg:6, len:32, magic:1.9 } });
 if(typeof NO_COIN!=='undefined') ['arch_circlet','arch_robe','arch_mantle','arch_gloves','arch_boots','arch_cape','staff_hours'].forEach(id=>NO_COIN.add(id));
 SHOULDER_LOOK.arch_mantle={ kind:'archplate', col:'#2a1240' };
-CLOAK_LOOK.arch_cape={ main:'#2a1240', lining:'#e8d8a8', clasp:'#e0b850', trim:'#e0b850', tower:true, slim:true, shape:{hem:-2, flare:7, folds:4} };
+CLOAK_LOOK.arch_cape={ main:'#2a1240', lining:'#d8cba0', clasp:'#c9a24e', trim:'#b8923e', tower:true, slim:true, shape:{hem:-2, flare:7, folds:4, rag:true} };
 // the staff in the hand: petrified wood wound with silver, a stone hand holding up an hourglass of lilac light
 WEAPON_ART.staff_hours=function(c,hx,hy,ang,id,s=1){ c.save(); c.translate(hx,hy); c.rotate(ang); c.scale(s,s); if(STAFF_REST) c.translate(14,0);
   const r0=STAFF_REST?-46:-8, rl=STAFF_REST?72:34, e=r0+rl, W='#4e463e';

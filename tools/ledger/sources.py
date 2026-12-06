@@ -37,6 +37,8 @@ M = {
  'arch_gloves': "Castle Vellmoor: answer the riddle in the book on the Library lectern.",
  'arch_boots': "Castle Vellmoor: answer the riddle on the altar-stone in the Chapel.",
  'arch_cape': "Not obtainable yet: will come from one of Castle Vellmoor's bosses.",
+ 'vell_key': "Dropped by Castle Vellmoor's Stone Knights (about one in three; they reassemble overnight). Opens one lock in the Vault under the Guardroom.",
+ 'fairy_lantern': "Very rarely found in one of the locked cages in the Vault under Castle Vellmoor's Guardroom (one in about thirty cages; only once).",
  'staff_hours': "Not obtainable yet: Orsolde's Fabled drop in Castle Vellmoor.",
  'heartshard_whole': "The cracked heart-crystal, sung whole in the Singing Crystals of the Crystal Cave (ring them dusk, leaf, sea while carrying it).",
  'choir_lace': "Ashmira sells it by night in the Weeping Hollow, after the Hollow Choir rite if the Choir was left alive, for 8 gold and one Human Heart.",

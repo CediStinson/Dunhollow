@@ -10245,9 +10245,9 @@ function sitArmLook(opts){ const F=opts.gender==='f';
     if(vA==='gambeson'||vA==='cv_suit'||vA==='cv_suit_iron') sl={col:GEAR.jerkin,len:0.86};
     { const it=ITEMS[vA]||ITEMS[E.armor]||{}, col=it.col || (E.armor==='mail'?GEAR.mail:E.armor==='robe'?GEAR.robe:null);   // armour with sleeves of its own: robes and long coats to the wrist, mail and plate to the elbow
       if(col){ if(E.armor==='robe' || /duster|pirate_coat|tw_coat|_robe|robe_|magister|starfall|crimson|indigo|caravan/.test(vA)) sl={col,len:0.95};
-        else if(E.armor==='mail' || /plate|scale|lamellar|hauberk|cuirass|mail/.test(vA)) sl={col,len:0.55}; } }
+        else if(E.armor==='mail' || /plate|scale|lamellar|hauberk|cuirass|mail/.test(vA)) sl={col,len:0.55, metal:/plate|cuirass|lamellar|scale|brigand/.test(vA||E.armor)?'plate':'mail'}; } }
     const SL=typeof SHOULDER_LOOK!=='undefined' && o.equip && o.equip.shoulders && SHOULDER_LOOK[unWoven(o.equip.shoulders)];
-    return { sl, glove: E.hands==='gloves' ? GEAR.glove : (E.hands && ITEMS[E.hands] && ITEMS[E.hands].col) || null, sh: SL ? {col:SL.col, trim:SL.trim||tone(SL.col,-0.4), one:!!SL.one, big:(SL.big||1)*(SL.kind==='pauldron'||SL.kind==='metal'?1.15:1)} : null }; }); }
+    const hid=VR.hands||E.hands||''; return { sl, gm:/gauntlet|vambrace|plate/.test(hid), glove: E.hands==='gloves' ? GEAR.glove : (E.hands && ITEMS[E.hands] && ITEMS[E.hands].col) || null, sh: SL ? {col:SL.col, trim:SL.trim||tone(SL.col,-0.4), one:!!SL.one, big:(SL.big||1)*(SL.kind==='pauldron'||SL.kind==='metal'?1.15:1)} : null }; }); }
 // the round of the seat seen from behind, bare: shared by the standing figure and the sitting pose (body-local units)
 function cheekGeom(F,V,sit){ const P=F?PROP.f:PROP.m, HI=P.hipHW*V.sw, WA=P.waistHW*V.sw;
   const wT=BODY.WAIST+0.8, wW=(F?HI*0.82+0.4:WA+0.6)-0.2, yH=F?-41:-40;
@@ -10271,7 +10271,8 @@ function drawSitting(c,x,B,opts,dir,mode){
     lounge=mode==='lounge'||recl;   // mer: the side-sit seen from the front, knees forward, feet swept round behind
   const LC=sitLegCol(opts), FC=sitFootCol(opts), bare=!(opts.equip&&opts.equip.feet), s=F?0.9:1, SK=SKINS[opts.skin]||'#e8b890';
   const race=String(opts.race||''), RS=race.startsWith('elf')?[0.93,1.055]:race.startsWith('goblin')?[0.94,0.76]:[1,1];
-  const DROP = sitDrop(mode,dir,opts) + (V.turn>-0.25 && pr<0.8 ? 2 : 0);   // from the front the pelvis sinks a touch lower, behind the thighs
+  const DWD = race==='dwarf' ? -DWARF.seam*(1-DWARF.leg)*(DWARF.all||1)+6 : 0;   // a dwarf's body is drawn lower to stand on short legs: seated, the legs are posed apart, so lift it back onto the seat
+  const DROP = sitDrop(mode,dir,opts) + (V.turn>-0.25 && pr<0.8 ? 2 : 0) - DWD;   // from the front the pelvis sinks a touch lower, behind the thighs
   // the body leans onto a supporting hand in the side-sit and the lounge
   const TH=(V.ang||0)*Math.PI/180, cT=Math.cos(TH), sT=Math.sin(TH);
   // the body leans toward its supporting hand: the figure's right in the side-sit, back and to the left in the lounge
@@ -10341,6 +10342,11 @@ function drawSitting(c,x,B,opts,dir,mode){
     else if(thighOnly){ limbs([TH],col,0,soft0); if(clipped) c.restore(); clipped=false; return; }                      // the shin is tucked behind the body: only the thigh comes forward
     else limbs([TH,...SH2],col,0,soft0);
     if(g.L.up && g.K[2]>2) kneeCap(g.K[0],g.K[1],3.5*s,col);
+    { const fid=(opts.vari&&opts.vari.feet)||(opts.equip&&opts.equip.feet)||'', lid=(opts.vari&&opts.vari.legs)||(opts.equip&&opts.equip.legs)||'';
+      if(!bare && !thighOnly && !/sandal|slipper|shoe|wrap/.test(fid)){ const up2=/riding|high|knee|plate|greave|jack/.test(fid)?0.72:0.5, B1=[g.A[0]+(g.K[0]-g.A[0])*up2, g.A[1]+(g.K[1]-g.A[1])*up2];   // the boot's shaft up the shin
+        limbs([[g.A[0],g.A[1],B1[0],B1[1],2.5*s,3.3*s]],fc); c.save(); c.strokeStyle=tone(fc,0.3,0.5); c.lineWidth=0.6; c.beginPath(); c.arc(B1[0],B1[1],3.3*s,Math.PI*1.1,Math.PI*1.9); c.stroke(); c.restore(); }
+      if(/greave|plate|mail|chauss|cuisse|tasset/.test(lid) && g.K[2]>-50){ const mc=back?tone(LC,-0.12):LC, r=3.9*s, gr=c.createRadialGradient(g.K[0]-1,g.K[1]-1,0.3,g.K[0],g.K[1],r);   // a knee cop on metal legs
+        gr.addColorStop(0,tone(mc,0.5)); gr.addColorStop(1,tone(mc,-0.3)); c.save(); c.fillStyle=gr; c.beginPath(); c.arc(g.K[0],g.K[1],r,0,7); c.fill(); c.strokeStyle=tone(mc,-0.6); c.lineWidth=0.5; c.stroke(); c.restore(); } }
     const dx=g.T[0]-g.A[0], dy=g.T[1]-g.A[1];                                                  // the foot, heel to toes
     limbs([[g.A[0],g.A[1]+0.6,g.A[0]+dx,g.A[1]+0.6+dy,(bare?1.9:2.3)*s,(bare?2.2:2.4)*s]],fc);
     if(bare){ const L=Math.hypot(dx,dy)||1; c.save(); c.fillStyle=tone(fc,-0.25,0.5);
@@ -10349,9 +10355,10 @@ function drawSitting(c,x,B,opts,dir,mode){
   const knee=(i)=>LEGS.map((L,k)=>PJ(L.knee))[i];
 
   // ── arms ──
-  const P=F?PROP.f:PROP.m, aw=P.limbW, k=1-pr*0.55, CHW=P.chestHW*V.sw, armIn=CHW-(F?1.9:2.0), LNs=V.lean+0.9*(1-pr);
+  const DWF=race==='dwarf', DAL=DWARF.all||1, DDY=-DWARF.seam*(1-DWARF.leg);   // a dwarf's arms hang from a dwarf's shoulders: broader, and lower on the body
+  const P=DWF?(F?DWARF.f:DWARF.m):F?PROP.f:PROP.m, aw=P.limbW, k=1-pr*0.55, CHW=P.chestHW*V.sw*(DWF?DWARF.wide*DAL:1), armIn=CHW-(F?1.9:2.0), LNs=V.lean+0.9*(1-pr);
   const shoulder=sd=>{ let ac = sd<0 ? LNs-(armIn+aw)*k+aw/2 : LNs+armIn*k+aw/2; if(pr) ac-=sd*0.5;
-    return rot(x+ac*RS[0], B+DROP+(BODY.SHOULDER+ARM_DROP+aw*0.42)*RS[1]); };
+    return rot(x+ac*RS[0], B+DROP+(DWF ? DAL*(BODY.SHOULDER+ARM_DROP+aw*0.42+DDY) : (BODY.SHOULDER+ARM_DROP+aw*0.42)*RS[1])); };
   const AW=aw/2*RS[0]*0.95;
   // arm(sd, elbow, hand): elbow/hand are absolute points; hand null = only the upper arm shows (the rest hidden by the body)
   const arm=(sd,E,H,o={})=>{ const [sx,sy]=shoulder(sd), col=o.far?tone(SK,-0.12):SK;
@@ -10370,7 +10377,17 @@ function drawSitting(c,x,B,opts,dir,mode){
     if(AL.sl){ const tot=sg.reduce((a,q)=>a+Math.hypot(q[2]-q[0],q[3]-q[1]),0), want=Math.min(tot, 23*RS[1]*AL.sl.len); let left=want; const part=[];
       for(const q of sg){ const L=Math.hypot(q[2]-q[0],q[3]-q[1]); if(left<=0) break; const f=Math.min(1,left/L);
         part.push([q[0],q[1],q[0]+(q[2]-q[0])*f,q[1]+(q[3]-q[1])*f,q[4]+0.7,q[4]+(q[5]-q[4])*f+0.7]); left-=L; }
-      limbs(part,o.far?tone(AL.sl.col,-0.12):AL.sl.col); }
+      limbs(part,o.far?tone(AL.sl.col,-0.12):AL.sl.col);
+      if(AL.sl.metal){ const mc=o.far?tone(AL.sl.col,-0.12):AL.sl.col; c.save(); c.lineCap='round';   // worked metal, not cloth: lames across the plate, rings in the mail, a cop over the elbow
+        part.forEach(([x1,y1,x2,y2,w1,w2])=>{ const L=Math.hypot(x2-x1,y2-y1)||1, ux=(x2-x1)/L, uy=(y2-y1)/L;
+          if(AL.sl.metal==='plate'){ c.strokeStyle=tone(mc,-0.5,0.8); c.lineWidth=0.5; for(let t=2.6;t<L-0.5;t+=2.8){ const w=w1+(w2-w1)*t/L; c.beginPath(); c.moveTo(x1+ux*t-uy*w*0.9,y1+uy*t+ux*w*0.9); c.quadraticCurveTo(x1+ux*(t+0.8),y1+uy*(t+0.8),x1+ux*t+uy*w*0.9,y1+uy*t-ux*w*0.9); c.stroke(); }
+            c.strokeStyle=tone(mc,0.45,0.5); c.lineWidth=0.6; c.beginPath(); c.moveTo(x1-uy*w1*0.45,y1+ux*w1*0.45); c.lineTo(x2-uy*w2*0.45,y2+ux*w2*0.45); c.stroke(); }
+          else { c.fillStyle=tone(mc,0.3,0.45); for(let t=1;t<L;t+=1.4) for(let k=-1;k<=1;k++){ const w=(w1+(w2-w1)*t/L)*0.6*k; c.beginPath(); c.arc(x1+ux*t-uy*w,y1+uy*t+ux*w,0.35,0,7); c.fill(); } } });
+        if(want>=Math.hypot(sg[0][2]-sg[0][0],sg[0][3]-sg[0][1])+Math.hypot(sg[1][2]-sg[1][0],sg[1][3]-sg[1][1])-1.5){ const r=we*1.35, gr=c.createRadialGradient(E[0]-r*0.3,E[1]-r*0.3,0.3,E[0],E[1],r); gr.addColorStop(0,tone(mc,0.5)); gr.addColorStop(1,tone(mc,-0.25));
+          c.fillStyle=gr; c.beginPath(); c.arc(E[0],E[1],r,0,7); c.fill(); c.strokeStyle=tone(mc,-0.6); c.lineWidth=0.5; c.stroke(); }
+        c.restore(); } }
+    if(H && AL.gm){ const hc=o.far?tone(AL.glove||col,-0.12):(AL.glove||col), cf=[H[0]+(E[0]-H[0])*0.5, H[1]+(E[1]-H[1])*0.5];   // a gauntlet's flared cuff up the forearm
+      limbs([[cf[0],cf[1],H[0],H[1],wf+1.1,ww+0.5]],hc); c.save(); c.strokeStyle=tone(hc,0.4,0.6); c.lineWidth=0.5; c.beginPath(); c.arc(cf[0],cf[1],wf+0.9,0,7); c.stroke(); c.restore(); }
     if(AL.sh && !(AL.sh.one && sd<0)){ const r=AW*1.05*AL.sh.big, pc=o.far?tone(AL.sh.col,-0.15):AL.sh.col, ang=Math.atan2(E[1]-sy,E[0]-sx);   // a shoulder piece capping the top of the arm
       c.save(); c.translate(sx,sy); c.rotate(ang-Math.PI/2);
       for(let k=1;k>=0;k--){ c.beginPath(); c.ellipse(0,k*2.2,r*(1-k*0.08),r*0.78,0,Math.PI,Math.PI*2); c.lineTo(r,k*2.2+r*0.25); c.lineTo(-r,k*2.2+r*0.25); c.closePath();
@@ -36559,7 +36576,7 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
   { const _w=wound; wound=function(f,n,label,col){ if(!f || f===player || n<=0) return _w.apply(this,arguments);
     try{
       if(isB(f,'warden')){ if(!(f.exposedUntil>clock)){ n=Math.max(1,Math.round(n*0.12)); label=label||'The stone turns it'; col='#c8c0b0'; } else { n=Math.round(n*1.25); label=label||'Exposed!'; col='#ffd070'; } }
-      else if(isB(f,'white')){ if(label==='Interrupted!'){ f.state='stagger'; f.t=2.2; f.reelUntil=clock+2.2; floatText([f.i,f.j-0.003],'He reels: strike now!','#ffe8a0'); } else if(f.state==='stagger'){ label=label||'Reeling!'; } else if(f.state!=='windup'){   /* a clean interrupt has already knocked him into a stagger when the blow lands */ const h=Math.round(n*0.4); f.hp=Math.min(f.maxHp,f.hp+h); floatText(tileOf(f),'+'+h,'#e8e4da'); floatText([f.i,f.j-0.002],'The wrong blow: cut short his swing, then strike while he reels','#e8e4da'); return; } label=label||'Caught winding up!'; }
+      else if(isB(f,'white')){ if(label==='Interrupted!'){ f.state='stagger'; f.t=2.2; f.reelUntil=clock+2.2; floatText([f.i,f.j-0.003],'He reels: strike now!','#ffe8a0'); } else if(f.state==='stagger' && f.reelUntil>clock){ label=label||'Reeling!'; } else if(f.state!=='windup'){   /* a clean interrupt has already knocked him into a stagger when the blow lands */ const h=Math.round(n*0.4); f.hp=Math.min(f.maxHp,f.hp+h); floatText(tileOf(f),'+'+h,'#e8e4da'); floatText([f.i,f.j-0.002],f.state==='stagger'?'Only an interrupted swing leaves him open':'The wrong blow: cut short his swing, then strike while he reels','#e8e4da'); return; } label=label||'Caught winding up!'; }
       else if(isB(f,'black')){ if(f.state!=='recover' && f.state!=='stagger'){ const h=Math.round(n*0.4); f.hp=Math.min(f.maxHp,f.hp+h); floatText(tileOf(f),'+'+h,'#9a90b0'); floatText([f.i,f.j-0.002],'The wrong blow: strike when he is open','#b8a8d8'); return; } label=label||'Open!'; }
       else if(isB(f,'bell')){ const d=Math.abs(clock-BELL.last), d2=Math.abs(BELL.next-clock), on=Math.min(d,d2)<=0.32; if(on){ n=n*2; label='On the bell!'; col='#ffe8a0'; } else { n=Math.max(1,Math.round(n*0.6)); hurtMe(Math.max(1,Math.round(player.maxHp*0.03)),null,'#d8c8a0'); label='Off the beat: your arms ring'; col='#d8c8a0'; } }
       else if(isB(f,'orsolde')){ if(ORS.gazeUntil>clock){ ORS.gazeUntil=0; floatText(tileOf(player),'Turned to stone!','#c8a0ff'); hurtMe(Math.round(player.maxHp*0.2),'You strike into her gaze, and for a breath you are stone: grey, stiff, helpless. She does not waste the breath.','#c8a0ff'); return; }
@@ -36568,7 +36585,7 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
     return _w.call(this,f,n,label,col); }; }
   // perfect parries: they crack the Warden's plates, and break Orsolde's ward
   { const _imp=impact; impact=function(f){ let perfect=false; try{ perfect=duel.st==='parry' && duel.parryDir===f.swingDir && (clock-duel.parryAt)<=perfectFor(player) && !foeSpell(f); }catch(e){} const r=_imp.apply(this,arguments);
-    try{ if(perfect && isB(f,'warden') && !(f.exposedUntil>clock)){ f.plates=(f.plates??4)-1; if(f.plates<=0){ f.exposedUntil=clock+7; f.plates=4; banner('The Warden is open!','#ffd070',1400); logMsg('The last plate splits. For a few breaths there is nothing between your blade and the light inside him.','#ffd070'); } else floatText([f.i,f.j-0.003],'A plate cracks ('+(4-f.plates)+'/4)','#ffd070'); }
+    try{ if(perfect) f._parriedAt=clock; if(perfect && isB(f,'warden') && !(f.exposedUntil>clock)){ f.plates=(f.plates??4)-1; if(f.plates<=0){ f.exposedUntil=clock+7; f.plates=4; banner('The Warden is open!','#ffd070',1400); logMsg('The last plate splits. For a few breaths there is nothing between your blade and the light inside him.','#ffd070'); } else floatText([f.i,f.j-0.003],'A plate cracks ('+(4-f.plates)+'/4)','#ffd070'); }
       if(perfect && isB(f,'orsolde') && f.warded){ f.wardHits=(f.wardHits||0)+1; if(f.wardHits>=3){ f.warded=false; banner('Her ward breaks','#c8a0ff',1400); logMsg('The ring of court-light round her shatters like glass. The stone hands sink back into the floor.','#c8a0ff'); } else floatText([f.i,f.j-0.003],'The ward cracks ('+f.wardHits+'/3)','#c8a0ff'); } }catch(e){} return r; }; }
   // Orsolde's turns: at two thirds she raises her court's ward, at a third she turns to stone herself
   { const _wr=woundRaw; woundRaw=function(f,n,label,col){ const r=_wr.apply(this,arguments); try{ if(isB(f,'orsolde') && f.hp>0){
@@ -36576,6 +36593,10 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
       if(f.vphase===1 && f.hp<=f.maxHp*0.66){ f.vphase=2; f.warded=true; f.wardHits=0; banner('The court wakes','#c8a0ff',1800); logMsg('“Stand, my lords. Stand for him.” All round the solar the stone of the floor heaves up into hands, and a ring of grey light closes round her. Three perfect parries will break it.','#c8a0ff'); }
       else if(f.vphase===2 && !f.warded && f.hp<=f.maxHp*0.33){ f.vphase=3; banner('Orsolde turns to stone','#c8a0ff',1800); logMsg('She lays her own hand on her breast, and the grey runs out from it over her skin, her robe, her face. Steel will hardly touch her now. A spell might crack her.','#c8a0ff'); }
       if(f.vphase===2 && f.warded) f.hp=Math.max(f.hp,Math.round(f.maxHp*0.5)); } }catch(e){} return r; }; }
+  // the White Knight: whenever his swing is cut short (a blow, a spell, a lunge), he reels for a while; a parried swing does not count
+  setInterval(()=>{ try{ if(!running || !combat.active) return; mobs.forEach(f=>{ if(!isB(f,'white') || f.dead) return;
+    if(f._ps==='windup' && f.state==='stagger' && !(clock-(f._parriedAt||-9)<0.3) && !(f.reelUntil>clock)){ f.t=Math.max(f.t,2.2); f.reelUntil=clock+Math.max(0.1,f.t); floatText([f.i,f.j-0.003],'He reels: strike now!','#ffe8a0'); }
+    f._ps=f.state; }); }catch(e){} },40);
   // the Bell-Ringer's beat and Orsolde's gaze both run on the fight's own clock
   const BELL={last:-9,next:0,period:1.8}, ORS={gazeUntil:0,nextGaze:0};
   setInterval(()=>{ try{ if(!running || !combat.active) return; const f=combat.foe; if(!f) return;

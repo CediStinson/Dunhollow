@@ -14,3 +14,13 @@ Whenever a change adds, removes or alters an item (its art, icon, stats, tooltip
 
 - Only put bones or skeletons in rooms that have enemies (a mob list that isn't empty). Rooms without foes stay clear of them.
 - Always use the game's existing collapsed-skeleton object, `{type:'bones', i, j, noblock:true}` (drawn by `paintBones`). Do not draw new skeleton or bone-pile art.
+
+## Keep the World Map page up to date (standing request)
+
+Whenever a change alters a room (its layout, props, people, size, doors, or where it sits on the map) or adds or removes one, rebuild and republish the World Map page in the same piece of work.
+
+- Page: https://claude.ai/artifact/XdzFxKTNwRJKRPEwUEaa4S (Artifact tool; from a new session, `read` it first, then publish to that `url`).
+- Rebuild: `tools/mapsite/build.sh id,id,...` for just the rooms you changed, or `tools/mapsite/build.sh` with no argument for everything (about 30-40 minutes; delete `out/t` first to redo every room). It writes `tools/mapsite/out/` (index.html, rooms.json, layer*.png, t/<id>.webp). This folder is gitignored.
+- Each `t/<id>.webp` holds the room at midday and at midnight side by side; the page switches between them.
+- Publish `out/index.html` with `root` set to `tools/mapsite/out`, passing in `files` only what changed: rooms.json and the layer*.png files whenever room sizes or positions change, plus the changed `t/<id>.webp` files. One publish takes at most 255 files.
+- The page layout is `tools/mapsite/page.html`.

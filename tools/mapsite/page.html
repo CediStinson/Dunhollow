@@ -1,0 +1,162 @@
+<meta charset="utf-8">
+<title>Dunhollow World Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE an atlas you browse: every room of the valley, one click away
+   PICTURE the in-game map of the chosen layer, pannable and zoomable; click a room and the real room appears beside it
+   COLOUR deep sea ground, pale sky text, a cyan selection outline
+   TYPE Hanken Grotesk light display + Hanken Grotesk text
+   LAYOUT laptop: title, layer tabs, then map (wide) beside the room panel; phone: map, then the room panel */
+:root{color-scheme:dark;--bg:#0a1a2a;--panel:#10263a;--ink:#e8f1f8;--mute:#9db4c6;--line:#24425c;--sel:#5ff0ff;--sky:#8fd3ff}
+@media (prefers-color-scheme: light){:root:not([data-theme="light"]){--bg:#0a1a2a}}
+:root[data-theme="dark"]{--bg:#0a1a2a}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;margin:0;overflow-x:clip}
+.wrap{max-width:1600px;margin:0 auto;padding-block:clamp(18px,2.6vw,36px);padding-left:max(3vw,16px,env(safe-area-inset-left,0px));padding-right:max(3vw,16px,env(safe-area-inset-right,0px))}
+h1{font-weight:300;font-size:clamp(30px,4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px}
+.lede{color:var(--mute);margin:0 0 16px;max-width:76ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+button,.search input{font:inherit;font-size:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px 12px;min-height:40px}
+button{cursor:pointer}
+button:hover{border-color:var(--sky)}
+.tabs button[aria-pressed=true]{background:var(--sky);color:#06121c;border-color:var(--sky);font-weight:600}
+.search{margin-left:auto;display:flex;gap:6px;flex:0 1 300px}
+.search input{width:100%}
+.search input::placeholder{color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,38%);gap:18px;align-items:start}
+.mapbox{position:relative;background:#0e0904;border:1px solid var(--line);border-radius:8px;overflow:hidden;height:min(76vh,860px);touch-action:none;cursor:grab}
+.mapbox.dragging{cursor:grabbing}
+.stage{position:absolute;left:0;top:0;transform-origin:0 0}
+.stage img{display:block;user-select:none;-webkit-user-drag:none;max-width:none}
+.hl,.sel{position:absolute;pointer-events:none;border-radius:2px}
+.hl{outline:3px solid rgba(255,255,255,.55);background:rgba(255,255,255,.08)}
+.sel{outline:4px solid var(--sel);background:rgba(95,240,255,.14);box-shadow:0 0 0 9999px rgba(0,0,0,.28)}
+.zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.zoom button{width:40px;height:40px;padding:0;font:600 20px/1 "Hanken Grotesk",sans-serif;background:rgba(10,26,42,.9)}
+.tip{position:absolute;z-index:3;pointer-events:none;background:rgba(10,26,42,.94);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:13px;white-space:nowrap;display:none}
+.cap{position:absolute;left:10px;bottom:10px;background:rgba(10,26,42,.88);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px;color:var(--mute);z-index:2;max-width:calc(100% - 20px)}
+.room{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;position:sticky;top:12px}
+.room .pic{background:#07111b;aspect-ratio:3/2;display:grid;place-items:center;position:relative;cursor:zoom-in}
+.room .pic .frame,.big .frame{background-repeat:no-repeat;background-size:200% 100%;background-color:#07111b}
+.room .pic .frame{position:absolute;inset:0}
+.times{display:flex;gap:4px;padding:8px;background:#0c1f30;border-bottom:1px solid var(--line)}
+.times button{flex:1;min-height:36px;padding:6px 4px;font-size:13px}
+.times button[aria-pressed=true]{background:var(--sky);color:#06121c;border-color:var(--sky);font-weight:600}
+.room .pic .empty{color:var(--mute);font-size:14px;padding:20px;text-align:center}
+.room .meta{padding:14px 16px 16px}
+.room h2{font-size:22px;font-weight:600;line-height:1.2;margin:0 0 4px}
+.room .sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+.nav{display:flex;gap:8px}
+.nav button{flex:1}
+.hint{color:var(--mute);font-size:13px;margin:10px 0 0}
+.big{position:fixed;inset:0;background:rgba(3,8,14,.94);z-index:20;display:none;place-items:center;padding:16px;cursor:zoom-out}
+.big.on{display:grid}
+.big .frame{width:min(100%,calc((100vh - 32px)*1.5));aspect-ratio:3/2}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.mapbox{height:58vh}.search{flex-basis:100%;margin-left:0}.room{position:static}}
+</style>
+
+<div class="wrap">
+  <h1>The valley, room by room</h1>
+  <p class="lede">The whole world as the in-game map draws it, every area revealed. Drag to pan, scroll or pinch to zoom, and click any room to see the real room beside the map. Flip layers with the buttons, or find a room by name.</p>
+
+  <div class="bar">
+    <div class="tabs" id="tabs" role="group" aria-label="Map layer"></div>
+    <form class="search" id="find" autocomplete="off">
+      <input id="q" list="names" placeholder="Find a room…" aria-label="Find a room by name">
+      <datalist id="names"></datalist>
+    </form>
+  </div>
+
+  <div class="grid">
+    <div class="mapbox" id="box">
+      <div class="stage" id="stage"><img id="map" alt="Map of the selected layer" draggable="false"><div class="hl" id="hl" hidden></div><div class="sel" id="sel" hidden></div></div>
+      <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Fit map">⌖</button></div>
+      <div class="tip" id="tip"></div>
+      <div class="cap" id="cap"></div>
+    </div>
+
+    <aside class="room" aria-live="polite">
+      <div class="times" id="times" role="group" aria-label="Time of day"><button type="button" data-t="0">Midday</button><button type="button" data-t="1">Midnight</button></div>
+      <div class="pic" id="pic" title="Open larger"><div class="empty">Click a room on the map.</div></div>
+      <div class="meta">
+        <h2 id="rname">No room chosen</h2>
+        <p class="sub" id="rsub">Pick one on the map, or search by name.</p>
+        <div class="nav"><button id="prev" type="button">← Previous</button><button id="next" type="button">Next →</button></div>
+        <p class="hint">Previous and next step through this layer's rooms from north to south (or use ← →). Midday and Midnight above the picture switch the time (or press D and N). Underground and indoor rooms change little.</p>
+      </div>
+    </aside>
+  </div>
+</div>
+<div class="big" id="big"><div class="frame" id="bigframe" role="img"></div></div>
+
+<script>
+{
+const LAYERS=[
+  {lay:0,f:'layer0.png',n:'Surface',d:'The valley, with Castle Vellmoor east of the Blackwater and Varrowdeep’s halls north of the pass.'},
+  {lay:-1,f:'layer-1.png',n:'Beneath Hollowmere',d:'The undercity under Hollowmere.'},
+  {lay:-2,f:'layer-2.png',n:'Varrowdeep mines',d:'The mines and old workings under the hold.'},
+  {lay:-3,f:'layer-3.png',n:'Beneath Sylvhaven',d:'The ways under the elven town.'},
+  {lay:-4,f:'layer-4.png',n:'The Silkhollow',d:'Vessk’s spider warren.'},
+  {lay:-5,f:'layer-5.png',n:'The Daughter’s Sleep',d:'The frozen caves under the Varrow ice.'}
+];
+const $=id=>document.getElementById(id);
+const box=$('box'), stage=$('stage'), img=$('map'), cap=$('cap'), tabs=$('tabs'), tip=$('tip'), hl=$('hl'), sel=$('sel');
+let ROOMS=[], z=1, tx=0, ty=0, cur=0, chosen=null, pending=null, tod=0;
+try{ const v=+localStorage.getItem('dh-map-tod'); if(v>=0&&v<=1&&localStorage.getItem('dh-map-tod')!==null) tod=v; }catch(e){}
+const setPos=el=>{ if(el) el.style.backgroundPosition=(tod*100)+'% 0'; };
+const setTod=t=>{ tod=t; [...$('times').children].forEach((b,k)=>b.setAttribute('aria-pressed',k===t)); setPos($('pic').querySelector('.frame')); setPos($('bigframe')); try{ localStorage.setItem('dh-map-tod',t); }catch(e){} };
+const apply=()=>{ stage.style.transform=`translate(${tx}px,${ty}px) scale(${z})`; };
+const fit=()=>{ if(!img.naturalWidth) return; const W=box.clientWidth, H=box.clientHeight; z=Math.min(W/img.naturalWidth,H/img.naturalHeight); tx=(W-img.naturalWidth*z)/2; ty=(H-img.naturalHeight*z)/2; apply(); };
+const zoomAt=(f,cx,cy)=>{ const nz=Math.max(0.05,Math.min(4,z*f)), k=nz/z; tx=cx-(cx-tx)*k; ty=cy-(cy-ty)*k; z=nz; apply(); };
+const layerRooms=()=>ROOMS.filter(r=>r.layer===LAYERS[cur].lay).sort((a,b)=>(a.y-b.y)||(a.x-b.x));
+const place=(el,r)=>{ if(!r){ el.hidden=true; return; } el.hidden=false; Object.assign(el.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'}); };
+const roomAt=(cx,cy)=>{ const x=(cx-tx)/z, y=(cy-ty)/z; let best=null; for(const r of ROOMS){ if(r.layer!==LAYERS[cur].lay) continue; if(x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h&&(!best||r.w*r.h<best.w*best.h)) best=r; } return best; };
+const show=(i,then)=>{ cur=i; pending=then||null; place(hl,null); place(sel,chosen&&chosen.layer===LAYERS[i].lay?chosen:null);
+  img.onload=()=>{ fit(); if(pending){ const p=pending; pending=null; p(); } }; img.src=LAYERS[i].f; cap.textContent=LAYERS[i].d;
+  [...tabs.children].forEach((b,k)=>b.setAttribute('aria-pressed',k===i)); try{ localStorage.setItem('dh-map-layer',i); }catch(e){} };
+const centreOn=r=>{ const W=box.clientWidth, H=box.clientHeight; const want=Math.min(W/(r.w*3.2),H/(r.h*3.2)); z=Math.max(z,Math.min(1.6,want)); tx=W/2-(r.x+r.w/2)*z; ty=H/2-(r.y+r.h/2)*z; apply(); };
+const LNAME=l=>(LAYERS.find(L=>L.lay===l)||{}).n||'';
+const choose=(r,centre)=>{ chosen=r; place(sel,r);
+  const pic=$('pic'), src='t/'+r.id+'.webp'; pic.innerHTML='<div class="empty">Loading…</div>'; const im=new Image();
+  im.onload=()=>{ if(chosen!==r) return; pic.innerHTML=''; const f=document.createElement('div'); f.className='frame'; f.setAttribute('role','img'); f.setAttribute('aria-label','The room '+r.name); f.style.backgroundImage=`url("${src}")`; setPos(f); pic.appendChild(f); };
+  im.onerror=()=>{ if(chosen===r) pic.innerHTML='<div class="empty">No picture of this room yet.</div>'; }; im.src=src; $('rname').textContent=r.name; $('rsub').textContent=`${LNAME(r.layer)} · ${r.tw} × ${r.th} tiles`;
+  if(centre) centreOn(r); };
+const step=d=>{ const L=layerRooms(); if(!L.length) return; let k=chosen?L.findIndex(r=>r.id===chosen.id):-1; k=k<0?0:(k+d+L.length)%L.length; choose(L[k],true); };
+const go=r=>{ const li=LAYERS.findIndex(L=>L.lay===r.layer); if(li!==cur) show(li,()=>choose(r,true)); else choose(r,true); };
+
+tabs.innerHTML=LAYERS.map((L,i)=>`<button type="button" aria-pressed="false" data-i="${i}">${L.n}</button>`).join('');
+tabs.addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) show(+b.dataset.i); });
+$('zin').onclick=()=>zoomAt(1.4,box.clientWidth/2,box.clientHeight/2);
+$('zout').onclick=()=>zoomAt(1/1.4,box.clientWidth/2,box.clientHeight/2);
+$('zfit').onclick=fit;
+$('prev').onclick=()=>step(-1); $('next').onclick=()=>step(1);
+document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return; if(e.key==='ArrowRight') step(1); else if(e.key==='ArrowLeft') step(-1); else if(e.key==='Escape') $('big').classList.remove('on'); else if(/^[dn]$/i.test(e.key)) setTod(/n/i.test(e.key)?1:0); });
+$('pic').onclick=()=>{ const f=$('pic').querySelector('.frame'); if(!f) return; const b=$('bigframe'); b.style.backgroundImage=f.style.backgroundImage; b.setAttribute('aria-label',f.getAttribute('aria-label')); setPos(b); $('big').classList.add('on'); };
+$('times').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) setTod(+b.dataset.t); });
+setTod(tod);
+$('big').onclick=()=>$('big').classList.remove('on');
+$('find').addEventListener('submit',e=>{ e.preventDefault(); const q=$('q').value.trim().toLowerCase(); if(!q) return; const r=ROOMS.find(r=>r.name.toLowerCase()===q)||ROOMS.find(r=>r.name.toLowerCase().includes(q)); if(r){ go(r); $('q').blur(); } });
+$('q').addEventListener('change',()=>{ const v=$('q').value.trim().toLowerCase(); const r=ROOMS.find(r=>r.name.toLowerCase()===v); if(r) go(r); });
+
+box.addEventListener('wheel',e=>{ e.preventDefault(); const b=box.getBoundingClientRect(); zoomAt(e.deltaY<0?1.15:1/1.15,e.clientX-b.left,e.clientY-b.top); },{passive:false});
+const ptrs=new Map(); let pinch=0, moved=0, downAt=null;
+box.addEventListener('pointerdown',e=>{ if(e.target.closest('button')) return; box.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(ptrs.size===1){ moved=0; downAt={x:e.clientX,y:e.clientY}; } else downAt=null; });
+box.addEventListener('pointermove',e=>{ const b=box.getBoundingClientRect(), p=ptrs.get(e.pointerId);
+  if(!p){ if(e.pointerType==='mouse'){ const r=roomAt(e.clientX-b.left,e.clientY-b.top); place(hl,r&&r!==chosen?r:null); if(r){ tip.style.display='block'; tip.textContent=r.name; const tw=tip.offsetWidth; tip.style.left=Math.min(b.width-tw-6,e.clientX-b.left+14)+'px'; tip.style.top=(e.clientY-b.top+16)+'px'; } else tip.style.display='none'; box.style.cursor=r?'pointer':''; } return; }
+  if(ptrs.size===1){ const dx=e.clientX-p.x, dy=e.clientY-p.y; moved+=Math.abs(dx)+Math.abs(dy); if(moved>4){ box.classList.add('dragging'); tip.style.display='none'; } tx+=dx; ty+=dy; ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY}); apply(); return; }
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY}); const [a,c]=[...ptrs.values()], d=Math.hypot(a.x-c.x,a.y-c.y);
+  if(pinch) zoomAt(d/pinch,(a.x+c.x)/2-b.left,(a.y+c.y)/2-b.top); pinch=d; });
+const up=e=>{ const b=box.getBoundingClientRect(); if(ptrs.size===1 && downAt && moved<=6 && e.type==='pointerup'){ const r=roomAt(e.clientX-b.left,e.clientY-b.top); if(r) choose(r,false); }
+  ptrs.delete(e.pointerId); if(ptrs.size<2) pinch=0; if(!ptrs.size){ box.classList.remove('dragging'); downAt=null; } };
+box.addEventListener('pointerup',up); box.addEventListener('pointercancel',up);
+box.addEventListener('pointerleave',()=>{ place(hl,null); tip.style.display='none'; });
+new ResizeObserver(fit).observe(box);
+
+let start=0; try{ start=+(localStorage.getItem('dh-map-layer')||0)||0; }catch(e){}
+fetch('rooms.json').then(r=>r.json()).then(d=>{ ROOMS=d; const seen=new Set(); $('names').innerHTML=d.filter(r=>!seen.has(r.name)&&seen.add(r.name)).map(r=>`<option value="${r.name.replace(/"/g,'&quot;')}">`).join(''); }).catch(()=>{ cap.textContent='The room list could not be loaded.'; });
+show(Math.max(0,Math.min(LAYERS.length-1,start)));
+}
+</script>

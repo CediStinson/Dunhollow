@@ -36560,6 +36560,53 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
   wrap('vellgate','objects',l=>[...l, {type:'rune', i:7, j:3, text:"Here the curtain wall has fallen in. The breach is choked with rubble, but there is a way through, if you climb."}]);
   if(typeof MAP_LAYOUT!=='undefined') MAP_LAYOUT=null;
 
+  // ════ the castle's passages: the main rooms no longer open straight onto each other, but through hallways and bends, like the city's underways
+  { const DOORAT=(w,h,side,pos)=>side==='n'?[pos,0]:side==='s'?[pos,h-1]:side==='w'?[0,pos]:[w-1,pos],
+          INAT=(w,h,side,pos)=>{ const [i,j]=DOORAT(w,h,side,pos); return side==='n'?{i,j:Math.min(1,h-1)}:side==='s'?{i,j:Math.max(0,h-2)}:side==='w'?{i:Math.min(1,w-1),j}:{i:Math.max(0,w-2),j}; };
+    // [A, door-in-A leads to, B, entry in A when coming back, entry in B when arriving, pieces: [w,h, sideToPrev,pos, sideToNext,pos, name, knight?]]
+    const CHAINS=[
+      ['vellbailey','vellhall','fromHall','fromBailey',[[3,5,'s',1,'n',1,'The Long Passage'],[3,3,'s',1,'w',1,'A Turn in the Passage'],[6,3,'e',1,'w',1,'The Painted Gallery',1],[3,3,'e',1,'n',1,'Before the Great Hall']]],
+      ['vellhall','vellchess','fromChess','fromHall',[[3,4,'s',1,'n',1,'The West Stair'],[3,3,'s',1,'w',1,'A Landing'],[5,3,'e',1,'w',1,'The Trophy Walk',1],[3,3,'e',1,'n',1,'Before the Chess Court']]],
+      ['vellhall','velllibrary','fromLibrary','fromHall',[[3,4,'s',1,'n',1,'The East Stair'],[3,3,'s',1,'e',1,'A Landing'],[5,3,'w',1,'e',1,'The Scriveners’ Walk',1],[3,3,'w',1,'n',1,'Before the Library']]],
+      ['vellhall','vellsolar','fromSolar','fromHall',[[3,7,'s',1,'n',1,'The Solar Stair']]],
+      ['vellbailey','vellchapel','fromChapel','fromBailey',[[3,3,'s',1,'e',1,'The Cloister Gate'],[5,3,'w',1,'e',1,'The Cloister Walk'],[3,3,'w',1,'n',1,'Before the Chapel']]],
+      ['vellbailey','vellguard','fromGuard','fromBailey',[[6,3,'e',1,'w',1,'The Guard Passage',1]]],
+      ['vellbailey','vellbelfry','fromBelfry','fromBailey',[[4,3,'w',1,'e',1,'Under the Tower'],[3,3,'w',1,'n',1,'A Turn of the Stair'],[3,5,'s',1,'n',1,'The Tower Stair']]],
+      ['vellguard','vellvault','fromVault','fromGuard',[[3,5,'s',1,'n',1,'The Vault Stair']]] ];
+    const firstOf={}, lastOf={}; let kn=40, sd=600;
+    CHAINS.forEach(([A,B,backA,inB,pcs],c)=>{ const ids=pcs.map((_,k)=>'vellc'+c+'_'+k);
+      pcs.forEach(([w,h,sp,pp,sn,pn,name,knight],k)=>{ const id=ids[k], s0=sd+=17;
+        const prev=k?{to:ids[k-1],entry:'b'}:{to:A,entry:backA}, next=k<pcs.length-1?{to:ids[k+1],entry:'a'}:{to:B,entry:inB};
+        const [ai,aj]=DOORAT(w,h,sp,pp), [bi,bj]=DOORAT(w,h,sn,pn), vert=w<h, bend=w===3&&h===3, R=n=>rnd01(s0,n,977);
+        const doorVis=(side,i,j)=>side==='n'?[{type:'vk_door', i, j, side:'r', wall:0, u:i+0.5, w:0.45, h:96, leaf:R(1)<0.5}]:side==='w'?[{type:'vk_door', i, j, side:'l', wall:0, u:j+0.5, w:0.45, h:96, leaf:R(2)<0.5}]:[];
+        // what stands along the walls, off the walking line
+        const props=[]; const spots=[]; for(let j=0;j<h;j++) for(let i=0;i<w;i++){ const onLine=vert?i===1:(bend? (i===1||j===1) : j===1); if(!onLine) spots.push([i,j]); }
+        const pick=()=>{ if(!spots.length) return null; const k2=Math.floor(R(spots.length+props.length*7)*spots.length); return spots.splice(k2,1)[0]; };
+        const kinds=bend?['heap','fig']:['fig','banner','heap','armour','papers','fig'];
+        const n=bend?1:Math.min(spots.length, 2+Math.floor(R(5)*2));
+        for(let q=0;q<n;q++){ const at=pick(); if(!at) break; const [i,j]=at, kd=kinds[Math.floor(R(10+q)*kinds.length)];
+          if(kd==='fig') props.push(FIG(i,j,vert?[i,j+(R(20+q)<0.5?-3:3)]:[i+(R(20+q)<0.5?-3:3),j],COURT({gender:R(30+q)<0.5?'f':'m',hair:1+Math.floor(R(31+q)*5),equip:{torso:['smock','shirt','tunic_green','tunic_red'][Math.floor(R(32+q)*4)]}}),s0+q,{cracks:2}));
+          else if(kd==='banner') props.push({type:'vk_banner', i, j});
+          else if(kd==='heap') props.push({type:'vk_heap', i, j, s:0.7, seed:s0+q, noblock:true});
+          else if(kd==='armour') props.push({type:'armorstand', i, j});
+          else props.push({type:'vk_papers', i, j, seed:s0+q, noblock:true}); }
+        const mob=knight?[ (()=>{ const at=vert?[R(40)<0.5?0:2, 1+Math.floor(R(41)*(h-2))]:[1+Math.floor(R(41)*(w-2)), R(40)<0.5?0:2]; return {at, n:kn++}; })() ]:[];
+        if(mob.length){ const [mi,mj]=mob[0].at; props.push({type:'bones', i:vert?mi:Math.max(0,mi-1), j:vert?Math.max(0,mj-1):mj, noblock:true}); }
+        AREAS[id]={ ...INSIDE_BASE, w, h, theme:'interior', castle:true, label:'Castle Vellmoor · '+name, mapLabel:'', mini:{x:0,y:0}, wallSeed:20+c*4+k, mapShow:true,
+          objects:()=>[ {type:'teleporter', i:ai, j:aj, to:prev.to, entry:prev.entry}, {type:'teleporter', i:bi, j:bj, to:next.to, entry:next.entry}, ...doorVis(sp,ai,aj), ...doorVis(sn,bi,bj),
+            ...dark(w,h,s0,0.12), ...base(w,h,s0+3), ...(w>3?[ROT('r',1+R(50)*(w-2),Math.min(2,w-1),s0+5)]:[]), ...(h>3?[ROT('l',1+R(51)*(h-2),Math.min(2,h-1),s0+6)]:[]), {type:'vk_webs', i:0, j:0, noblock:true, side:'r', u:0.05, h:200, r:44},
+            ...props.filter(o=>!((o.i===ai&&o.j===aj)||(o.i===bi&&o.j===bj))) ],
+          npcs:()=>[], mobs:()=>mob.map(m=>SKNIGHT(m.n,m.at[0],m.at[1],vert?[m.at[0],h/2]:[w/2,m.at[1]])),
+          entries:{ a:INAT(w,h,sp,pp), b:INAT(w,h,sn,pn) } };
+        AREA_TIER[id]=7; REGIONS['Castle Vellmoor'].push(id); REGION_OF[id]='Castle Vellmoor'; });
+      (firstOf[A]=firstOf[A]||{})[B]=ids[0]; (lastOf[B]=lastOf[B]||{})[A]=ids[ids.length-1]; });
+    ['vellbailey','vellguard','vellchapel','vellhall','vellchess','velllibrary','vellvault','vellbelfry','vellarchive','vellsolar'].forEach(id=>{ AREAS[id].mapLabel=AREAS[id].label.replace(/^Castle Vellmoor · /,''); });   // on the map, the castle's rooms by their own names; the passages unnamed
+    // the rooms' own doors now open onto the passages
+    const rooms=new Set([...Object.keys(firstOf),...Object.keys(lastOf)]);
+    rooms.forEach(id=>wrap(id,'objects',l=>l.map(o=>{ if(o.type!=='teleporter') return o; const f=firstOf[id]&&firstOf[id][o.to], b=lastOf[id]&&lastOf[id][o.to];
+      return f?{...o, to:f, entry:'a'}: b?{...o, to:b, entry:'b'}: o; })));
+  }
+
 }
 </script>
 </body>

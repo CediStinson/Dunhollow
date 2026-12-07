@@ -1,6 +1,6 @@
 const {open,quiet}=require('/home/user/Dunhollow/tools/play.js');
 (async()=>{ const {page,errors,close}=await open({}); await quiet(page);
- await page.evaluate(()=>Object.keys(AREAS).forEach(id=>visitedAreas[id]=true));
+ await page.evaluate(()=>{ Object.keys(AREAS).forEach(id=>visitedAreas[id]=true); CHOICE.vellGate=true; CHOICE.vellBoss={...(CHOICE.vellBoss||{}),twins:true,bell:true}; MAP_LAYOUT=null; });   // every door open, so every room is on the map
  const PINS={};
  const sizes={0:[4800,3400],'-1':[2600,2000],'-2':[2600,2000],'-3':[2600,2000],'-4':[2000,1600],'-5':[2000,1600]};
  for(const lay of [0,-1,-2,-3,-4,-5]){ const [W,H]=sizes[lay];

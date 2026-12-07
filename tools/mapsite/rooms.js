@@ -5,13 +5,13 @@ const only=process.argv[2]&&process.argv[2]!=='-'?process.argv[2].split(','):nul
  await page.evaluate(()=>{ Object.keys(AREAS).forEach(id=>visitedAreas[id]=true); dayClock=Math.floor(dayClock/DAY_LEN)*DAY_LEN+0.32*DAY_LEN; window.floatText=()=>{}; });
  // rects on the layer images, the same framing map2.js uses
  const sizes={0:[4800,3400],'-1':[2600,2000],'-2':[2600,2000],'-3':[2600,2000],'-4':[2000,1600],'-5':[2000,1600]};
- const rects=await page.evaluate(sizes=>{ const out=[]; for(const lay of [0,-1,-2,-3,-4,-5]){ const [W,H]=sizes[lay]; BIGMAP.open=true; BIGMAP.layer=lay; const cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+ const rects=await page.evaluate(sizes=>{ const out=[]; window.__keep=JSON.stringify({g:CHOICE.vellGate??null,b:CHOICE.vellBoss??null}); CHOICE.vellGate=true; CHOICE.vellBoss={...(CHOICE.vellBoss||{}),twins:true,bell:true}; MAP_LAYOUT=null; for(const lay of [0,-1,-2,-3,-4,-5]){ const [W,H]=sizes[lay]; BIGMAP.open=true; BIGMAP.layer=lay; const cv=document.createElement('canvas'); cv.width=W; cv.height=H;
    const V={zoom:1,px:0,py:0,labels:true}; renderMap(cv,V); const L=mapLayout(), k=V.k;
    const ids=Object.keys(AREAS).filter(id=>L[id] && ((AREAS[id].layer||0)===lay)); let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
    ids.forEach(id=>{ const A=AREAS[id], q=L[id]; x0=Math.min(x0,q.u); y0=Math.min(y0,q.v); x1=Math.max(x1,q.u+A.w); y1=Math.max(y1,q.v+A.h); });
    const ox=(W-(x1-x0)*k)/2-x0*k, oy=(H-(y1-y0)*k)/2-y0*k;
    ids.forEach(id=>{ const A=AREAS[id], q=L[id]; out.push({id,layer:lay,name:A.label||id,x:+(ox+q.u*k).toFixed(1),y:+(oy+q.v*k).toFixed(1),w:+(A.w*k).toFixed(1),h:+(A.h*k).toFixed(1),tw:A.w,th:A.h}); }); }
-   BIGMAP.open=false; return out; },sizes);
+   BIGMAP.open=false; { const k=JSON.parse(window.__keep); if(k.g==null) delete CHOICE.vellGate; else CHOICE.vellGate=k.g; if(k.b==null) delete CHOICE.vellBoss; else CHOICE.vellBoss=k.b; MAP_LAYOUT=null; } return out; },sizes);   // seals back as they were, for the pictures
  if(WK===0) fs.writeFileSync(OUT+'/rooms.json',JSON.stringify(rects));
  const ids=(only||[...new Set(rects.map(r=>r.id))]).filter(id=>only||!fs.existsSync(OUT+'/t/'+id+'.webp')).filter((id,k)=>k%WN===WK); let n=0, bad=[];
  for(const id of ids){

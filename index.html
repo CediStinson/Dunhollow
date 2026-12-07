@@ -15168,18 +15168,18 @@ function renderMap(cv,V){                             // V: {zoom, px, py, label
   c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,cv.width,cv.height);
   const LAY=mapLayerShown(), ids=Object.keys(AREAS).filter(id=>visitedAreas[id] && L[id] && (AREAS[id].layer||0)===LAY);
   if(!ids.length) return;
-  const ghost=LAY<0 ? Object.keys(AREAS).filter(id=>visitedAreas[id] && L[id] && !(AREAS[id].layer||0)) : [];   // below ground: the streets above, faintly, to know where you are
+  const ghost=LAY<0 ? Object.keys(AREAS).filter(id=>visitedAreas[id] && L[id] && !(AREAS[id].layer||0)) : LAY>0 ? Object.keys(AREAS).filter(id=>visitedAreas[id] && L[id] && !(AREAS[id].layer||0) && REGION_OF[id]===REGION_OF[ids[0]]) : [];   // below ground: the streets above, faintly, to know where you are; up a tower: the castle below it
   // fit all visited rooms (iso projection, like the game)
   const pj=(u,v)=>[u, v];                                   // straight from above
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
-  ids.forEach(id=>{ const A=AREAS[id], o=L[id]; [[0,0],[A.w,0],[0,A.h],[A.w,A.h]].forEach(([a,b])=>{ const [px,py]=pj(o.u+a,o.v+b); x0=Math.min(x0,px); x1=Math.max(x1,px); y0=Math.min(y0,py); y1=Math.max(y1,py); }); });
+  [...ids, ...(LAY>0?ghost:[])].forEach(id=>{ const A=AREAS[id], o=L[id]; [[0,0],[A.w,0],[0,A.h],[A.w,A.h]].forEach(([a,b])=>{ const [px,py]=pj(o.u+a,o.v+b); x0=Math.min(x0,px); x1=Math.max(x1,px); y0=Math.min(y0,py); y1=Math.max(y1,py); }); });   // up a tower, fit the whole castle, the floor shown where it stands
   const k=Math.min((cv.width-20)/(x1-x0||1),(cv.height-20)/(y1-y0||1),9)*(V.zoom||1);
   const ox=(cv.width-(x1-x0)*k)/2-x0*k+(V.px||0), oy=(cv.height-(y1-y0)*k)/2-y0*k+(V.py||0);
   V.k=k;
   const P2=(u,v)=>{ const [px,py]=pj(u,v); return [ox+px*k, oy+py*k]; };
   ghost.forEach(id=>{ const A=AREAS[id], o=L[id], q=[P2(o.u,o.v),P2(o.u+A.w,o.v),P2(o.u+A.w,o.v+A.h),P2(o.u,o.v+A.h)]; c.fillStyle='rgba(120,110,90,0.07)'; c.strokeStyle='rgba(200,180,140,0.22)'; c.lineWidth=1;
     c.beginPath(); q.forEach((p2,n)=>n?c.lineTo(p2[0],p2[1]):c.moveTo(p2[0],p2[1])); c.closePath(); c.fill(); c.stroke();
-    if(V.labels && (LAY===-3 ? /Sylvhaven|Silver Gate|Fellings/ : LAY===-2 ? /Varrow/ : /^Hollowmere/).test(A.label||'')){ const m=P2(o.u+A.w/2,o.v+A.h/2); c.font='italic 12px Georgia,serif'; c.textAlign='center'; c.fillStyle='rgba(220,200,160,0.35)'; c.fillText(A.label.replace('Hollowmere · ',''),m[0],m[1]-14); } });
+    if(V.labels && (LAY>0 ? /^Castle Vellmoor/ : LAY===-3 ? /Sylvhaven|Silver Gate|Fellings/ : LAY===-2 ? /Varrow/ : /^Hollowmere/).test(A.label||'') && (LAY<=0 || A.mapLabel!=='')){ const m=P2(o.u+A.w/2,o.v+A.h/2); c.font='italic 12px Georgia,serif'; c.textAlign='center'; c.fillStyle='rgba(220,200,160,0.35)'; c.fillText((A.mapLabel||A.label).replace('Hollowmere · ',''),m[0],m[1]-14); } });
   MAP_LINKS.forEach(l=>{ if(l.back) mapLink(l); });   // a road the valley's loops pulled apart runs behind whatever lies between
   ids.sort((x,y)=>(AREAS[x].under?1:0)-(AREAS[y].under?1:0));   // tunnels last: a dashed shadow crossing over the road above
   ids.forEach(id=>{ const A=AREAS[id], o=L[id], cur=id===areaId, notch=A.notches();
@@ -15271,7 +15271,7 @@ function drawBigMap(){ const cv=document.getElementById('bigmap-canvas'); if(!cv
   if(cv.width!==Math.round(r.width*d)||cv.height!==Math.round(r.height*d)){ cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d); }
   const c=cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.fillStyle='#0e0904'; c.fillRect(0,0,cv.width,cv.height);
   renderMap(cv,{zoom:BIGMAP.zoom, px:BIGMAP.px*d, py:BIGMAP.py*d, labels:true});
-  const hd=document.querySelector('#bigmap .bm-head span'); if(hd) hd.textContent=({'-1':'Beneath Hollowmere','-2':'Beneath Varrowdeep','-3':'Beneath Sylvhaven'})[mapLayerShown()]||'Map of the Valley'; }
+  const hd=document.querySelector('#bigmap .bm-head span'); if(hd) hd.textContent=({'-1':'Beneath Hollowmere','-2':'Beneath Varrowdeep','-3':'Beneath Sylvhaven','-4':'The Silkhollow','-5':'The Daughter\u2019s Sleep'})[mapLayerShown()]||(mapLayerShown()>0?'Castle Vellmoor \u00b7 the towers, '+['','second','third','top'][mapLayerShown()]+' floor':'')||'Map of the Valley'; }
 function openBigMap(){
   let ov=document.getElementById('bigmap');
   if(!ov){ ov=document.createElement('div'); ov.id='bigmap';
@@ -15290,7 +15290,7 @@ function openBigMap(){
     ov.querySelectorAll('[data-z]').forEach(bt=>bt.addEventListener('click',()=>{ const z=+bt.dataset.z, r=cv.getBoundingClientRect();
       if(!z){ centerBigMap(); drawBigMap(); } else zoomAt(z,r.left+r.width/2,r.top+r.height/2); }));
     ov.querySelector('.bm-x').addEventListener('click',closeBigMap);
-    ov.querySelector('.bm-layer').addEventListener('click',()=>{ const here=(AREAS[areaId].layer||0); const LS=[0,-1,-2,-3].filter(l=>!l || Object.keys(AREAS).some(id=>visitedAreas[id] && (AREAS[id].layer||0)===l)); BIGMAP.layer = LS[(LS.indexOf(mapLayerShown())+1)%LS.length]; if(BIGMAP.layer===here) BIGMAP.layer=null; centerBigMap(); drawBigMap(); });
+    ov.querySelector('.bm-layer').addEventListener('click',()=>{ const here=(AREAS[areaId].layer||0); const LS=[...new Set([0,...Object.keys(AREAS).filter(id=>visitedAreas[id]).map(id=>AREAS[id].layer||0)])].sort((a,b)=>(a===0?-1:b===0?1:(a<0)!==(b<0)?(a<0?-1:1):Math.abs(a)-Math.abs(b))); /* every layer you have been to: the surface, the worlds below, then each floor up the towers */ BIGMAP.layer = LS[(LS.indexOf(mapLayerShown())+1)%LS.length]; if(BIGMAP.layer===here) BIGMAP.layer=null; centerBigMap(); drawBigMap(); });
     addEventListener('resize',()=>{ if(BIGMAP.open) drawBigMap(); }); }
   BIGMAP.open=true; BIGMAP.layer=null; ov.classList.add('open'); BIGMAP.zoom=1.6; centerBigMap(); drawBigMap();
 }
@@ -36382,7 +36382,7 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
       mobs:()=>[ SKNIGHT(9,1,5,[4,6]) ], entries:{ fromHall:{i:4,j:5} } } });
 
 
-  // ════════ the Vault under the guardroom: locked chests and cages, opened with the castle's keys; and the fairy ════════
+  // ════════ the Vault (reached from the Solar since; see below): locked chests and cages, opened with the castle's keys; and the fairy ════════
   Object.assign(ITEMS,{
     vell_key:{ name:'Vellmoor Vault Key', slot:'misc', stack:true, title:"A heavy iron key with a tower cut into its bow. The stone knights carried them on chains round their necks. Somewhere under the castle there is a door it fits, and behind that door, a great many locks." },
     fairy_lantern:{ name:'Fairy in a Lantern', slot:'misc', title:"A tiny brass lantern, and inside it, instead of a flame, a fairy no bigger than your hand: an elf-woman in miniature, bare as the day she was born, on four wings like a dragonfly's. Keep her with you and she will fly about your head and, now and then, mend your hurts." } });
@@ -36675,6 +36675,12 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
   wrap('vellgate','objects',l=>[...l, {type:'rune', i:7, j:3, text:"Here the curtain wall has fallen in. The breach is choked with rubble, but there is a way through, if you climb."}]);
   if(typeof MAP_LAYOUT!=='undefined') MAP_LAYOUT=null;
 
+  // ════ the Vault moves behind the Solar: the lord kept his treasure where he slept, not where his guards threw dice
+  wrap('vellguard','objects',l=>l.filter(o=>!(o.j===0 && ((o.i===3 && (o.type==='vk_door'||o.type==='teleporter')) || (o.i===4 && o.type==='rune')))));
+  wrap('vellvault','objects',l=>l.map(o=>o.type==='teleporter'&&o.to==='vellguard'?{...o, to:'vellsolar', entry:'fromVault'}:o));
+  wrap('vellsolar','objects',l=>[...l.map(o=>o.type==='candlestand'&&o.i===0&&o.j===3?{...o,j:4}:o), {type:'vk_door', i:0, j:3, side:'l', wall:0, u:3.5, w:0.42, h:84, leaf:true}, {type:'teleporter', i:0, j:3, to:'vellvault', entry:'fromSolar'},
+    {type:'rune', i:0, j:2, text:"A low iron door in the wall beside the lord's bed, and behind it a narrow stair going down. The keyhole is cut in the shape of a tower. He kept his treasure where he slept."}]);
+  AREAS.vellsolar.entries.fromVault={i:1,j:3};
   // ════ the castle's passages: the main rooms no longer open straight onto each other, but through hallways and bends, like the city's underways
   { const DOORAT=(w,h,side,pos)=>side==='n'?[pos,0]:side==='s'?[pos,h-1]:side==='w'?[0,pos]:[w-1,pos],
           INAT=(w,h,side,pos)=>{ const [i,j]=DOORAT(w,h,side,pos); return side==='n'?{i,j:Math.min(1,h-1)}:side==='s'?{i,j:Math.max(0,h-2)}:side==='w'?{i:Math.min(1,w-1),j}:{i:Math.max(0,w-2),j}; };
@@ -36686,8 +36692,8 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
       ['vellhall','vellsolar','fromSolar','fromHall',[[3,7,'s',1,'n',1,'The Solar Stair']]],
       ['vellbailey','vellchapel','fromChapel','fromBailey',[[3,3,'s',1,'e',1,'The Cloister Gate'],[5,3,'w',1,'e',1,'The Cloister Walk'],[3,3,'w',1,'n',1,'Before the Chapel']]],
       ['vellbailey','vellguard','fromGuard','fromBailey',[[6,3,'e',1,'w',1,'The Guard Passage',1]]],
-      ['vellbailey','vellbelfry','fromBelfry','fromBailey',[[4,3,'w',1,'e',1,'Under the Tower'],[3,3,'w',1,'n',1,'A Turn of the Stair'],[3,5,'s',1,'n',1,'The Tower Stair']]],
-      ['vellguard','vellvault','fromVault','fromGuard',[[3,5,'s',1,'n',1,'The Vault Stair']]] ];
+      ['vellbailey','vellbelfry','fromBelfry','fromBailey',[[4,3,'w',1,'e',1,'Under the Tower'],[3,3,'w',1,'n',1,'A Turn of the Stair']]],
+      ['vellsolar','vellvault','fromVault','fromGuard',[[3,5,'e',3,'n',1,'The Vault Stair']]] ];
     const firstOf={}, lastOf={}; let kn=40, sd=600;
     CHAINS.forEach(([A,B,backA,inB,pcs],c)=>{ const ids=pcs.map((_,k)=>'vellc'+c+'_'+k);
       pcs.forEach(([w,h,sp,pp,sn,pn,name,knight],k)=>{ const id=ids[k], s0=sd+=17;
@@ -36767,33 +36773,54 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
       { const a=pt(0.12,0.1,24), b=pt(0.12,0.95,24), c=pt(0.92,0.95,24); [['#3a2414',4],['#8a6038',2]].forEach(([col,w])=>{ g.strokeStyle=col; g.lineWidth=w; g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.lineTo(c.x,c.y); g.stroke(); }); }   // a wooden rail round its open sides
       g.restore(); };
     const STAIR_BLOCK=[[0,1],[0,2],[0,3],[1,0],[2,0],[3,0]].map(([i,j])=>({type:'vk_block', i, j}));
-    const FLOORS=['velltower0','velltower1','velltower2'], NAMES=['The Library Tower','The Tower Stair','The Tower Stair, Higher'];
-    FLOORS.forEach((id,k)=>{ const down=k?{to:FLOORS[k-1],entry:'fromAbove'}:{to:'velllibrary',entry:'fromArchive'}, up=k<FLOORS.length-1?{to:FLOORS[k+1],entry:'fromBelow'}:{to:'vellarchive',entry:'fromBelow'}, sd=900+k*31;
-      AREAS[id]={ ...INSIDE_BASE, w:W, h:Hh, theme:'interior', castle:true, label:'Castle Vellmoor · '+NAMES[k], mapLabel:k?'':'The Library Tower', mini:{x:0,y:0}, wallSeed:40+k, mapShow:k===0,
-        objects:()=>[ {type:'teleporter', i:3, j:k?0:4, to:down.to, entry:down.entry, floor:!!k}, {type:'teleporter', i:1, j:4, to:up.to, entry:up.entry},   // up at the foot of the stair (left); down where the stair below comes up through the floor (right), or out to the library
-          ...dark(W,Hh,sd,0.1), ...base(W,Hh,sd+3), ...OCT(W,Hh,sd+5), {type:'vk_spiral', i:0, j:0, noblock:true, dz:2.2}, ...STAIR_BLOCK.filter(b=>!(k && b.i===3 && b.j===0)),   // under the top of the stair the floor is open: the way down
-          ...(k?[{type:'vk_stairdown', i:3, j:0, noblock:true, flat:true, dz:-97}]:[]),
-          {type:'vk_papers', i:2, j:2, seed:sd+7, noblock:true}, ...(k===1?[FIG(3,2,[1,3],COURT({hair:4,hairColor:7,equip:{head:'beret',torso:'shirt_white',armor:'gambeson'}}),sd+9,{cracks:2})]:[]),
-          ...(k===2?[{type:'bones', i:2, j:3, noblock:true}]:[]), {type:'candlestand', i:4, j:1} ],
-        npcs:()=>[], mobs:()=>k===2?[SKNIGHT(50,3,2,[1,3])]:[],
-        entries:{ fromBelow:{i:3,j:1}, fromAbove:{i:3,j:1}, fromLibrary:{i:3,j:3} } };   // coming up or coming down, you step off at the top of the stair, on the right
-      AREA_TIER[id]=7; REGIONS['Castle Vellmoor'].push(id); REGION_OF[id]='Castle Vellmoor'; });
-    // the Archive, at the top of the tower: eight-sided too, shelves round the walls, the stairwell down in the floor
+    // a tower of eight-sided rooms: up at the foot of the stair on the left, down through the stairwell on the right; its top room sits on the last stair
+    const TOWER=(key,names,below,top,seed,extra)=>{ const FLOORS=names.map((_,k)=>key+k);
+      FLOORS.forEach((id,k)=>{ const down=k?{to:FLOORS[k-1],entry:'fromAbove'}:below, up=k<FLOORS.length-1?{to:FLOORS[k+1],entry:'fromBelow'}:{to:top,entry:'fromBelow'}, sd=seed+k*31;
+        AREAS[id]={ ...INSIDE_BASE, w:W, h:Hh, theme:'interior', castle:true, label:'Castle Vellmoor · '+names[k], mapLabel:k?'':names[0], mini:{x:0,y:0}, wallSeed:40+k+seed%7, mapShow:true, ...(k?{layer:k, mapAt:FLOORS[0]}:{}),
+          objects:()=>[ {type:'teleporter', i:3, j:k?0:4, to:down.to, entry:down.entry, floor:!!k}, {type:'teleporter', i:1, j:4, to:up.to, entry:up.entry},
+            ...dark(W,Hh,sd,0.1), ...base(W,Hh,sd+3), ...OCT(W,Hh,sd+5), {type:'vk_spiral', i:0, j:0, noblock:true, dz:2.2}, ...STAIR_BLOCK.filter(b=>!(k && b.i===3 && b.j===0)),
+            ...(k?[{type:'vk_stairdown', i:3, j:0, noblock:true, flat:true, dz:-97}]:[]), {type:'vk_papers', i:2, j:2, seed:sd+7, noblock:true}, {type:'candlestand', i:4, j:1}, ...(extra?extra(k,sd):[]) ],
+          npcs:()=>[], mobs:()=>[],
+          entries:{ fromBelow:{i:3,j:1}, fromAbove:{i:3,j:1}, fromLibrary:{i:3,j:3}, fromPassage:{i:3,j:3} } };
+        AREA_TIER[id]=7; REGIONS['Castle Vellmoor'].push(id); REGION_OF[id]='Castle Vellmoor'; });
+      AREAS[top].layer=FLOORS.length; AREAS[top].mapAt=FLOORS[0]; AREAS[top].mapShow=true;
+      AREAS[FLOORS[0]].wallDeco=side=>[{u:(1+W)/2, kind:'banner'}];   // no windows at the foot; above it, one in each wall, all in the middle
+      [...FLOORS.slice(1),top].forEach(id=>AREAS[id].wallDeco=side=>[{u:(1+W)/2, kind:'window'}]);
+      wrap(FLOORS[0],'objects',l=>l.map(o=>o.type==='vk_chamfer'&&o.win?{...o,win:false}:o));
+      FLOORS.forEach(id=>wrap(id,'objects',l=>VELL_CUTS(l))); [...FLOORS,top].forEach(id=>AREAS[id].octCut=1);   // (the top room gets its cut-outs once its own objects are set)
+      return FLOORS; };
+    const FLOORS=TOWER('velltower',['The Library Tower','The Tower Stair','The Tower Stair, Higher'],{to:'velllibrary',entry:'fromArchive'},'vellarchive',900,
+      (k,sd)=>[...(k===1?[FIG(3,2,[1,3],COURT({hair:4,hairColor:7,equip:{head:'beret',torso:'shirt_white',armor:'gambeson'}}),sd+9,{cracks:2})]:[]), ...(k===2?[{type:'bones', i:2, j:3, noblock:true}]:[])]);
+    AREAS[FLOORS[2]].mobs=()=>[SKNIGHT(50,3,2,[1,3])];
+    // the Archive, at the top of the library tower: shelves round the walls, a round rug, the stairwell down in the floor
+    OBJ_DRAW.vk_roundrug=o=>{ const c=P(o.i,o.j), T=TW/2, H2=TH/2, r=o.r||1.2, ring=(k,f)=>{ g.beginPath(); g.ellipse(c.x,c.y,r*k*T*1.414,r*k*H2*1.414,0,0,Math.PI*2); g.fillStyle=f; g.fill(); };
+      g.save(); ring(1.04,'rgba(10,6,2,0.3)'); ring(1,'#5a2a1c'); ring(0.94,'#c9a24e'); ring(0.9,'#3e1a5e'); ring(0.66,'#c9a24e'); ring(0.62,'#5a2a1c'); ring(0.4,'#3e1a5e');
+      g.strokeStyle='rgba(201,162,78,0.7)'; g.lineWidth=1.2; for(let k=0;k<16;k++){ const a=k/16*Math.PI*2, x0=c.x+Math.cos(a)*r*0.66*T*1.414, y0=c.y+Math.sin(a)*r*0.66*H2*1.414, x1=c.x+Math.cos(a)*r*0.9*T*1.414, y1=c.y+Math.sin(a)*r*0.9*H2*1.414; g.beginPath(); g.moveTo(x0,y0); g.lineTo(x1,y1); g.stroke(); }
+      g.save(); g.translate(c.x,c.y); g.scale(1,0.5); g.globalAlpha=0.8; vellSigil(g,0,0,30,false); g.restore();
+      g.strokeStyle='#8a6a3a'; g.lineWidth=1; for(let k=0;k<64;k++){ const a=k/64*Math.PI*2, x=c.x+Math.cos(a)*r*1.0*T*1.414, y=c.y+Math.sin(a)*r*1.0*H2*1.414; g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a)*4,y+Math.sin(a)*2); g.stroke(); }   // the fringe
+      g.fillStyle='rgba(160,148,124,0.2)'; g.beginPath(); g.ellipse(c.x,c.y,r*T*1.414,r*H2*1.414,0,0,Math.PI*2); g.fill(); g.restore(); };   // a century of dust
     { const A=AREAS.vellarchive, o0=A.objects, sd=960;
-      Object.assign(A,{ w:W, h:Hh, mapShow:false });
+      Object.assign(A,{ w:W, h:Hh });
       A.objects=()=>{ const l=o0(), lect=l.find(o=>o.type==='vk_lectern');
         return [ {type:'teleporter', i:3, j:0, to:FLOORS[FLOORS.length-1], entry:'fromAbove', floor:true}, {type:'vk_stairdown', i:3, j:0, noblock:true, flat:true, dz:-97}, ...dark(W,Hh,151,0.05), ...base(W,Hh,152), ...OCT(W,Hh,sd),
-          ...[1,2].map(i=>({type:'shelf', i, j:0})), ...[1,2,3].map(j=>({type:'shelf', i:0, j, rot:'i'})),   // shelves round the walls, floor to ceiling (the stairwell takes the last place)
-          {type:'vk_papers', i:1, j:3, seed:153, book:true, noblock:true}, {type:'vk_papers', i:2, j:2, seed:156, noblock:true}, {type:'vk_papers', i:4, j:3, seed:155, noblock:true},
+          {type:'vk_roundrug', i:2.5, j:2.5, r:1.25, noblock:true, flat:true, dz:-97},
+          ...[1,2].map(i=>({type:'shelf', i, j:0})), ...[1,2,3].map(j=>({type:'shelf', i:0, j, rot:'i'})),
+          {type:'vk_papers', i:1, j:3, seed:153, book:true, noblock:true}, {type:'vk_papers', i:4, j:3, seed:155, noblock:true},
           {type:'candlestand', i:4, j:1}, ...(lect?[{...lect, i:4, j:2}]:[]) ]; };
       A.entries={ fromBelow:{i:3,j:1}, fromLibrary:{i:3,j:1}, fromAbove:{i:3,j:1} }; }
-    ['vellsolar',...FLOORS,'vellarchive'].forEach(id=>wrap(id,'objects',l=>VELL_CUTS(l)));
-    // windows: none at the foot of the tower; above it, one in each side wall and one in the back wall, all in the middle
-    AREAS[FLOORS[0]].wallDeco=side=>[{u:(1+W)/2, kind:'banner'}];
-    [...FLOORS.slice(1),'vellarchive'].forEach(id=>AREAS[id].wallDeco=side=>[{u:(1+W)/2, kind:'window'}]);
-    [FLOORS[0]].forEach(id=>wrap(id,'objects',l=>l.map(o=>o.type==='vk_chamfer'&&o.win?{...o,win:false}:o))); AREAS.vellsolar.octCut=2; [...FLOORS,'vellarchive'].forEach(id=>AREAS[id].octCut=1);   // their cut-off corners show the dark beyond
-    // the library's little door now opens on the foot of the tower
     wrap('velllibrary','objects',l=>l.map(o=>o.type==='teleporter'&&o.to==='vellarchive'?{...o, to:FLOORS[0], entry:'fromLibrary'}:o));
+    // the bell tower: built the same way, its bell chamber at the top
+    const BFL=TOWER('vellbtower',['The Bell Tower','The Bell Stair','The Bell Stair, Higher'],{to:'vellc6_1',entry:'b'},'vellbelfry',940,
+      (k,sd)=>k===2?[{type:'vk_heap', i:2, j:3, s:0.6, seed:sd, noblock:true}]:[]);
+    wrap('vellc6_1','objects',l=>l.map(o=>o.type==='teleporter'&&o.to==='vellbelfry'?{...o, to:BFL[0], entry:'fromPassage'}:o));
+    { const A=AREAS.vellbelfry, sd=980; Object.assign(A,{ w:W, h:Hh, label:'Castle Vellmoor · The Bell Chamber', mapLabel:'' });
+      A.objects=()=>[ {type:'teleporter', i:3, j:0, to:BFL[BFL.length-1], entry:'fromAbove', floor:true}, {type:'vk_stairdown', i:3, j:0, noblock:true, flat:true, dz:-97}, ...dark(W,Hh,141,0.12), ...base(W,Hh,142), ...OCT(W,Hh,sd),
+        {type:'vk_bell', i:2, j:1, noblock:true}, {type:'vk_heap', i:4, j:2, s:0.6, seed:145, noblock:true}, {type:'bones', i:1, j:3, noblock:true}, {type:'vk_crow', i:4, j:3, noblock:true},
+        {type:'rune', i:1, j:1, text:"Bell-ropes hang from the dark, frayed through. Scratched into the plaster beside them, over and over: <i>“Ring for my lord. Ring for my lord. Ring for my lord.”</i>"} ];
+      A.entries={ fromBelow:{i:3,j:1}, fromBailey:{i:3,j:1}, fromAbove:{i:3,j:1} }; }
+    AREAS.vellsolar.octCut=2; wrap('vellsolar','objects',l=>VELL_CUTS(l)); ['vellarchive','vellbelfry'].forEach(id=>wrap(id,'objects',l=>VELL_CUTS(l)));
+    // on the map, a tower's upper rooms are layers of their own, drawn where the tower stands
+    { const _ml=mapLayout; mapLayout=function(){ const fresh=!MAP_LAYOUT, p=_ml(); if(fresh) Object.keys(AREAS).forEach(id=>{ const A=AREAS[id]; if(A.mapAt && p[A.mapAt]) p[id]={u:p[A.mapAt].u, v:p[A.mapAt].v}; }); return p; }; }
   }
 
 }

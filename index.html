@@ -1042,6 +1042,30 @@ function archGrime(c,cx,top,bot,hw,seed,k=1){ let s0=seed*9301+49297; const rnd=
   for(let i=0;i<7;i++){ c.fillStyle=`rgba(46,32,20,${(0.1+rnd()*0.1)*k})`; c.beginPath(); c.ellipse(cx+(rnd()*2-1)*hw*0.85,top+H*(0.25+rnd()*0.7),1.2+rnd()*3,0.8+rnd()*2,rnd()*3,0,Math.PI*2); c.fill(); }
   for(let i=0;i<34;i++){ c.fillStyle=`rgba(205,190,162,${(0.14+rnd()*0.2)*k})`; c.beginPath(); c.arc(cx+(rnd()*2-1)*hw,top+H*Math.sqrt(rnd()),0.22+rnd()*0.3,0,Math.PI*2); c.fill(); }
   c.lineWidth=0.35; for(let i=0;i<6;i++){ const sx=cx+(rnd()*2-1)*hw*0.8, sy=top+H*(0.3+rnd()*0.65); c.strokeStyle=`rgba(212,198,172,${0.16*k})`; c.beginPath(); c.moveTo(sx,sy); c.lineTo(sx+(rnd()*2-1)*2.4,sy+0.6+rnd()*1.6); c.stroke(); } }
+
+// ── stone: turn a drawn figure into a carved one. The fine drawing is softened, colour and the gap between skin and cloth are flattened away,
+//    and it is lit like stone from the left, with grain, veins, dirt toward the foot and dark crevices at its edges. Run once and cached.
+const PETRA_TONES={ grey:[[34,32,30],[100,96,90],[176,170,158]], white:[[104,100,94],[188,184,174],[242,238,228]], black:[[18,16,22],[58,54,64],[118,112,124]], moss:[[40,46,36],[104,110,94],[176,180,160]], sand:[[66,56,44],[146,132,108],[214,200,170]] };
+function petrify(src,st={}){ const W=src.width, H=src.height, s=st.scale||1, T=PETRA_TONES[st.tone||'grey']||PETRA_TONES.grey;
+  const bl=document.createElement('canvas'); bl.width=W; bl.height=H; const bx=bl.getContext('2d'); try{ bx.filter='blur('+(0.5*s).toFixed(2)+'px)'; }catch(e){} bx.drawImage(src,0,0); try{ bx.filter='none'; }catch(e){}
+  const S=src.getContext('2d').getImageData(0,0,W,H).data, B=bx.getImageData(0,0,W,H), D=B.data, out=new Uint8ClampedArray(D.length);
+  let x0=W,x1=0,y0=H,y1=0; for(let y=0;y<H;y++) for(let x=0;x<W;x++) if(S[(y*W+x)*4+3]>30){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
+  const cx=(x0+x1)/2, hw=Math.max(4,(x1-x0)/2), hh=Math.max(4,y1-y0), seed=(st.seed||7)*0.731;
+  const hash=(x,y)=>{ const v=Math.sin(x*127.1+y*311.7+seed*57.3)*43758.5453; return v-Math.floor(v); };
+  const vn=(x,y)=>{ const xi=Math.floor(x), yi=Math.floor(y), fx=x-xi, fy=y-yi, a=hash(xi,yi), b=hash(xi+1,yi), c=hash(xi,yi+1), d=hash(xi+1,yi+1), u=fx*fx*(3-2*fx), v=fy*fy*(3-2*fy); return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v; };
+  const r=Math.max(1,Math.round(1.6*s));
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const i=(y*W+x)*4, a=S[i+3]; if(a<8) continue;
+    const Lb=(0.3*D[i]+0.59*D[i+1]+0.11*D[i+2])/255, Ls=(0.3*S[i]+0.59*S[i+1]+0.11*S[i+2])/255;
+    let L=0.5+(Lb-0.5)*0.62+(Ls-Lb)*0.5;                                  // flattened, with only a little of the drawn detail left as carving
+    L+=-(x-cx)/hw*0.2 + (1-(y-y0)/hh)*0.06 - Math.pow(Math.max(0,(y-y0)/hh-0.82)/0.18,2)*0.14;   // lit from the left and above; darker toward the foot
+    L+=(vn(x/(3.2*s),y/(3.2*s))-0.5)*0.14+(vn(x/(11*s),y/(11*s))-0.5)*0.12+(hash(x,y)-0.5)*0.07;   // grain
+    const vein=Math.abs(Math.sin((x*0.06+y*0.11)/s+vn(x/(18*s),y/(18*s))*6)); if(vein<0.035) L-=0.12;   // a fine vein in the stone
+    let edge=false; for(const [dx,dy] of [[r,0],[-r,0],[0,r],[0,-r]]){ const xx=x+dx, yy=y+dy; if(xx<0||yy<0||xx>=W||yy>=H||S[(yy*W+xx)*4+3]<40){ edge=true; break; } } if(edge) L-=0.26;   // a dark crevice at every edge
+    L=Math.max(0,Math.min(1,L)); const k=L<0.5?L*2:(L-0.5)*2, c0=L<0.5?T[0]:T[1], c1=L<0.5?T[1]:T[2];
+    let R0=c0[0]+(c1[0]-c0[0])*k, G0=c0[1]+(c1[1]-c0[1])*k, B0=c0[2]+(c1[2]-c0[2])*k;
+    if(st.moss && vn(x/(6*s),y/(6*s))>0.62 && (y-y0)/hh>0.45){ R0=R0*0.8+14; G0=G0*0.85+30; B0=B0*0.75; }
+    out[i]=R0; out[i+1]=G0; out[i+2]=B0; out[i+3]=a; }
+  B.data.set(out); const o=document.createElement('canvas'); o.width=W; o.height=H; o.getContext('2d').putImageData(B,0,0); return o; }
 function drawChar(c,x,B,opts,swing=0,dir=0,pose=null){
   if(opts && opts.bones){                               // the risen dead: a skeleton wearing the gear
     const k=pose&&pose.kind==='raise'?-0.45*Math.min(1,pose.t):pose&&pose.kind==='strike'?Math.max(0,1-Math.min(1,pose.t)*0.6):0;
@@ -25196,8 +25220,9 @@ OBJ_DRAW.dpillar=o=>{ const i=o.i, j=o.j, S=['#8a8378','#6a645b','#504b44'];
 const DKING=(o)=>DWARFO({gender:'m', skin:0, hair:1, hairColor:0, beard:6, face:5, ...o});
 OBJ_DRAW.dkstatue=o=>{ isoBox(o.i+0.1,o.j+0.1,0.8,0.8,30,'#8a8378','#6a645b','#504b44'); const q=P(o.i+0.5,o.j+0.5);
   if(o.name){ g.fillStyle='rgba(230,200,140,0.75)'; g.font='bold 8px Georgia, serif'; g.textAlign='center'; g.fillText(o.name.toUpperCase(),q.x-14,q.y-6); g.textAlign='left'; }
-  drawCached('dks_'+(o.name||'')+'_'+(o.dir??1)+'_'+JSON.stringify(o.look||{}),q.x,q.y,150,240,75,220,(X,Y)=>{ g.save(); try{ g.filter='grayscale(1) sepia(0.25) brightness(1.35) contrast(0.85)'; }catch(e){}   // carved once, then only the stone is drawn: the filter is far too slow to run every frame
-    try{ drawChar(g,X,Y-30,DKING(o.look||{}),0,o.dir??1); }catch(e){} g.restore(); }); };
+  drawCached('dks2_'+(o.name||'')+'_'+(o.dir??1)+'_'+JSON.stringify(o.look||{}),q.x,q.y,150,240,75,220,(X,Y)=>{   // carved once in sandstone, then only the picture is drawn
+    const S=2, cv=document.createElement('canvas'); cv.width=150*S; cv.height=240*S; const k=cv.getContext('2d'); k.scale(S,S); try{ drawChar(k,X,Y-30,DKING(o.look||{}),0,o.dir??1); }catch(e){}
+    g.drawImage(petrify(cv,{scale:S,tone:'sand',seed:(o.name||'d').length*7+(o.i||0)}),0,0,150,240); }); };
 OBJ_DRAW.brazier=o=>{ const q=P(o.i+0.5,o.j+0.5), x=q.x, y=q.y; g.strokeStyle='#2a2622'; g.lineWidth=3;
   [[-12,4],[12,4],[0,8]].forEach(([dx,dy])=>{ g.beginPath(); g.moveTo(x+dx,y+dy-2); g.lineTo(x,y-34); g.stroke(); });
   g.fillStyle='#3a342e'; g.beginPath(); g.ellipse(x,y-36,16,7,0,0,Math.PI); g.fill(); g.fillStyle='#4e4740'; g.beginPath(); g.ellipse(x,y-38,16,6,0,0,Math.PI*2); g.fill();
@@ -28116,17 +28141,61 @@ LIGHT_TYPES.chandelier=[0,-170,190,'255,200,120'];
     isoBox(i+0.06,j+0.24,0.12,0.66,58,'#8a6038','#6a4628','#4a3018'); isoBox(i+0.82,j+0.24,0.12,0.66,58,'#8a6038','#6a4628','#4a3018');   // the arms
     g.fillStyle='#c8a050'; [P(i+0.12,j+0.88),P(i+0.88,j+0.88)].forEach(p=>{ g.beginPath(); g.arc(p.x,p.y-60,3.4,0,Math.PI*2); g.fill(); }); }; }
 // the hall's walls: dressed stone over oak panelling, tall windows, banners and a tapestry of the hunt, iron sconces with torches
-function paintCastleWalls(){ const {w,h}=ROOM, H=210, down=BARON_DOWN();
+
+// ── the arms of Vellmoor: a gold tower on violet, an hourglass of lilac light in its gate, seven stars over it for the seven seals
+function vellSigil(c,cx,cy,sz,glowOn=true){ c.save(); c.translate(cx,cy); const k=sz/40, G='#e2b84e', GD='#7a5418';
+  for(let i=0;i<7;i++){ const a=Math.PI*(1.12+i*0.127), r=19*k, x=Math.cos(a)*r, y=Math.sin(a)*r-2*k; c.fillStyle=G; c.beginPath(); for(let n=0;n<10;n++){ const aa=n/10*Math.PI*2-Math.PI/2, rr=n%2?0.9*k:2.2*k; c.lineTo(x+Math.cos(aa)*rr,y+Math.sin(aa)*rr); } c.closePath(); c.fill(); }
+  const tg=c.createLinearGradient(-9*k,0,9*k,0); tg.addColorStop(0,'#f6dc8a'); tg.addColorStop(0.55,G); tg.addColorStop(1,'#a87a28'); c.fillStyle=tg;
+  c.beginPath(); c.moveTo(-8*k,16*k); c.lineTo(-6.5*k,-4*k); c.lineTo(-9*k,-4*k); c.lineTo(-9*k,-10*k); c.lineTo(-6*k,-10*k); c.lineTo(-6*k,-7.5*k); c.lineTo(-1.5*k,-7.5*k); c.lineTo(-1.5*k,-10*k); c.lineTo(1.5*k,-10*k); c.lineTo(1.5*k,-7.5*k); c.lineTo(6*k,-7.5*k); c.lineTo(6*k,-10*k); c.lineTo(9*k,-10*k); c.lineTo(9*k,-4*k); c.lineTo(6.5*k,-4*k); c.lineTo(8*k,16*k); c.closePath(); c.fill(); c.strokeStyle=GD; c.lineWidth=Math.max(0.5,0.7*k); c.stroke();
+  c.strokeStyle='rgba(122,84,24,0.6)'; c.lineWidth=Math.max(0.4,0.5*k); for(let y=-1;y<15;y+=4){ c.beginPath(); c.moveTo(-7*k,y*k); c.lineTo(7*k,y*k); c.stroke(); }
+  c.fillStyle='#2a1238'; c.beginPath(); c.moveTo(-3.6*k,16*k); c.lineTo(-3.6*k,4*k); c.quadraticCurveTo(0,-0.5*k,3.6*k,4*k); c.lineTo(3.6*k,16*k); c.closePath(); c.fill();
+  if(glowOn){ c.save(); c.globalCompositeOperation='lighter'; const gg=c.createRadialGradient(0,9*k,0,0,9*k,7*k); gg.addColorStop(0,'rgba(220,190,255,0.8)'); gg.addColorStop(1,'rgba(160,110,255,0)'); c.fillStyle=gg; c.beginPath(); c.arc(0,9*k,7*k,0,Math.PI*2); c.fill(); c.restore(); }
+  c.fillStyle='#d8b8ff'; c.beginPath(); c.moveTo(-2.4*k,4.5*k); c.lineTo(2.4*k,4.5*k); c.lineTo(0.3*k,9*k); c.lineTo(2.4*k,13.5*k); c.lineTo(-2.4*k,13.5*k); c.lineTo(-0.3*k,9*k); c.closePath(); c.fill(); c.strokeStyle=G; c.lineWidth=Math.max(0.4,0.5*k); c.stroke();
+  c.restore(); }
+// a banner of Vellmoor, drawn between four corners (top-left, top-right, and the two tails), worn by a hundred years
+function vellBannerCloth(c,TL,TR,BR,BL,notch,seed,sigilAt,sz){ let r=seed||7; const rnd=()=>{ r=(r*16807)%2147483647; return r/2147483647; };
+  const L=(p,q,t)=>({x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t}), shape=()=>{ c.beginPath(); c.moveTo(TL.x,TL.y); c.lineTo(TR.x,TR.y); for(let k=1;k<=6;k++){ const p=L(TR,BR,k/6); c.lineTo(p.x+(k>3?(rnd()-0.5)*2:0),p.y); }
+    const n=7; for(let k=1;k<=n;k++){ const p=L(BR,notch,k/n); c.lineTo(p.x+(rnd()-0.5)*2.2,p.y+(rnd()-0.3)*3.4); } for(let k=1;k<=n;k++){ const p=L(notch,BL,k/n); c.lineTo(p.x+(rnd()-0.5)*2.2,p.y+(rnd()-0.3)*3.4); }
+    for(let k=1;k<=6;k++){ const p=L(BL,TL,k/6); c.lineTo(p.x+(k<3?(rnd()-0.5)*2:0),p.y); } c.closePath(); };
+  r=seed||7; shape(); const bg=c.createLinearGradient(TL.x,TL.y,TR.x,TR.y); bg.addColorStop(0,'#4a2470'); bg.addColorStop(0.35,'#3a1a5a'); bg.addColorStop(0.7,'#4e2876'); bg.addColorStop(1,'#2a1040'); c.fillStyle=bg; c.fill();
+  c.save(); r=seed||7; shape(); c.clip();
+    const fold=(t,a)=>{ const p0=L(TL,TR,t), p1=L(BL,BR,t); c.strokeStyle=a; c.lineWidth=Math.max(1,(TR.x-TL.x)*0.08); c.beginPath(); c.moveTo(p0.x,p0.y); c.lineTo(p1.x,p1.y); c.stroke(); };
+    fold(0.3,'rgba(0,0,0,0.22)'); fold(0.62,'rgba(255,255,255,0.07)'); fold(0.82,'rgba(0,0,0,0.18)');
+    const band=(t0,t1,col)=>{ const a=L(TL,BL,t0), b=L(TR,BR,t0), cc=L(TR,BR,t1), d=L(TL,BL,t1); c.fillStyle=col; c.beginPath(); c.moveTo(a.x,a.y); c.lineTo(b.x,b.y); c.lineTo(cc.x,cc.y); c.lineTo(d.x,d.y); c.closePath(); c.fill(); };
+    band(0.0,0.07,'#b8923e'); band(0.07,0.1,'#2a1040'); band(0.62,0.7,'#6e6a64'); band(0.7,0.72,'#b8923e'); band(0.6,0.62,'#b8923e');
+    const side=(p,q,s2)=>{ c.strokeStyle='#b8923e'; c.lineWidth=Math.max(1,(TR.x-TL.x)*0.07); c.beginPath(); c.moveTo(p.x+s2,p.y); c.lineTo(q.x+s2,q.y); c.stroke(); }; const w0=Math.max(1,(TR.x-TL.x)*0.06); side(TL,L(TL,BL,0.85),w0); side(TR,L(TR,BR,0.85),-w0);
+    for(let k=0;k<5;k++){ const t=0.15+rnd()*0.75, u=rnd(), p=L(L(TL,BL,t),L(TR,BR,t),u), rr=(1.5+rnd()*3.5)*(sz/30); c.fillStyle=`rgba(${rnd()<0.5?'40,26,16':'150,140,120'},${0.18+rnd()*0.18})`; c.beginPath(); c.ellipse(p.x,p.y,rr*1.4,rr,rnd()*3,0,Math.PI*2); c.fill(); }   // stains and fading
+    const dust=c.createLinearGradient(0,TL.y,0,BL.y); dust.addColorStop(0,'rgba(150,130,100,0.18)'); dust.addColorStop(1,'rgba(150,130,100,0)'); c.fillStyle=dust; c.fillRect(Math.min(TL.x,BL.x)-20,TL.y-5,Math.abs(TR.x-TL.x)+40,BL.y-TL.y+30);
+  c.restore();
+  r=seed||7; shape(); c.strokeStyle='rgba(20,8,30,0.7)'; c.lineWidth=0.8; c.stroke();
+  vellSigil(c,sigilAt.x,sigilAt.y,sz);
+  c.strokeStyle='rgba(60,40,70,0.6)'; c.lineWidth=0.6; for(let k=0;k<6;k++){ const p=L(BR,BL,0.1+k*0.16); c.beginPath(); c.moveTo(p.x,p.y-2); c.lineTo(p.x+(rnd()-0.5)*2,p.y+3+rnd()*4); c.stroke(); }   // loose threads at the tails
+}
+function paintCastleWalls(){ const {w,h}=ROOM, H=210, down=BARON_DOWN(), VELL=/^vell/.test(areaId||'');
   const Q=(side,u0,u1,h0,h1,fill,stroke)=>{ const a=WPT(side,u0,h0), b=WPT(side,u1,h0), c2=WPT(side,u1,h1), d=WPT(side,u0,h1); g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.lineTo(c2.x,c2.y); g.lineTo(d.x,d.y); g.closePath(); if(fill){ g.fillStyle=fill; g.fill(); } if(stroke){ g.strokeStyle=stroke; g.lineWidth=1; g.stroke(); } };
   const Lw=(side,u0,h0,u1,h1)=>{ const a=WPT(side,u0,h0), b=WPT(side,u1,h1); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); };
   [['r',w,0],['l',h,1]].forEach(([side,len,dk])=>{ const sh=dk?-0.12:0;
     const a=WPT(side,0,0), b=WPT(side,len,0), gr=g.createLinearGradient(0,Math.min(a.y,b.y)-H,0,Math.max(a.y,b.y)); gr.addColorStop(0,tone('#4a443c',sh)); gr.addColorStop(0.5,tone('#8a8274',sh)); gr.addColorStop(1,tone('#9a9284',sh));
     Q(side,0,len,0,H,gr);
+    if(VELL){ let sd=(areaId.length*131+dk*977)|0; const rnd=()=>{ sd=(sd*16807+11)%2147483647; return (sd%100000)/100000; };   // Vellmoor's walls: big rough blocks in uneven courses, chipped, stained, some fallen out
+      Q(side,0,len,0,H,tone('#2e2a26',sh));
+      let hh=0; while(hh<H-14){ const ch=16+rnd()*12, h1=Math.min(H-14,hh+ch); let u=-rnd()*0.6; while(u<len){ const sw=0.55+rnd()*0.75, u1=Math.min(len,u+sw), u0=Math.max(0,u);
+          if(rnd()<0.06 && hh>40){ u+=sw; continue; }   // a stone fallen out: only the dark core behind
+          const d=(rnd()-0.5)*0.34+(rnd()<0.1?-0.18:0), col=tone('#8e877a',sh+d), j=()=>(rnd()-0.5)*0.03, jh=()=>(rnd()-0.5)*1.6;
+          const A=WPT(side,u0+0.025+j(),hh+1.6+jh()), B=WPT(side,u1-0.025+j(),hh+1.6+jh()), C=WPT(side,u1-0.025+j(),h1-1.6+jh()), D=WPT(side,u0+0.025+j(),h1-1.6+jh());
+          g.beginPath(); g.moveTo(A.x,A.y); g.lineTo(B.x,B.y); if(rnd()<0.2){ const m=WPT(side,u1-0.08,h1-5); g.lineTo(C.x,C.y+4); g.lineTo(m.x,m.y); } else g.lineTo(C.x,C.y); g.lineTo(D.x,D.y); g.closePath(); g.fillStyle=col; g.fill();
+          const T=WPT(side,u0,h1-3), T2=WPT(side,u1,h1-3); g.strokeStyle='rgba(255,246,228,0.1)'; g.lineWidth=1.6; g.beginPath(); g.moveTo(T.x,T.y); g.lineTo(T2.x,T2.y); g.stroke();
+          if(rnd()<0.12){ const m=WPT(side,(u0+u1)/2,hh+3), m2=WPT(side,(u0+u1)/2+(rnd()-0.5)*0.2,h1-3); g.strokeStyle='rgba(20,16,12,0.5)'; g.lineWidth=0.8; g.beginPath(); g.moveTo(m.x,m.y); g.lineTo(m2.x,m2.y); g.stroke(); }
+          u+=sw; } hh=h1; }
+      for(let n=0;n<Math.round(len*1.6);n++){ const u=rnd()*len, top=H-14, L2=40+rnd()*110, a=WPT(side,u,top), b=WPT(side,u,top-L2); const gr2=g.createLinearGradient(0,a.y,0,b.y); gr2.addColorStop(0,'rgba(24,20,14,0.3)'); gr2.addColorStop(1,'rgba(24,20,14,0)'); g.fillStyle=gr2; g.fillRect(a.x-2-rnd()*4,a.y,5+rnd()*6,b.y-a.y); }   // damp running down from the roof
+    } else {
     g.lineWidth=0.8; g.strokeStyle='rgba(40,34,28,0.35)'; g.beginPath(); for(let r=0,hh=58;hh<H-10;r++,hh+=14){ Lw(side,0,hh,len,hh); for(let u=(r%2)*0.3;u<len;u+=0.6) Lw(side,u,hh,u,hh+14); } g.stroke();
     for(let r=0,hh=58;hh<H-10;r++,hh+=14) for(let u=(r%2)*0.3;u<len;u+=0.6){ const k=rnd01(Math.round(u*10),r+dk*40,881); if(k<0.4) continue; Q(side,u,u+0.6,hh,hh+14,k>0.75?'rgba(255,246,228,0.06)':'rgba(30,24,18,0.07)'); }
-    Q(side,0,len,0,52,tone('#4a3220',sh)); g.strokeStyle='rgba(20,12,6,0.6)'; g.beginPath(); for(let u=0;u<len;u+=0.5) Lw(side,u,4,u,48); g.stroke();      // oak panelling
-    g.strokeStyle='rgba(140,100,60,0.45)'; g.beginPath(); for(let u=0.05;u<len;u+=0.5){ Lw(side,u+0.05,10,u+0.45,10); Lw(side,u+0.05,42,u+0.45,42); Lw(side,u+0.05,10,u+0.05,42); Lw(side,u+0.45,10,u+0.45,42); } g.stroke();
-    Q(side,0,len,52,56,tone('#6a4a2a',sh)); Q(side,0,len,H-12,H,tone('#6a6256',sh)); Q(side,0,len,H-14,H-12,'#2a2420');
+    }
+    if(VELL){ for(let u=0;u<len;u+=0.5){ const k=rnd01(Math.round(u*10),dk*7,883); if(k<0.35) continue; const top=k>0.7?52:20+k*40; Q(side,u+0.02,u+0.48,0,top,tone('#3a281a',sh-(k>0.85?0.12:0))); if(top<52) Q(side,u+0.02,u+0.48,top-6,top,'rgba(20,12,6,0.4)'); } Q(side,0,len,52,56,tone('#4a3420',sh)); }   // the panelling, rotten, half of it fallen away
+    else { Q(side,0,len,0,52,tone('#4a3220',sh)); g.strokeStyle='rgba(20,12,6,0.6)'; g.beginPath(); for(let u=0;u<len;u+=0.5) Lw(side,u,4,u,48); g.stroke(); }      // oak panelling
+    if(!VELL){ g.strokeStyle='rgba(140,100,60,0.45)'; g.beginPath(); } for(let u=0.05;u<len && !VELL;u+=0.5){ Lw(side,u+0.05,10,u+0.45,10); Lw(side,u+0.05,42,u+0.45,42); Lw(side,u+0.05,10,u+0.05,42); Lw(side,u+0.45,10,u+0.45,42); } g.stroke();
+    if(!VELL) Q(side,0,len,52,56,tone('#6a4a2a',sh)); Q(side,0,len,H-12,H,tone('#6a6256',sh)); Q(side,0,len,H-14,H-12,'#2a2420');
     for(let u=1.5,k=0; u<len-0.6; u+=2.6,k++){ if(backDoorGaps().some(d=>d.side===side && Math.abs(d.u-u)<1.4)) continue; const kind=side==='r' ? (k%2?'window':'banner') : (k===1?'tapestry':k%2?'banner':'window');
       if(side==='r' && Math.abs(u-8.5)<1.6) continue;                                                                          // the cloth of estate hangs there
       if(kind==='window'){ const u0=u-0.3, u1=u+0.3, v0=84, v1=158, ap=WPT(side,u,v1+26);
@@ -28135,6 +28204,9 @@ function paintCastleWalls(){ const {w,h}=ROOM, H=210, down=BARON_DOWN();
         path(); const lg=g.createLinearGradient(0,ap.y,0,WPT(side,u,v0).y); lg.addColorStop(0,'#d8e6ee'); lg.addColorStop(1,'#8aa0b0'); g.fillStyle=lg; g.fill();
         g.strokeStyle='rgba(40,40,44,0.55)'; g.lineWidth=0.8; g.beginPath(); Lw(side,u,v0,u,v1+20); for(let v=v0+10; v<v1; v+=10){ Lw(side,u0,v,u1,v); } g.stroke();
         Q(side,u0-0.06,u1+0.06,v0-6,v0,tone('#c0b8a8',sh)); }
+      else if(kind==='banner' && VELL){ const u0=u-0.42, u1=u+0.42, top=184, bot=52; Q(side,u0-0.12,u1+0.12,top,top+4,'#2a2622');   // Vellmoor's own: violet and gold, a hundred years faded
+        const TL=WPT(side,u0,top), TR=WPT(side,u1,top), BR=WPT(side,u1,bot), BL=WPT(side,u0,bot), N=WPT(side,u,bot+30); vellBannerCloth(g,TL,TR,BR,BL,N,Math.round(u*97)+(side==='r'?3:7),WPT(side,u,136),30);
+        [u0-0.1,u1+0.1].forEach(uu=>{ const p=WPT(side,uu,top+2); g.fillStyle='#b8923e'; g.beginPath(); g.arc(p.x,p.y,2.2,0,Math.PI*2); g.fill(); }); }
       else if(kind==='banner'){ const u0=u-0.4, u1=u+0.4, top=176, bot=70, col=down?'#2a4a8a':'#8a1c1c';
         Q(side,u0-0.08,u1+0.08,top,top+3,'#2a2622');
         const a1=WPT(side,u0,top), b1=WPT(side,u1,top), b2=WPT(side,u1,bot+16), m=WPT(side,u,bot), a2=WPT(side,u0,bot+16);
@@ -35564,21 +35636,25 @@ var HOURS_USED=false;
 {
 const KNIGHT=(o={})=>({gender:'m',race:'human',skin:2,hair:0,hairColor:1,beard:0,face:0,...o,equip:{head:'helm_full',torso:'shirt',armor:'blackmail',cloak:null,shoulders:'iron_pauldrons',hands:'gauntlets',legs:'trousers',feet:'plate_boots',weapon:'longsword',offhand:'shield_iron',neck:null,special:null,...(o.equip||{})}});
 // a figure carved in stone: drawn with the game's own figure code, then turned to stone; awake ones crack and glow
-const VK_FIG=new Map(); const stoneFig=function(c,x,y,opts,dir,st={}){ const s=st.scale||1, W=Math.ceil(140*s), H=Math.ceil(170*s), KEY=JSON.stringify([opts,dir,s,st.tone,st.seed,st.moss,st.awake,st.cracks,st.glow,st.anim]); let t=VK_FIG.get(KEY); let r=st.seed||7; const rnd=()=>{ r=(r*16807)%2147483647; return r/2147483647; }; if(!t){ const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const k=cv.getContext('2d');
-  k.save(); k.translate(W/2,H-10*s); k.scale(s,s); try{ drawChar(k,0,0,opts,st.anim||0,dir); }catch(e){} k.restore();
-  const tone={grey:['#a29c90','#4e4a44'],white:['#e8e4da','#9a968c'],black:['#3a3740','#121016'],moss:['#7f8a72','#3f4a38']}[st.tone||'grey'];
-  t=document.createElement('canvas'); t.width=W; t.height=H; const q=t.getContext('2d'); q.filter='grayscale(1) contrast(1.25)'; q.drawImage(cv,0,0); q.filter='none';
-  q.globalCompositeOperation='multiply'; const gr=q.createLinearGradient(0,0,0,H); gr.addColorStop(0,tone[0]); gr.addColorStop(1,tone[1]); q.fillStyle=gr; q.fillRect(0,0,W,H);
-  q.globalCompositeOperation='screen'; q.fillStyle=st.tone==='black'?'rgba(70,64,90,0.30)':'rgba(150,146,136,0.22)'; q.fillRect(0,0,W,H);
-  q.globalCompositeOperation='destination-in'; q.drawImage(cv,0,0); q.globalCompositeOperation='source-atop';
-  for(let n=0;n<220;n++){ q.fillStyle=rnd()<0.5?'rgba(0,0,0,0.10)':'rgba(255,255,255,0.08)'; q.fillRect(rnd()*W,rnd()*H,1+rnd()*2,1+rnd()*2); }   // grain
-  if(st.moss){ for(let n=0;n<40;n++){ q.fillStyle='rgba(80,110,50,0.35)'; q.beginPath(); q.arc(W/2+(rnd()-0.5)*40*s,H-10*s-rnd()*40*s,1+rnd()*3*s,0,7); q.fill(); } }
-  if(st.awake||st.cracks){ const glow=st.glow||'#ffb860'; q.lineWidth=1.1*s; for(let n=0;n<(st.cracks||7);n++){ let px=W/2+(rnd()-0.5)*30*s, py=H-10*s-20*s-rnd()*60*s; q.beginPath(); q.moveTo(px,py); for(let m=0;m<4;m++){ px+=(rnd()-0.5)*10*s; py+=(rnd()-0.3)*9*s; q.lineTo(px,py); }
-      if(st.awake){ q.strokeStyle=glow; q.shadowColor=glow; q.shadowBlur=6*s; } else { q.strokeStyle='rgba(20,18,16,0.7)'; q.shadowBlur=0; } q.stroke(); } q.shadowBlur=0; }
-  q.globalCompositeOperation='source-over'; VK_FIG.set(KEY,t); }
-  c.drawImage(t,x-W/2,y-H+10*s);
-  if(st.awake){ const ex=x+(st.eyeX||0)*s, ey=y-(st.eyeY||78)*s, glow=st.glow||'#ffb860'; c.save(); c.shadowColor=glow; c.shadowBlur=10*s; c.fillStyle=glow; [-2.2,2.2].forEach(d=>{ c.beginPath(); c.arc(ex+d*s,ey,1.3*s,0,7); c.fill(); }); c.restore();
-    if(st.dust){ c.save(); for(let n=0;n<26;n++){ c.fillStyle='rgba(200,190,170,'+(0.15+rnd()*0.35)+')'; c.beginPath(); c.arc(x+(rnd()-0.5)*50*s,y-rnd()*55*s,0.8+rnd()*2*s,0,7); c.fill(); } c.restore(); } } }
+const VK_FIG=new Map(); const stoneFig=function(c,x,y,opts,dir,st={}){ const s=st.scale||1, W=Math.ceil(140*s), H=Math.ceil(170*s), KEY=JSON.stringify([opts,dir,s,st.tone,st.seed,st.moss,st.awake,st.cracks,st.glow,st.anim,st.broken]); let t=VK_FIG.get(KEY), pieces=t&&t.pieces;
+  let r=st.seed||7; const rnd=()=>{ r=(r*16807)%2147483647; return r/2147483647; };
+  if(!t){ const S=2, cv=document.createElement('canvas'); cv.width=W*S; cv.height=H*S; const k=cv.getContext('2d'); k.scale(S,S); k.translate(W/2,H-10*s); k.scale(s,s); try{ drawChar(k,0,0,opts,st.anim||0,dir); }catch(e){}
+    t=petrify(cv,{scale:s*S,tone:st.tone,seed:st.seed,moss:st.moss}); const q=t.getContext('2d'); q.save(); q.scale(S,S);
+    if(st.awake||st.cracks){ const glow=st.glow||'#ffb860'; q.globalCompositeOperation='source-atop'; q.lineWidth=1.1*s; for(let n=0;n<(st.cracks||7);n++){ let px=W/2+(rnd()-0.5)*30*s, py=H-10*s-20*s-rnd()*60*s; q.beginPath(); q.moveTo(px,py); for(let m=0;m<4;m++){ px+=(rnd()-0.5)*10*s; py+=(rnd()-0.3)*9*s; q.lineTo(px,py); }
+        if(st.awake){ q.strokeStyle=glow; q.shadowColor=glow; q.shadowBlur=6*s; } else { q.strokeStyle='rgba(20,18,16,0.7)'; q.shadowBlur=0; } q.stroke(); } q.shadowBlur=0; }
+    q.restore();
+    // broken: cut a piece away along a jagged line; the piece lies on the ground beside
+    pieces=[]; if(st.broken && st.broken!=='fallen'){ const Bs=H-10*s, cut=(poly)=>{ const pc=document.createElement('canvas'); pc.width=t.width; pc.height=t.height; const p2=pc.getContext('2d'); p2.scale(S,S); p2.beginPath(); poly.forEach(([px,py],k2)=>k2?p2.lineTo(px,py):p2.moveTo(px,py)); p2.closePath(); p2.clip(); p2.setTransform(1,0,0,1,0,0); p2.drawImage(t,0,0);
+        q.save(); q.scale(S,S); q.globalCompositeOperation='destination-out'; q.beginPath(); poly.forEach(([px,py],k2)=>k2?q.lineTo(px,py):q.moveTo(px,py)); q.closePath(); q.fill(); q.restore(); return pc; };
+      const jag=(xa,xb,yy,n)=>{ const o2=[]; for(let k2=0;k2<=n;k2++) o2.push([xa+(xb-xa)*k2/n, yy+(rnd()-0.5)*5*s]); return o2; };
+      if(st.broken==='head'){ const yy=Bs-76*s, pc=cut([[0,0],[W,0],...jag(W,0,yy,6).map(p=>[p[0],p[1]])]); pieces.push({pc, dx:16*s, dy:-2*s, rot:1.9, oy:yy}); }
+      if(st.broken==='half'){ const yy=Bs-46*s, pc=cut([[0,0],[W,0],...jag(W,0,yy,8)]); pieces.push({pc, dx:-30*s, dy:4*s, rot:-1.45, oy:yy}); }
+      if(st.broken==='arm'){ const sd=(dir===5||dir===6||dir===7)?-1:1, ax=W/2+sd*9*s, pc=cut([[ax-sd*1*s,Bs-72*s],[ax+sd*12*s,Bs-74*s],[ax+sd*12*s,Bs-28*s],[ax-sd*2*s,Bs-30*s],[ax-sd*4*s,Bs-50*s]]); pieces.push({pc, dx:sd*20*s, dy:5*s, rot:sd*1.3, oy:Bs-50*s}); } }
+    t.pieces=pieces; VK_FIG.set(KEY,t); }
+  if(st.broken==='fallen'){ c.save(); c.translate(x,y); c.rotate((st.seed||1)%2?1.42:-1.42); c.drawImage(t,-W/2,-(H-10*s),W,H); c.restore(); return; }
+  (pieces||[]).forEach(P2=>{ c.save(); c.translate(x+P2.dx,y+P2.dy); c.rotate(P2.rot); c.drawImage(P2.pc,-W/2,-P2.oy,W,H); c.restore(); });   // what broke off, lying where it fell
+  c.drawImage(t,x-W/2,y-H+10*s,W,H);
+  if(st.awake){ const ex=x+(st.eyeX||0)*s, ey=y-(st.eyeY||78)*s, glow=st.glow||'#ffb860'; c.save(); c.shadowColor=glow; c.shadowBlur=10*s; c.fillStyle=glow; [-2.2,2.2].forEach(d=>{ c.beginPath(); c.arc(ex+d*s,ey,1.3*s,0,7); c.fill(); }); c.restore(); } }
 const pedestal=function(c,x,y,s=1,col='#8a857c'){ c.save(); c.fillStyle='rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(x,y+3*s,20*s,7*s,0,0,7); c.fill();
   c.fillStyle=col; c.beginPath(); c.moveTo(x-18*s,y-3*s); c.lineTo(x,y-11*s); c.lineTo(x+18*s,y-3*s); c.lineTo(x+18*s,y+3*s); c.lineTo(x,y+11*s); c.lineTo(x-18*s,y+3*s); c.closePath(); c.fill();
   c.fillStyle=tone(col,0.25); c.beginPath(); c.moveTo(x-18*s,y-9*s); c.lineTo(x,y-17*s); c.lineTo(x+18*s,y-9*s); c.lineTo(x,y-1*s); c.closePath(); c.fill(); c.strokeStyle='rgba(0,0,0,0.35)'; c.lineWidth=0.8; c.stroke();
@@ -35620,8 +35696,13 @@ OBJ_DRAW.vk_gate=o=>{ const b=isoBlock(g,o.i,o.j,o.fp[0],o.fp[1],o.H||110,{col:'
   const L=m(b.D,b.C,0.3), R=m(b.D,b.C,0.7); g.save(); g.fillStyle='#16110c'; g.beginPath(); g.moveTo(L.x,L.y); g.lineTo(L.x,L.y-46); g.quadraticCurveTo((L.x+R.x)/2,(L.y+R.y)/2-74,R.x,R.y-46); g.lineTo(R.x,R.y); g.closePath(); g.fill();
   g.strokeStyle='#4a3a28'; g.lineWidth=2; for(let k=1;k<6;k++){ const t=k/6, X=L.x+(R.x-L.x)*t, Y=L.y+(R.y-L.y)*t; g.beginPath(); g.moveTo(X,Y-6); g.lineTo(X,Y-50-Math.sin(t*Math.PI)*20); g.stroke(); }   // the portcullis
   for(let k=1;k<5;k++){ const y=k*12; g.beginPath(); g.moveTo(L.x,L.y-y); g.lineTo(R.x,R.y-y); g.stroke(); } g.restore(); };
-OBJ_DRAW.vk_banner=o=>{ const q=P(o.i+0.5,o.j+0.5); g.save(); g.strokeStyle='#2a2018'; g.lineWidth=2; g.beginPath(); g.moveTo(q.x,q.y); g.lineTo(q.x,q.y-90); g.stroke();
-  g.fillStyle='#5a3a7a'; g.beginPath(); g.moveTo(q.x,q.y-88); g.lineTo(q.x+24,q.y-84); g.lineTo(q.x+24,q.y-46); g.lineTo(q.x+12,q.y-38); g.lineTo(q.x,q.y-46); g.closePath(); g.fill(); g.strokeStyle='#c8b070'; g.lineWidth=1; g.stroke(); drawBaronSigil(g,q.x+12,q.y-62,20); g.restore(); };
+OBJ_DRAW.vk_banner=o=>{ const q=P(o.i+0.5,o.j+0.5), H=o.H||150, sw=Math.sin(gt*1.3+o.i*1.7)*2.2+Math.sin(gt*2.9+o.j)*0.9; g.save();   // a tall pole with a crossbar, and Vellmoor's banner hanging from it
+  g.fillStyle='rgba(0,0,0,0.28)'; g.beginPath(); g.ellipse(q.x+6,q.y+3,14,5,0,0,Math.PI*2); g.fill();
+  g.fillStyle='#6a645a'; g.beginPath(); g.ellipse(q.x,q.y,6,3,0,0,Math.PI*2); g.fill(); const pg=g.createLinearGradient(q.x-2,0,q.x+2,0); pg.addColorStop(0,'#5a4028'); pg.addColorStop(1,'#2a1c10'); g.fillStyle=pg; g.fillRect(q.x-1.8,q.y-H,3.6,H);
+  g.fillStyle='#b8923e'; g.beginPath(); g.moveTo(q.x,q.y-H-12); g.lineTo(q.x+3,q.y-H-4); g.lineTo(q.x,q.y-H); g.lineTo(q.x-3,q.y-H-4); g.closePath(); g.fill();
+  g.strokeStyle='#3a2a18'; g.lineWidth=2.4; g.beginPath(); g.moveTo(q.x-17,q.y-H+8); g.lineTo(q.x+17,q.y-H+8); g.stroke(); g.fillStyle='#b8923e'; [-17,17].forEach(d=>{ g.beginPath(); g.arc(q.x+d,q.y-H+8,2,0,Math.PI*2); g.fill(); });
+  const TL={x:q.x-15,y:q.y-H+10}, TR={x:q.x+15,y:q.y-H+10}, BR={x:q.x+15+sw,y:q.y-H+92}, BL={x:q.x-15+sw*0.9,y:q.y-H+90}, N={x:q.x+sw*0.95,y:q.y-H+72};
+  vellBannerCloth(g,TL,TR,BR,BL,N,(o.i*31+o.j*17)||7,{x:q.x+sw*0.45,y:q.y-H+40},28); g.restore(); };
 OBJ_DRAW.vk_well=o=>{ const q=P(o.i+0.5,o.j+0.5); g.save(); g.fillStyle='rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(q.x,q.y+4,26,11,0,0,7); g.fill(); g.fillStyle='#8a847a'; g.beginPath(); g.ellipse(q.x,q.y-10,22,10,0,0,7); g.fill(); g.fillRect(q.x-22,q.y-10,44,12); g.beginPath(); g.ellipse(q.x,q.y+2,22,10,0,0,Math.PI); g.fill(); g.fillStyle='#1a1612'; g.beginPath(); g.ellipse(q.x,q.y-11,16,7,0,0,7); g.fill(); g.strokeStyle='#4a3a28'; g.lineWidth=2; g.beginPath(); g.moveTo(q.x-18,q.y-10); g.lineTo(q.x-18,q.y-44); g.lineTo(q.x+18,q.y-44); g.lineTo(q.x+18,q.y-10); g.stroke(); g.restore(); };
 OBJ_DRAW.vk_rubble=o=>{ const q=P(o.i+0.5,o.j+0.5); g.save(); let r=o.seed||3; const rnd=()=>{ r=(r*16807)%2147483647; return r/2147483647; }; for(let k=0;k<14;k++){ const x=q.x+(rnd()-0.5)*40, y=q.y+(rnd()-0.5)*16, s=3+rnd()*7; g.fillStyle=['#9a958c','#7e7a72','#b4afa4'][k%3]; g.beginPath(); g.moveTo(x-s,y); g.lineTo(x-s*0.4,y-s*0.8); g.lineTo(x+s*0.7,y-s*0.6); g.lineTo(x+s,y+s*0.2); g.lineTo(x,y+s*0.5); g.closePath(); g.fill(); } g.restore(); };
 { const _pb=paintBackdrop; paintBackdrop=function(){ const A=AREAS[areaId]; if(A && A.vkSky){ try{ return paintMountainBackdrop(); }catch(e){} } return _pb.apply(this,arguments); }; }
@@ -35637,13 +35718,7 @@ OBJ_DRAW.vk_piece=o=>{ const q=P(o.i+0.5,o.j+0.5), s=o.s||1, col=o.white?'#e4dfd
   const top=q.y-32*s*(o.h||1); if(o.kind==='rook'){ g.fillRect(q.x-8*s,top-8*s,16*s,8*s); g.fillStyle='rgba(0,0,0,0.35)'; g.fillRect(q.x-2*s,top-8*s,4*s,4*s); }
   else if(o.kind==='bishop'){ g.beginPath(); g.ellipse(q.x,top-7*s,6*s,9*s,0,0,7); g.fill(); } else { g.beginPath(); g.arc(q.x,top-5*s,6*s,0,7); g.fill(); } g.restore(); };
 // ── sheets: big figures on a dark board, for bosses, foes and rewards
-const stoneize=function(cv,st={}){ const W=cv.width,H=cv.height, tone2={grey:['#b0aa9e','#66625a'],white:['#ece8de','#a6a296'],black:['#3a3740','#121016'],moss:['#9aa58c','#55604c']}[st.tone||'grey'];
-  const t=document.createElement('canvas'); t.width=W; t.height=H; const q=t.getContext('2d'); q.filter='grayscale(1) contrast(1.25)'; q.drawImage(cv,0,0); q.filter='none';
-  q.globalCompositeOperation='multiply'; const gr=q.createLinearGradient(0,0,0,H); gr.addColorStop(0,tone2[0]); gr.addColorStop(1,tone2[1]); q.fillStyle=gr; q.fillRect(0,0,W,H);
-  q.globalCompositeOperation='screen'; q.fillStyle=st.tone==='black'?'rgba(70,64,90,0.30)':'rgba(150,146,136,0.5)'; q.fillRect(0,0,W,H); q.globalCompositeOperation='destination-in'; q.drawImage(cv,0,0); q.globalCompositeOperation='source-atop';
-  let r=st.seed||7; const rnd=()=>{ r=(r*16807)%2147483647; return r/2147483647; }; for(let n=0;n<W*H/60;n++){ q.fillStyle=rnd()<0.5?'rgba(0,0,0,0.10)':'rgba(255,255,255,0.08)'; q.fillRect(rnd()*W,rnd()*H,1+rnd()*2,1+rnd()*2); }
-  if(st.cracks){ const glow=st.glow||'#ffb860'; q.lineWidth=st.lw||1.6; for(let n=0;n<st.cracks;n++){ let px=W*(0.3+rnd()*0.4), py=H*(0.25+rnd()*0.6); q.beginPath(); q.moveTo(px,py); for(let m=0;m<5;m++){ px+=(rnd()-0.5)*W*0.08; py+=(rnd()-0.3)*H*0.05; q.lineTo(px,py); } if(st.awake){ q.strokeStyle=glow; q.shadowColor=glow; q.shadowBlur=8; } else { q.strokeStyle='rgba(20,18,16,0.75)'; q.shadowBlur=0; } q.stroke(); } q.shadowBlur=0; }
-  q.globalCompositeOperation='source-over'; return t; }
+const stoneize=function(cv,st={}){ return petrify(cv,{scale:1,tone:st.tone,seed:st.seed,moss:st.moss}); }
 const figCanvas=function(opts,dir,s,anim){ const W=Math.ceil(140*s), H=Math.ceil(170*s), cv=document.createElement('canvas'); cv.width=W; cv.height=H; const k=cv.getContext('2d'); k.save(); k.translate(W/2,H-10*s); k.scale(s,s); try{ drawChar(k,0,0,opts,anim||0,dir); }catch(e){ console.log(e); } k.restore(); return cv; }
 const drawAt=function(c,cv,x,y,s){ c.drawImage(cv,x-cv.width/2,y-cv.height+10*s); }
 const eyes=function(c,x,y,s,col,gap=2.2){ c.save(); c.shadowColor=col; c.shadowBlur=12*s/2; c.fillStyle=col; [-gap,gap].forEach(d=>{ c.beginPath(); c.arc(x+d*s,y,1.3*s,0,7); c.fill(); }); c.restore(); }
@@ -35711,7 +35786,7 @@ OBJ_DRAW.vk_grime=o=>{ const rnd=rr(o.seed||2); g.save(); for(let k=0;k<(o.n||14
 // ── detail kit
 const wpt=(side,u,h)=>{ const p=side==='r'?P(u,0):P(0,u); return {x:p.x,y:p.y-h}; };
 OBJ_DRAW.vk_tatter=o=>{ const rnd=rr(o.seed||4), side=o.side||'r', u=o.u; g.save(); const top=wpt(side,u,178), w=o.w||0.42;
-  for(let k=0;k<7;k++){ const t=k/6, a=wpt(side,u-w+t*w*2,178), len=40+rnd()*70; g.fillStyle=k%2?'#6a1a1a':'#7e2222'; g.beginPath(); g.moveTo(a.x-3,a.y); g.lineTo(a.x+3,a.y); g.lineTo(a.x+2+(rnd()-0.5)*6,a.y+len); g.lineTo(a.x-2,a.y+len*0.8); g.closePath(); g.fill(); }
+  for(let k=0;k<7;k++){ const t=k/6, a=wpt(side,u-w+t*w*2,178), len=40+rnd()*70; g.fillStyle=k%2?'#3a1a5a':'#4a2470'; if(k===0||k===6) g.fillStyle='#9a7a34'; g.beginPath(); g.moveTo(a.x-3,a.y); g.lineTo(a.x+3,a.y); g.lineTo(a.x+2+(rnd()-0.5)*6,a.y+len); g.lineTo(a.x-2,a.y+len*0.8); g.closePath(); g.fill(); }
   g.strokeStyle='#2a2622'; g.lineWidth=3; const L=wpt(side,u-w-0.1,180), R=wpt(side,u+w+0.1,180); g.beginPath(); g.moveTo(L.x,L.y); g.lineTo(R.x,R.y); g.stroke(); g.restore(); };
 OBJ_DRAW.vk_webs=o=>{ const side=o.side||'r', u=o.u; g.save(); g.strokeStyle='rgba(230,230,230,0.35)'; g.lineWidth=0.7; const c0=wpt(side,u,o.h||200);
   for(let k=0;k<7;k++){ const a=Math.PI*0.15+k/6*Math.PI*0.7; g.beginPath(); g.moveTo(c0.x,c0.y); g.lineTo(c0.x+Math.cos(a)*(o.r||46)*(side==='r'?1:-1),c0.y+Math.sin(a)*(o.r||46)); g.stroke(); }
@@ -35741,38 +35816,36 @@ OBJ_DRAW.vk_winbreak=o=>{ const side=o.side||'r', u=o.u; g.save(); const pts=[[-
   g.strokeStyle='#3a3026'; g.lineWidth=1.5; const a=wpt(side,u,90), b=wpt(side,u,188); g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y-8); g.stroke(); g.restore(); };
 OBJ_DRAW.vk_nest=o=>{ const q=P(o.i+0.5,o.j+0.5); g.save(); g.translate(q.x,q.y-(o.h||0)); g.strokeStyle='#6a5030'; g.lineWidth=1; for(let k=0;k<14;k++){ g.beginPath(); g.ellipse(0,0,12-k%3,4,k*0.4,0,Math.PI); g.stroke(); } g.fillStyle='#d8d0b8'; [-3,1,4].forEach(x=>{ g.beginPath(); g.ellipse(x,-3,2.4,1.8,0,0,7); g.fill(); }); g.restore(); };
 // ── walls built brick by brick: thin, every brick its own stone, broken tops stepping down
-const brickWall=function(c,i,j,w,h,H,o={}){ const along=w>=h, rnd=rr(o.seed||7), bh=o.bh||7, bw=o.bw||15, base=o.col||[150,144,134];
-  // the front face runs p0 -> p1 at ground level; depth vector goes to the back face
-  const p0=along?P(i,j+h):P(i+w,j), p1=along?P(i+w,j+h):P(i+w,j+h), back=along?P(i,j):P(i,j), dv={x:back.x-p0.x,y:back.y-p0.y};
-  const len=Math.hypot(p1.x-p0.x,p1.y-p0.y), cols=Math.max(4,Math.round(len/bw)), rows=Math.ceil(H/bh);
-  // height profile per brick column: ragged, with a breach
-  const prof=[]; let cur=H; for(let k=0;k<=cols;k++){ const t=k/cols; let tgt=H*(0.72+rnd()*0.28); if(o.breachAt!=null && Math.abs(t-o.breachAt)<(o.breachW||0.12)) tgt=H*(0.08+rnd()*0.12); cur=cur*0.4+tgt*0.6; prof.push(Math.round(cur/bh)*bh); }
-  const at=(t,y)=>({x:p0.x+(p1.x-p0.x)*t, y:p0.y+(p1.y-p0.y)*t-y});
-  // the top: a thin cap following the ragged profile (drawn first, the face covers its front edge)
-  for(let k=0;k<cols;k++){ const t0=k/cols, t1=(k+1)/cols, hh=prof[k]; const a=at(t0,hh), b=at(t1,hh); c.fillStyle=`rgb(${base[0]+18},${base[1]+18},${base[2]+16})`; c.beginPath(); c.moveTo(a.x,a.y); c.lineTo(b.x,b.y); c.lineTo(b.x+dv.x,b.y+dv.y); c.lineTo(a.x+dv.x,a.y+dv.y); c.closePath(); c.fill(); c.strokeStyle='rgba(0,0,0,0.25)'; c.lineWidth=0.6; c.stroke(); }
-  // the end face (short side), plain bricks
-  { const e0=at(1,0), eTop=prof[cols], dl=Math.hypot(dv.x,dv.y), ec=Math.max(1,Math.round(dl/bw)); for(let r=0;r*bh<eTop;r++){ const off=(r%2)*0.5; for(let k=-1;k<ec;k++){ let t0=Math.max(0,(k+off)/ec), t1=Math.min(1,(k+1+off)/ec); if(t1<=t0) continue;
-      const pt=(t,y)=>({x:e0.x+dv.x*t,y:e0.y+dv.y*t-y}); const A=pt(t0,r*bh),B=pt(t1,r*bh),C=pt(t1,r*bh+bh),D=pt(t0,r*bh+bh); const d=(rnd()-0.5)*24-38; c.fillStyle=`rgb(${base[0]+d|0},${base[1]+d|0},${base[2]+d|0})`;
-      c.beginPath(); c.moveTo(A.x,A.y); c.lineTo(B.x,B.y); c.lineTo(C.x,C.y); c.lineTo(D.x,D.y); c.closePath(); c.fill(); c.strokeStyle='rgba(30,26,22,0.55)'; c.lineWidth=0.8; c.stroke(); } } }
-  // the face, brick by brick
-  const shade=along?-12:-34;
-  for(let r=0;r<rows;r++){ const y0=r*bh, y1=y0+bh, off=(r%2)*0.5;
-    for(let k=-1;k<cols;k++){ let t0=(k+off)/cols, t1=(k+1+off)/cols; t0=Math.max(0,t0); t1=Math.min(1,t1); if(t1<=t0) continue;
-      const colIdx=Math.min(cols-1,Math.max(0,Math.floor((t0+t1)/2*cols))); if(y1>prof[colIdx]) continue;
-      const v=rnd(); const a=at(t0,y0), b=at(t1,y0), b2=at(t1,y1), a2=at(t0,y1);
-      if(v<(o.missing||0.04) && r>0 && y1<prof[colIdx]-bh){ c.fillStyle='#1e1a16'; }
-      else { const d=(rnd()-0.5)*30+shade+(rnd()<0.08?-25:0); const warm=rnd()<0.15?10:0; c.fillStyle=`rgb(${base[0]+d+warm|0},${base[1]+d|0},${base[2]+d-warm|0})`; }
-      c.beginPath(); c.moveTo(a.x+0.5,a.y-0.5); c.lineTo(b.x-0.5,b.y-0.5); c.lineTo(b2.x-0.5,b2.y+0.5); c.lineTo(a2.x+0.5,a2.y+0.5); c.closePath(); c.fill();
-      c.strokeStyle='rgba(40,34,28,0.55)'; c.lineWidth=0.9; c.stroke();
-      if(rnd()<0.12){ c.strokeStyle='rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(a2.x+1,a2.y+1); c.lineTo(b2.x-1,b2.y+1); c.stroke(); }   // a lit top edge
-      if(rnd()<0.06){ c.strokeStyle='rgba(20,16,12,0.6)'; c.lineWidth=0.7; c.beginPath(); const m=at((t0+t1)/2,y0+bh*0.2); c.moveTo(m.x,m.y); c.lineTo(m.x+3,m.y-bh*0.6); c.stroke(); }   // a crack
-      if(r<3 && rnd()<0.3 || rnd()<0.05){ c.fillStyle='rgba(70,100,46,0.5)'; c.beginPath(); c.ellipse((a.x+b2.x)/2,(a.y+b2.y)/2,3+rnd()*3,1.6,0,0,7); c.fill(); }   // moss low down
-    } }
-  // ivy down the face
-  if(o.ivy){ for(let n=0;n<o.ivy;n++){ const t=rnd(); const k=Math.min(cols-1,Math.floor(t*cols)); let y=prof[k]; for(let m=0;m<30 && y>4;m++){ const p=at(t+(rnd()-0.5)*0.01,y); c.fillStyle=['#3e5a2a','#4e6e32','#2e4620'][m%3]; c.beginPath(); c.ellipse(p.x+(rnd()-0.5)*6,p.y,3.4,2.4,rnd(),0,7); c.fill(); y-=4+rnd()*4; } } }
-  // fallen bricks at its foot
-  for(let n=0;n<(o.fallen||10);n++){ const t=rnd(), p=at(t,0); const x=p.x+(rnd()-0.3)*16, y=p.y+4+rnd()*10; c.save(); c.translate(x,y); c.rotate((rnd()-0.5)*1.2); c.fillStyle=`rgb(${base[0]-10},${base[1]-10},${base[2]-12})`; c.fillRect(-6,-3,12,6); c.strokeStyle='rgba(30,26,22,0.6)'; c.lineWidth=0.7; c.strokeRect(-6,-3,12,6); c.restore(); }
-}
+const brickWall=function(c,i,j,w,h,H,o={}){ const along=w>=h, rnd=rr(o.seed||7), base=o.col||[150,144,134], TH=o.thick??0.38;   // a curtain wall of big rough-dressed blocks: thin, ragged, a century of weather on it
+  const p0=along?P(i,j+h):P(i+w,j), p1=along?P(i+w,j+h):P(i+w,j+h), back=along?P(i,j):P(i,j), dv={x:(back.x-p0.x)*TH,y:(back.y-p0.y)*TH};
+  const len=Math.hypot(p1.x-p0.x,p1.y-p0.y), at=(t,y)=>({x:p0.x+(p1.x-p0.x)*t, y:p0.y+(p1.y-p0.y)*t-y}), J=()=>(rnd()-0.5)*2.4;
+  // the broken top: a smooth ragged line, slumping into breaches, stepping down in whole courses
+  const ph=[rnd()*9,rnd()*9,rnd()*9], prof=t=>{ let v=H*(0.8+0.1*Math.sin(t*7.3+ph[0])+0.07*Math.sin(t*17+ph[1])+0.05*Math.sin(t*31+ph[2])); if(o.breachAt!=null){ const d=Math.abs(t-o.breachAt)/((o.breachW||0.12)*1.3); if(d<1) v*=0.1+0.9*d*d; } if(t<0.04||t>0.96) v=Math.min(v,H*0.95); return v; };
+  // lay the courses: each row its own height, each stone its own length
+  const rows=[]; let y=0; while(y<H){ const hh=11+rnd()*7; rows.push([y,Math.min(H,y+hh)]); y+=hh; }
+  const stones=[]; rows.forEach(([y0,y1],r)=>{ let x=-(rnd()*24); while(x<len){ const sw=22+rnd()*26; stones.push({t0:Math.max(0,x/len),t1:Math.min(1,(x+sw)/len),y0,y1,r}); x+=sw; } });
+  // the top cap of the wall, following the broken line
+  const N=40; c.fillStyle=`rgb(${base[0]+10},${base[1]+10},${base[2]+8})`; c.beginPath(); for(let k=0;k<=N;k++){ const p=at(k/N,prof(k/N)); k?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y); } for(let k=N;k>=0;k--){ const p=at(k/N,prof(k/N)); c.lineTo(p.x+dv.x,p.y+dv.y); } c.closePath(); c.fill(); c.strokeStyle='rgba(30,26,22,0.35)'; c.lineWidth=0.8; c.stroke();
+  // the end face: a few big blocks
+  { const e0=at(1,0), eh=prof(1); rows.forEach(([y0,y1])=>{ if(y1>eh+4) return; const pt=(t,yy)=>({x:e0.x+dv.x*t,y:e0.y+dv.y*t-yy}); const A=pt(0,y0),B=pt(1,y0),C=pt(1,y1),D=pt(0,y1), d=(rnd()-0.5)*26-40; c.fillStyle=`rgb(${base[0]+d|0},${base[1]+d|0},${base[2]+d|0})`; c.beginPath(); c.moveTo(A.x,A.y); c.lineTo(B.x,B.y); c.lineTo(C.x,C.y); c.lineTo(D.x,D.y); c.closePath(); c.fill(); c.strokeStyle='rgba(24,20,16,0.6)'; c.lineWidth=1; c.stroke(); }); }
+  // the face: mortar behind, then every stone with its own shape and tone
+  const shade=along?-10:-30; c.fillStyle=`rgb(${base[0]-62},${base[1]-62},${base[2]-60})`; c.beginPath(); for(let k=0;k<=N;k++){ const p=at(k/N,prof(k/N)); k?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y); } c.lineTo(at(1,0).x,at(1,0).y); c.lineTo(at(0,0).x,at(0,0).y); c.closePath(); c.fill();
+  stones.forEach(S=>{ const tm=(S.t0+S.t1)/2, top=prof(tm); if(S.y0>=top-3) return; const y1=Math.min(S.y1,top), gone=rnd()<(o.missing??0.05) && S.r>0 && y1<top-8; if(gone) return;
+    const a=at(S.t0,S.y0), b=at(S.t1,S.y0), b2=at(S.t1,y1), a2=at(S.t0,y1), g1=1.3, chip=rnd();
+    const pts=[[a.x+g1+J(),a.y-g1+J()*0.4],[b.x-g1+J(),b.y-g1+J()*0.4],[b2.x-g1+J(),b2.y+g1+J()*0.4],[a2.x+g1+J(),a2.y+g1+J()*0.4]];
+    if(chip<0.22){ const k=Math.floor(rnd()*4), n=(k+1)%4, P0=pts[k], P1=pts[n], m=[P0[0]+(P1[0]-P0[0])*0.3,P0[1]+(P1[1]-P0[1])*0.3]; pts[k]=[P0[0]+(m[0]-P0[0])*0.6+(pts[(k+3)%4][0]-P0[0])*0.25, P0[1]+(pts[(k+3)%4][1]-P0[1])*0.25]; }   // a knocked-off corner
+    const d=(rnd()-0.5)*40+shade+(rnd()<0.1?-28:0)+(rnd()<0.06?18:0), warm=rnd()<0.2?(rnd()-0.4)*16:0; c.fillStyle=`rgb(${base[0]+d+warm|0},${base[1]+d|0},${base[2]+d-warm|0})`;
+    c.beginPath(); pts.forEach(([x,yy],k)=>k?c.lineTo(x,yy):c.moveTo(x,yy)); c.closePath(); c.fill();
+    c.save(); c.clip(); c.fillStyle='rgba(255,255,255,0.13)'; c.fillRect(Math.min(a2.x,b2.x)-2,Math.min(a2.y,b2.y)-2,Math.abs(b2.x-a2.x)+4,3.2); c.fillStyle='rgba(0,0,0,0.16)'; c.fillRect(Math.min(a.x,b.x)-2,Math.max(a.y,b.y)-3.5,Math.abs(b.x-a.x)+4,4);   // a weathered top edge, a shadowed foot
+      for(let n=0;n<4;n++){ c.fillStyle=rnd()<0.5?'rgba(0,0,0,0.12)':'rgba(255,255,255,0.08)'; const u=rnd(), v=rnd(), px=a.x+(b.x-a.x)*u, py=a.y+(b.y-a.y)*u-(y1-S.y0)*v; c.beginPath(); c.arc(px,py,0.8+rnd()*1.8,0,Math.PI*2); c.fill(); }   // pits in the stone
+      if(rnd()<0.1){ c.strokeStyle='rgba(20,16,12,0.6)'; c.lineWidth=0.8; const m=at(tm,S.y0+(y1-S.y0)*0.15); c.beginPath(); c.moveTo(m.x,m.y); c.lineTo(m.x+(rnd()-0.5)*6,m.y-(y1-S.y0)*0.5); c.lineTo(m.x+(rnd()-0.5)*8,m.y-(y1-S.y0)*0.9); c.stroke(); }   // a crack
+    c.restore();
+    if(S.r<3 && rnd()<0.35 || rnd()<0.05){ c.fillStyle='rgba(70,100,46,0.5)'; c.beginPath(); c.ellipse((a.x+b.x)/2+(rnd()-0.5)*8,(a.y+b.y)/2-2,4+rnd()*4,1.8,0,0,7); c.fill(); } });
+  // rain streaks down from the broken top
+  for(let n=0;n<Math.round(len/26);n++){ const t=rnd(), top=prof(t), p=at(t,top), L2=top*(0.3+rnd()*0.5); const gr=c.createLinearGradient(0,p.y,0,p.y+L2); gr.addColorStop(0,'rgba(30,26,20,0.28)'); gr.addColorStop(1,'rgba(30,26,20,0)'); c.fillStyle=gr; c.fillRect(p.x-2-rnd()*3,p.y,4+rnd()*5,L2); }
+  if(o.ivy){ for(let n=0;n<o.ivy;n++){ const t=rnd(); let yy=prof(t); for(let m=0;m<30 && yy>4;m++){ const p=at(t+(rnd()-0.5)*0.01,yy); c.fillStyle=['#3e5a2a','#4e6e32','#2e4620'][m%3]; c.beginPath(); c.ellipse(p.x+(rnd()-0.5)*7,p.y,3.6,2.5,rnd(),0,7); c.fill(); yy-=4+rnd()*4; } } }
+  for(let n=0;n<(o.fallen||10);n++){ const t=rnd(), p=at(t,0), x=p.x+(rnd()-0.3)*18, yy=p.y+4+rnd()*12, sw=8+rnd()*10, sh=5+rnd()*4; c.save(); c.translate(x,yy); c.rotate((rnd()-0.5)*1.4); c.fillStyle=`rgb(${base[0]-14},${base[1]-14},${base[2]-16})`; c.beginPath(); c.moveTo(-sw/2,-sh/2+1); c.lineTo(sw/2-1,-sh/2); c.lineTo(sw/2,sh/2); c.lineTo(-sw/2+1,sh/2); c.closePath(); c.fill(); c.strokeStyle='rgba(30,26,22,0.6)'; c.lineWidth=0.7; c.stroke(); c.restore(); }
+};
 OBJ_DRAW.vk_bwall=o=>brickWall(g,o.i,o.j,o.fp[0],o.fp[1],o.H||90,o);
 OBJ_DRAW.vk_gate=o=>{ const H=o.H||120; brickWall(g,o.i,o.j,o.fp[0],o.fp[1],H,{seed:o.seed||11,ivy:3,missing:0.03,fallen:6,breachAt:null});
   const p0=P(o.i,o.j+o.fp[1]), p1=P(o.i+o.fp[0],o.j+o.fp[1]), at=(t,y)=>({x:p0.x+(p1.x-p0.x)*t,y:p0.y+(p1.y-p0.y)*t-y}); g.save();
@@ -35785,15 +35858,16 @@ OBJ_DRAW.vk_gate=o=>{ const H=o.H||120; brickWall(g,o.i,o.j,o.fp[0],o.fp[1],H,{s
   g.strokeStyle='#5a3e26'; g.lineWidth=2; for(let k=1;k<7;k++){ const t=L+(R-L)*k/7, top=at(t,spring+Math.sin(Math.acos(((t-(L+R)/2)/((R-L)/2))))*rise-4), bot=at(t,k%3===0?18:6); g.beginPath(); g.moveTo(top.x,top.y); g.lineTo(bot.x,bot.y); g.stroke(); }
   for(let r=1;r<4;r++){ const a=at(L+0.02,r*14+6), b=at(R-0.02,r*14+(r===2?2:6)); g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke(); } g.restore(); };
 // a round tower, coursed in single stones
-const brickTower=function(c,i,j,r,H,o={}){ const q=P(i,j), rx=r*32, ry=r*16, rnd=rr(o.seed||4), base=o.col||[150,144,134], bh=7, n=Math.round(rx*Math.PI/14); c.save();
+const brickTower=function(c,i,j,r,H,o={}){ const q=P(i,j), rx=r*32, ry=r*16, rnd=rr(o.seed||4), base=o.col||[150,144,134], bh=14, n=Math.max(5,Math.round(rx*Math.PI/30)); c.save();
   c.fillStyle='rgba(0,0,0,0.25)'; c.beginPath(); c.ellipse(q.x+6,q.y+4,rx*1.1,ry*1.1,0,0,7); c.fill();
   const prof=[]; for(let k=0;k<n;k++) prof.push(H*(0.82+rnd()*0.18)-(o.breach && k>n*0.35 && k<n*0.6 ? H*0.35 : 0));
   // the inside of the far wall where the top is broken
   c.fillStyle=`rgb(${base[0]-50},${base[1]-50},${base[2]-48})`; c.beginPath(); c.ellipse(q.x,q.y-H*0.82,rx,ry,0,Math.PI,0); c.lineTo(q.x+rx,q.y-H*0.5); c.ellipse(q.x,q.y-H*0.5,rx,ry,0,0,Math.PI,true); c.closePath(); c.fill();
-  for(let row=0;row*bh<H;row++){ const y0=row*bh, off=(row%2)*0.5; for(let k=0;k<n;k++){ const a0=Math.PI*(k+off)/n, a1=Math.PI*(k+1+off)/n; if(a1>Math.PI+0.001) continue; const ki=Math.min(n-1,k); if(y0+bh>prof[ki]) continue;
+  c.fillStyle=`rgb(${base[0]-62},${base[1]-62},${base[2]-60})`; c.beginPath(); c.moveTo(q.x-rx,q.y); c.ellipse(q.x,q.y,rx,ry,0,Math.PI,0,true); c.lineTo(q.x+rx,q.y-H*0.8); c.lineTo(q.x-rx,q.y-H*0.8); c.closePath(); c.fill();
+  for(let row=0;row*bh<H;row++){ const y0=row*bh, off=rnd()*0.8; for(let k=0;k<n;k++){ const a0=Math.PI*Math.max(0,(k+off-0.4))/n, a1=Math.PI*Math.min(n,(k+1+off-0.4))/n; if(a1<=a0) continue; if(a1>Math.PI+0.001) continue; const ki=Math.min(n-1,k); if(y0+bh>prof[ki]) continue;
       const x0=q.x-Math.cos(a0)*rx, x1=q.x-Math.cos(a1)*rx, yy0=q.y+Math.sin(a0)*ry, yy1=q.y+Math.sin(a1)*ry, light=Math.cos((a0+a1)/2);   // left lit, right dark
       const d=(rnd()-0.5)*26 + light*22 - 10 + (rnd()<0.06?-30:0); c.fillStyle=`rgb(${base[0]+d|0},${base[1]+d|0},${base[2]+d|0})`;
-      c.beginPath(); c.moveTo(x0,yy0-y0); c.lineTo(x1,yy1-y0); c.lineTo(x1,yy1-y0-bh); c.lineTo(x0,yy0-y0-bh); c.closePath(); c.fill(); c.strokeStyle='rgba(40,34,28,0.5)'; c.lineWidth=0.8; c.stroke();
+      const j1=()=>(rnd()-0.5)*2; c.beginPath(); c.moveTo(x0+1.2+j1(),yy0-y0-1.2); c.lineTo(x1-1.2+j1(),yy1-y0-1.2); c.lineTo(x1-1.2+j1(),yy1-y0-bh+1.2); c.lineTo(x0+1.2+j1(),yy0-y0-bh+1.2); c.closePath(); c.fill(); c.fillStyle='rgba(255,255,255,0.1)'; c.fillRect(Math.min(x0,x1)+1,Math.min(yy0,yy1)-y0-bh+1.5,Math.abs(x1-x0)-2,2);
       if(row<4 && rnd()<0.3){ c.fillStyle='rgba(70,100,46,0.45)'; c.beginPath(); c.ellipse((x0+x1)/2,(yy0+yy1)/2-y0-bh/2,3,1.5,0,0,7); c.fill(); } } }
   if(o.slit){ [0.62,0.34].forEach(f=>{ c.fillStyle='#14100c'; c.fillRect(q.x-3,q.y+ry-H*f,6,16); }); }
   if(o.ivy){ for(let m=0;m<o.ivy;m++){ const a=rnd()*Math.PI, x=q.x-Math.cos(a)*rx; let y=q.y+Math.sin(a)*ry-H*0.8; for(let s2=0;s2<30;s2++){ c.fillStyle=['#3e5a2a','#4e6e32','#2e4620'][s2%3]; c.beginPath(); c.ellipse(x+(rnd()-0.5)*6,y,3.4,2.4,rnd(),0,7); c.fill(); y+=5; if(y>q.y) break; } } }
@@ -35940,7 +36014,8 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
     const s0=at(u-w-0.1,0), s1=at(u+w+0.1,0); g.strokeStyle='#6a645a'; g.lineWidth=3; g.beginPath(); g.moveTo(s0.x,s0.y+1); g.lineTo(s1.x,s1.y+1); g.stroke();   // the worn step
     g.restore(); };
   // a man or woman of the court, caught in the moment the spell took them
-  OBJ_DRAW.vk_figure=o=>{ const q=P(o.i+0.5,o.j+0.5); g.save(); g.fillStyle='rgba(0,0,0,0.28)'; g.beginPath(); g.ellipse(q.x,q.y+2,18,6,0,0,7); g.fill(); g.restore(); stoneFig(g,q.x,q.y,o.opts,o.dir??1,{scale:o.scale||1,seed:o.seed||3,moss:o.moss,cracks:o.cracks}); };
+  OBJ_DRAW.vk_figure=o=>{ const q=P(o.i+0.5,o.j+0.5); g.save(); g.fillStyle='rgba(0,0,0,0.28)'; g.beginPath(); g.ellipse(q.x,q.y+2,18,6,0,0,7); g.fill(); g.restore(); const br=o.broken!==undefined?o.broken:[null,'arm',null,'head','half',null,'fallen',null,'arm'][(o.seed||3)%9]; stoneFig(g,q.x,q.y,o.opts,o.dir??1,{scale:o.scale||1,seed:o.seed||3,moss:o.moss,cracks:o.cracks,broken:br});
+    if(br){ g.save(); let r2=o.seed||3; const rn=()=>{ r2=(r2*16807)%2147483647; return r2/2147483647; }; for(let k=0;k<7;k++){ g.fillStyle=['#8a857c','#6e6a62','#a29c90'][k%3]; g.beginPath(); const x2=q.x+(rn()-0.5)*44, y2=q.y+(rn()-0.3)*12, z=1.5+rn()*3; g.moveTo(x2-z,y2); g.lineTo(x2,y2-z*0.8); g.lineTo(x2+z,y2); g.lineTo(x2,y2+z*0.5); g.closePath(); g.fill(); } g.restore(); } };   // chips of stone round the broken ones
   // a winch and its chain: the bar across the gate
   OBJ_DRAW.vk_winch=o=>{ const q=P(o.i+0.5,o.j+0.5), up=CHOICE.vellGate; g.save(); g.fillStyle='rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(q.x,q.y+3,22,8,0,0,7); g.fill();
     g.fillStyle='#4a3420'; g.fillRect(q.x-18,q.y-30,5,30); g.fillRect(q.x+13,q.y-30,5,30); g.fillStyle='#6a4a2a'; g.beginPath(); g.ellipse(q.x,q.y-26,15,7,0,0,7); g.fill(); g.strokeStyle='#2a1c10'; g.lineWidth=1; g.stroke();

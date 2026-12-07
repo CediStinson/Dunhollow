@@ -36703,6 +36703,56 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
       return f?{...o, to:f, entry:'a'}: b?{...o, to:b, entry:'b'}: o; })));
   }
 
+  // ════ the library tower: behind the library's little door, eight-sided rooms one above another, a stair climbing round the walls of each, and the Archive at the top
+  { const W=5, Hh=5, WH=WALL_H;
+    const OCT=(w,h,seed)=>[   // cut the four corners off a room: diagonal walls, the outside put out of sight, the corner squares closed
+      {type:'vk_chamfer', i:0, j:0, a:[0,1], b:[1,0], noblock:true, dz:0.9, seed, mask:[[[0,1,WH],[0,0,WH+12],[1,0,WH]]]},
+      {type:'vk_chamfer', i:w-1, j:0, a:[w-1,0], b:[w,1], side:true, noblock:true, dz:w-0.1, seed:seed+1, mask:[[[w-1,0,0],[w,0,0],[w,1,0]],[[w-1,0,0],[w-1,0,WH+12],[w,0,WH+12],[w,0,0]]]},
+      {type:'vk_chamfer', i:0, j:h-1, a:[0,h-1], b:[1,h], side:true, noblock:true, dz:h-0.1, seed:seed+2, mask:[[[0,h-1,0],[0,h,0],[1,h,0]],[[0,h-1,0],[0,h-1,WH+12],[0,h,WH+12],[0,h,0]]]},
+      {type:'vk_chamfer', i:w-1, j:h-1, a:[w-1,h], b:[w,h-1], out:[w,h], H:26, low:true, noblock:true, dz:w+h-0.1, seed:seed+3},
+      ...[[0,0],[w-1,0],[0,h-1],[w-1,h-1]].map(([i,j])=>({type:'vk_block', i, j})) ];
+    // the stair: stone steps up the left wall, a landing in the far corner, on up the right wall into the floor above
+    OBJ_DRAW.vk_spiral=o=>{ const O=P(0,0), T=TW/2, H2=TH/2, pt=(gi,gj,h=0)=>({x:O.x+(gi-gj)*T, y:O.y+(gi+gj)*H2-h});
+      const quad=(pts,f)=>{ g.fillStyle=f; g.beginPath(); pts.forEach((q,k)=>k?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)); g.closePath(); g.fill(); };
+      const box=(a0,a1,b0,b1,h1,s)=>{ const top=`rgb(${148+s},${140+s},${126+s})`; quad([pt(a0,b1,0),pt(a1,b1,0),pt(a1,b1,h1),pt(a0,b1,h1)],'#6a6256'); quad([pt(a1,b0,0),pt(a1,b1,0),pt(a1,b1,h1),pt(a1,b0,h1)],'#544c42'); quad([pt(a0,b0,h1),pt(a1,b0,h1),pt(a1,b1,h1),pt(a0,b1,h1)],top);
+        g.strokeStyle='rgba(30,24,18,0.5)'; g.lineWidth=0.8; g.beginPath(); const a=pt(a0,b1,h1), b=pt(a1,b1,h1), c=pt(a1,b0,h1); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.lineTo(c.x,c.y); g.stroke(); };
+      const steps=[], n1=5, n2=6, top=WH-14, rise=top/(n1+n2+1);
+      for(let k=0;k<n1;k++){ const j1=Hh-1-k*0.5, j0=j1-0.5; steps.push({d:0.45+j0, f:()=>box(0.04,0.86,j0,j1,rise*(k+1),(k%2)*6)}); }
+      steps.push({d:1.2, f:()=>box(0.3,1.2,0.3,1.2,rise*(n1+1),4)});   // the landing in the corner
+      for(let k=0;k<n2;k++){ const i0=1.2+k*0.5, i1=i0+0.5; steps.push({d:i0+0.45, f:()=>box(i0,i1,0.04,0.86,rise*(n1+2+k),(k%2)*6)}); }
+      steps.sort((a,b)=>a.d-b.d).forEach(s0=>s0.f());
+      // a dark opening in the ceiling where the stair goes on up, and an iron rail along the open side
+      if(!o.top){ g.fillStyle='rgba(10,8,6,0.9)'; const a=pt(W-1.8,0.04,WH+4), b=pt(W-1,0.04,WH+4), c=pt(W-1,0.9,WH+4), d=pt(W-1.8,0.9,WH+4); g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.lineTo(c.x,c.y); g.lineTo(d.x,d.y); g.closePath(); g.fill(); }
+      g.strokeStyle='#2a2420'; g.lineWidth=1.6; g.beginPath(); let first=true; for(let k=0;k<=n1;k++){ const q=pt(0.9,Hh-1-k*0.5,rise*(k+1)+26); first?g.moveTo(q.x,q.y):g.lineTo(q.x,q.y); first=false; } for(let k=0;k<=n2;k++){ const q=pt(1.2+k*0.5,0.9,rise*(n1+2+k)+26); g.lineTo(q.x,q.y); } g.stroke(); };
+    OBJ_DRAW.vk_stairdown=o=>{ const q0=P(o.i,o.j), T=TW/2, H2=TH/2, pt=(a,b,h=0)=>({x:q0.x+(a-b)*T, y:q0.y+(a+b)*H2-h}); g.save();   // a stairwell in the floor, going down
+      g.fillStyle='#0a0806'; g.beginPath(); [[0.12,0.1],[0.92,0.1],[0.92,0.95],[0.12,0.95]].forEach(([a,b],k)=>{ const p=pt(a,b); k?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y); }); g.closePath(); g.fill();
+      for(let k=0;k<3;k++){ const t=0.25+k*0.22, a=pt(0.14,t,-(k+1)*7), b=pt(0.9,t,-(k+1)*7); g.strokeStyle=`rgba(120,110,96,${0.55-k*0.15})`; g.lineWidth=2; g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke(); }
+      g.strokeStyle='#2a2420'; g.lineWidth=1.6; const r0=pt(0.12,0.1,22), r1=pt(0.92,0.1,22), p0=pt(0.12,0.1), p1=pt(0.92,0.1); g.beginPath(); g.moveTo(p0.x,p0.y); g.lineTo(r0.x,r0.y); g.lineTo(r1.x,r1.y); g.lineTo(p1.x,p1.y); g.stroke(); g.restore(); };
+    const STAIR_BLOCK=[[0,1],[0,2],[0,3],[1,0],[2,0],[3,0]].map(([i,j])=>({type:'vk_block', i, j}));
+    const FLOORS=['velltower0','velltower1','velltower2'], NAMES=['The Library Tower','The Tower Stair','The Tower Stair, Higher'];
+    FLOORS.forEach((id,k)=>{ const down=k?{to:FLOORS[k-1],entry:'fromAbove'}:{to:'velllibrary',entry:'fromArchive'}, up=k<FLOORS.length-1?{to:FLOORS[k+1],entry:'fromBelow'}:{to:'vellarchive',entry:'fromBelow'}, sd=900+k*31;
+      AREAS[id]={ ...INSIDE_BASE, w:W, h:Hh, theme:'interior', castle:true, label:'Castle Vellmoor · '+NAMES[k], mapLabel:k?'':'The Library Tower', mini:{x:0,y:0}, wallSeed:40+k, mapShow:k===0,
+        objects:()=>[ {type:'teleporter', i:3, j:4, to:down.to, entry:down.entry}, {type:'teleporter', i:1, j:3, to:up.to, entry:up.entry},
+          ...dark(W,Hh,sd,0.1), ...base(W,Hh,sd+3), ...OCT(W,Hh,sd+5), {type:'vk_spiral', i:0, j:0, noblock:true, dz:2.2}, ...STAIR_BLOCK,
+          ...(k?[{type:'vk_stairdown', i:3, j:4, noblock:true, flat:true, dz:-97}]:[]),
+          {type:'vk_papers', i:2, j:2, seed:sd+7, noblock:true}, ...(k===1?[FIG(3,2,[1,3],COURT({hair:4,hairColor:7,equip:{head:'beret',torso:'shirt_white',armor:'gambeson'}}),sd+9,{cracks:2})]:[]),
+          ...(k===2?[{type:'bones', i:2, j:3, noblock:true}]:[]), {type:'candlestand', i:4, j:1} ],
+        npcs:()=>[], mobs:()=>k===2?[SKNIGHT(50,3,2,[1,3])]:[],
+        entries:{ fromBelow:{i:3,j:3}, fromAbove:{i:1,j:2}, fromLibrary:{i:3,j:3} } };
+      AREA_TIER[id]=7; REGIONS['Castle Vellmoor'].push(id); REGION_OF[id]='Castle Vellmoor'; });
+    // the Archive, at the top of the tower: eight-sided too, shelves round the walls, the stairwell down in the floor
+    { const A=AREAS.vellarchive, o0=A.objects, sd=960;
+      Object.assign(A,{ w:W, h:Hh, mapShow:false });
+      A.objects=()=>{ const l=o0(), lect=l.find(o=>o.type==='vk_lectern');
+        return [ {type:'teleporter', i:3, j:4, to:FLOORS[FLOORS.length-1], entry:'fromAbove'}, {type:'vk_stairdown', i:3, j:4, noblock:true, flat:true, dz:-97}, ...dark(W,Hh,151,0.05), ...base(W,Hh,152), ...OCT(W,Hh,sd),
+          ...[1,2,3].map(i=>({type:'shelf', i, j:0})), ...[1,2,3].map(j=>({type:'shelf', i:0, j, rot:'i'})),   // shelves round the walls, floor to ceiling
+          {type:'vk_papers', i:1, j:3, seed:153, book:true, noblock:true}, {type:'vk_papers', i:2, j:2, seed:156, noblock:true}, {type:'vk_papers', i:4, j:3, seed:155, noblock:true},
+          {type:'candlestand', i:4, j:1}, ...(lect?[{...lect, i:4, j:2}]:[]) ]; };
+      A.entries={ fromBelow:{i:3,j:3}, fromLibrary:{i:3,j:3}, fromAbove:{i:3,j:3} }; }
+    // the library's little door now opens on the foot of the tower
+    wrap('velllibrary','objects',l=>l.map(o=>o.type==='teleporter'&&o.to==='vellarchive'?{...o, to:FLOORS[0], entry:'fromBelow'}:o));
+  }
+
 }
 </script>
 </body>

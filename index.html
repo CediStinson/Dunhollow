@@ -11525,6 +11525,7 @@ function drawLightFX(){
   if(MOTES.length===0) for(let k=0;k<46;k++) MOTES.push({a:rnd01(k,1,50),b:rnd01(k,2,51),z:rnd01(k,3,52),s:rnd01(k,4,53),fire:k%5===0});
   for(const m of MOTES){
     const gx=m.a*ROOM.w+Math.sin(gt*0.3+m.s*9)*0.6, gy=m.b*ROOM.h+Math.cos(gt*0.25+m.s*7)*0.6;
+    { const OC=AREAS[areaId]&&AREAS[areaId].octCut; if(OC && (gx+gy<OC || ROOM.w-gx+gy<OC || gx+ROOM.h-gy<OC || ROOM.w-gx+ROOM.h-gy<OC)) continue; }   // an eight-sided room: nothing floats in its cut-off corners
     const p=P(gx,gy), zz=20+m.z*70+Math.sin(gt*0.8+m.s*5)*6;
     const tw=0.5+0.5*Math.sin(gt*(m.fire?2.2:1.1)+m.s*20);
     if(m.fire) glow(p.x,p.y-zz,7,7,'210,255,140',0.6*tw); else glow(p.x,p.y-zz,4,4,'255,235,190',0.28*tw);
@@ -36554,7 +36555,7 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
     g.globalCompositeOperation='destination-over'; g.setTransform(1,0,0,1,0,0); const W=gc.width, H=gc.height, sky=g.createLinearGradient(0,0,0,H); sky.addColorStop(0,'#0a0e10'); sky.addColorStop(0.5,'#141a14'); sky.addColorStop(1,'#1a160e'); g.fillStyle=sky; g.fillRect(0,0,W,H);
     g.restore(); };
   // rooms with cut corners: each chamfer's mask is drawn first of all, as a cut-out
-  const CUTS=l=>l.flatMap(o=>o.type==='vk_chamfer'&&(o.mask||o.out)?[{type:'vk_cutout', i:o.i, j:o.j, noblock:true, flat:true, dz:1.05, mask:[...(o.mask||[]), ...(o.out?[[[o.a[0],o.a[1],0],[o.b[0],o.b[1],0],[o.out[0],o.out[1],0]]]:[])]}, {...o, mask:null, out:null}]:[o]);
+  const CUTS=l=>l.flatMap(o=>o.type==='vk_chamfer'&&(o.mask||o.out)?[{type:'vk_cutout', i:o.i, j:o.j, noblock:true, flat:true, dz:1.05, mask:[...(o.mask||[]), ...(o.out?[[[o.a[0],o.a[1],0],[o.b[0],o.b[1],0],[o.out[0],o.out[1],0]],[[o.a[0],o.a[1],0],[o.b[0],o.b[1],0],[o.b[0],o.b[1],-300],[o.a[0],o.a[1],-300]]]:[])]}, {...o, mask:null, out:null}]:[o]);
   window.VELL_CUTS=CUTS;
   OBJ_DRAW.vk_lordbed=o=>{ const T=TW/2, H2=TH/2, O=P(o.i,o.j), pt=(gi,gj,h=0)=>({x:O.x+(gi-gj)*T, y:O.y+(gi+gj)*H2-h}), done=VB().orsolde;
     const quad=(pts,f,st)=>{ g.beginPath(); pts.forEach((q,k)=>k?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)); g.closePath(); if(f){ g.fillStyle=f; g.fill(); } if(st){ g.strokeStyle=st; g.lineWidth=0.8; g.stroke(); } };
@@ -36598,6 +36599,7 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
     g.fillStyle='rgba(255,240,210,0.06)'; for(let k=0;k<10;k++){ const t=rnd(), h=rnd()*H; const q=top(t,h); g.fillRect(q.x-6,q.y-3,12,6); }   // lighter stones here and there
     g.fillStyle='rgba(20,14,10,0.35)'; g.beginPath(); g.moveTo(A.x,A.y); g.lineTo(B.x,B.y); g.lineTo(B.x,B.y-14); g.lineTo(A.x,A.y-14); g.closePath(); g.fill();   // grime at the foot
     g.fillStyle=o.low?'#4a443c':'#5a5248'; g.beginPath(); g.moveTo(A.x,A.y-H); g.lineTo(B.x,B.y-H); g.lineTo(B.x,B.y-H-5); g.lineTo(A.x,A.y-H-5); g.closePath(); g.fill();   // the cap, or the cut face of a low one
+    if(!o.low){ [A,B].forEach(q=>{ g.fillStyle='#5a5246'; g.fillRect(q.x-4,q.y-H-5,8,H+5); g.strokeStyle='rgba(30,24,20,0.6)'; g.lineWidth=1; g.strokeRect(q.x-4,q.y-H-5,8,H+5); }); }   // where the two walls behind meet it: a stone edge at each end
     g.strokeStyle='rgba(20,14,10,0.6)'; g.lineWidth=1; g.beginPath(); g.moveTo(A.x,A.y); g.lineTo(A.x,A.y-H-5); g.moveTo(B.x,B.y); g.lineTo(B.x,B.y-H-5); g.stroke();
     g.restore(); };
   Object.assign(AREAS,{
@@ -36619,8 +36621,8 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
       objects:()=>[ {type:'teleporter', i:4, j:6, to:'vellhall', entry:'fromSolar'}, ...dark(9,7,161,0.04), ...base(9,7,162), ROT('r',2.4,1.2,163,{breach:90, ivy:3}), ROT('l',2.4,2,164),
         {type:'rug', i:2, j:2, fp:[5,3], col:'#3e1a5e', trim:'#c9a24e', flat:true, noblock:true, dz:-98}, {type:'vk_lordbed', i:4, j:0, fp:[1,2]}, {type:'vk_shaft', i:4, j:3, noblock:true}, {type:'candlestand', i:3, j:0}, {type:'candlestand', i:5, j:0}, {type:'candlestand', i:8, j:3}, {type:'candlestand', i:0, j:3},
         // eight-sided: the four corners cut off by diagonal walls (the front one low, so it hides nothing)
-        {type:'vk_chamfer', i:0, j:0, a:[0,2], b:[2,0], noblock:true, dz:1.9, seed:3, mask:[[[0,2,WALL_H],[-0.4,-0.4,WALL_H+60],[2,0,WALL_H]]]}, {type:'vk_chamfer', i:8, j:0, a:[7,0], b:[9,2], side:true, noblock:true, dz:8.9, seed:5, mask:[[[7,0,0],[9,0,0],[9,2,0]],[[7,0,0],[7,-0.5,WALL_H+60],[9.6,-0.5,WALL_H+60],[9.6,0,0]]]},
-        {type:'vk_chamfer', i:0, j:6, a:[0,5], b:[2,7], side:true, noblock:true, dz:6.9, seed:7, mask:[[[0,5,0],[0,7,0],[2,7,0]],[[0,5,0],[-0.5,5,WALL_H+60],[-0.5,7.6,WALL_H+60],[0,7.6,0]]]}, {type:'vk_chamfer', i:8, j:6, a:[7,7], b:[9,5], out:[9,7], H:26, low:true, noblock:true, dz:13.9, seed:9},
+        {type:'vk_chamfer', i:0, j:0, a:[0,2], b:[2,0], noblock:true, dz:1.9, seed:3, mask:[[[0,2,WALL_H],[2,0,WALL_H],[2,0,WALL_H+900],[0,2,WALL_H+900]]]}, {type:'vk_chamfer', i:8, j:0, a:[7,0], b:[9,2], side:true, noblock:true, dz:8.9, seed:5, mask:[[[7,0,-900],[7,0,900],[18,0,900],[18,0,-900]]]},
+        {type:'vk_chamfer', i:0, j:6, a:[0,5], b:[2,7], side:true, noblock:true, dz:6.9, seed:7, mask:[[[0,5,-900],[0,5,900],[0,16,900],[0,16,-900]]]}, {type:'vk_chamfer', i:8, j:6, a:[7,7], b:[9,5], out:[9,7], H:26, low:true, noblock:true, dz:13.9, seed:9},
         ...[[0,0],[1,0],[0,1],[7,0],[8,0],[8,1],[0,5],[0,6],[1,6],[7,6],[8,6],[8,5]].map(([i,j])=>({type:'vk_block', i, j})),
         {type:'vk_winbreak', i:6, j:0, noblock:true, side:'r', u:6.3}, {type:'vk_papers', i:2, j:5, seed:165, book:true, noblock:true},
         {type:'rune', i:5, j:1, text:VB().orsolde?"The old lord of Vellmoor lies on the bed with his eyes closed, grey and still. But it is a different stillness now: the stillness of a man who has been allowed, at last, to finish dying. The cracks in the stone run all over him, and they are full of light.":"The lord of Vellmoor lies in his great bed, in stone, under a violet coverlet gone grey with dust. His face is the face of a man who has been dying for a hundred years and has not been let."} ],
@@ -36713,9 +36715,9 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
   // ════ the library tower: behind the library's little door, eight-sided rooms one above another, a stair climbing round the walls of each, and the Archive at the top
   { const W=5, Hh=5, WH=WALL_H;
     const OCT=(w,h,seed)=>[   // cut the four corners off a room: diagonal walls, the outside put out of sight, the corner squares closed
-      {type:'vk_chamfer', i:0, j:0, a:[0,1], b:[1,0], noblock:true, dz:1.1, seed, mask:[[[0,1,WH],[-0.4,-0.4,WH+60],[1,0,WH]]]},
-      {type:'vk_chamfer', i:w-1, j:0, a:[w-1,0], b:[w,1], side:true, noblock:true, dz:w-0.1, seed:seed+1, mask:[[[w-1,0,0],[w,0,0],[w,1,0]],[[w-1,0,0],[w-1,-0.5,WH+60],[w+0.6,-0.5,WH+60],[w+0.6,0,0]]]},
-      {type:'vk_chamfer', i:0, j:h-1, a:[0,h-1], b:[1,h], side:true, noblock:true, dz:h-0.1, seed:seed+2, mask:[[[0,h-1,0],[0,h,0],[1,h,0]],[[0,h-1,0],[-0.5,h-1,WH+60],[-0.5,h+0.6,WH+60],[0,h+0.6,0]]]},
+      {type:'vk_chamfer', i:0, j:0, a:[0,1], b:[1,0], noblock:true, dz:1.1, seed, mask:[[[0,1,WH],[1,0,WH],[1,0,WH+900],[0,1,WH+900]]]},
+      {type:'vk_chamfer', i:w-1, j:0, a:[w-1,0], b:[w,1], side:true, noblock:true, dz:w-0.1, seed:seed+1, mask:[[[w-1,0,-900],[w-1,0,900],[w+9,0,900],[w+9,0,-900]]]},
+      {type:'vk_chamfer', i:0, j:h-1, a:[0,h-1], b:[1,h], side:true, noblock:true, dz:h-0.1, seed:seed+2, mask:[[[0,h-1,-900],[0,h-1,900],[0,h+9,900],[0,h+9,-900]]]},
       {type:'vk_chamfer', i:w-1, j:h-1, a:[w-1,h], b:[w,h-1], out:[w,h], H:26, low:true, noblock:true, dz:w+h-0.1, seed:seed+3},
       ...[[0,0],[w-1,0],[0,h-1],[w-1,h-1]].map(([i,j])=>({type:'vk_block', i, j})) ];
     // the stair: stone steps up the left wall, a landing in the far corner, on up the right wall into the floor above
@@ -36773,7 +36775,7 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
           {type:'vk_papers', i:1, j:3, seed:153, book:true, noblock:true}, {type:'vk_papers', i:2, j:2, seed:156, noblock:true}, {type:'vk_papers', i:4, j:3, seed:155, noblock:true},
           {type:'candlestand', i:4, j:1}, ...(lect?[{...lect, i:4, j:2}]:[]) ]; };
       A.entries={ fromBelow:{i:3,j:3}, fromLibrary:{i:3,j:3}, fromAbove:{i:3,j:3} }; }
-    ['vellsolar',...FLOORS,'vellarchive'].forEach(id=>wrap(id,'objects',l=>VELL_CUTS(l)));   // their cut-off corners show the dark beyond
+    ['vellsolar',...FLOORS,'vellarchive'].forEach(id=>wrap(id,'objects',l=>VELL_CUTS(l))); AREAS.vellsolar.octCut=2; [...FLOORS,'vellarchive'].forEach(id=>AREAS[id].octCut=1);   // their cut-off corners show the dark beyond
     // the library's little door now opens on the foot of the tower
     wrap('velllibrary','objects',l=>l.map(o=>o.type==='teleporter'&&o.to==='vellarchive'?{...o, to:FLOORS[0], entry:'fromBelow'}:o));
   }

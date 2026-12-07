@@ -16,7 +16,7 @@ const only=process.argv[2]&&process.argv[2]!=='-'?process.argv[2].split(','):nul
  const ids=(only||[...new Set(rects.map(r=>r.id))]).filter(id=>only||!fs.existsSync(OUT+'/t/'+id+'.webp')).filter((id,k)=>k%WN===WK); let n=0, bad=[];
  for(const id of ids){
    try{
-   const url=await page.evaluate(async id=>{ const A=AREAS[id]; const ent=Object.keys(A.entries||{})[0]; switchArea(id,ent); const calm=()=>{ for(let k=0;k<20;k++){ try{ if(typeof CS!=='undefined'&&CS.on) csSkip(); }catch(e){} } try{ if(typeof CS!=='undefined') CS.focus=null; }catch(e){} try{ closeDialog(); }catch(e){} }; calm();
+   const url=await page.evaluate(async id=>{ const A=AREAS[id]; const ent=Object.keys(A.entries||{})[0]; window.startCombat=()=>{}; switchArea(id,ent); try{ if(combat.active) endCombatSilently(); }catch(e){} const calm=()=>{ for(let k=0;k<20;k++){ try{ if(typeof CS!=='undefined'&&CS.on) csSkip(); }catch(e){} } try{ if(typeof CS!=='undefined') CS.focus=null; }catch(e){} try{ closeDialog(); }catch(e){} }; calm();
      const w=A.w, h=A.h, m=A.inside?0:1, need=Math.max(((w+h)*TW/2+120+m*360)/1200, ((w+h)*TH/2+WALL_H+120+m*260)/800); ZOOMV=Math.max(0.6,need); resizeGame();
      player.x=-50; player.y=-50;   // out of the picture
      const cx=w/2, cy=h/2; cam.x=-(cx-cy)*TW/2; cam.y=gc.height/2-ORIGIN_Y-(cx+cy)*TH/2+WALL_H*0.35;

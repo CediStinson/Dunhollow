@@ -36016,8 +36016,11 @@ const brickTower=function(c,i,j,r,H,o={}){ const q=P(i,j), rx=r*32, ry=r*16, rnd
 OBJ_DRAW.vk_btower=o=>brickTower(g,o.i+o.r,o.j+o.r,o.r,o.H||120,{seed:o.seed,slit:true,ivy:4,breach:true});
 // ── flagstones, stone by stone: irregular sizes, gaps of dirt, bevelled edges, tilts, chips, moss and grit
 OBJ_DRAW.vk_flags=o=>{ const rnd=rr(o.seed||5), W=o.fp[0], Hh=o.fp[1], base=o.dark?[92,86,78]:[134,128,116]; g.save();
+  // a winding road (o.path: [[i,j,width],...]): how far a point lies inside its ragged edge, <0 outside
+  const inside=o.path?((gi,gj)=>{ let best=-9; for(let k=0;k+1<o.path.length;k++){ const [ai,aj,aw]=o.path[k], [bi,bj,bw]=o.path[k+1], dx=bi-ai, dy=bj-aj, L=dx*dx+dy*dy||1, t=Math.max(0,Math.min(1,((gi-ai)*dx+(gj-aj)*dy)/L)), d=Math.hypot(gi-ai-dx*t,gj-aj-dy*t), w=(aw+(bw-aw)*t)/2;
+      best=Math.max(best, w+(fbm(gi*0.9,gj*0.9,(o.seed||5)+300)-0.5)*1.1-d); } return best; }):null;
   // the bed underneath: dark soil and grit
-  { const A=P(o.i,o.j),B=P(o.i+W,o.j),C=P(o.i+W,o.j+Hh),D=P(o.i,o.j+Hh); g.fillStyle=o.dark?'#2e261e':'#3e3428'; g.beginPath(); g.moveTo(A.x,A.y); g.lineTo(B.x,B.y); g.lineTo(C.x,C.y); g.lineTo(D.x,D.y); g.closePath(); g.fill(); }
+  if(!o.path){ const A=P(o.i,o.j),B=P(o.i+W,o.j),C=P(o.i+W,o.j+Hh),D=P(o.i,o.j+Hh); g.fillStyle=o.dark?'#2e261e':'#3e3428'; g.beginPath(); g.moveTo(A.x,A.y); g.lineTo(B.x,B.y); g.lineTo(C.x,C.y); g.lineTo(D.x,D.y); g.closePath(); g.fill(); }
   // lay out stones: each tile split into 1, 2 or 4 pieces, sometimes a long stone over two tiles
   const stones=[]; const used=new Set();
   const cs=o.cell||0.5, GW=Math.round(W/cs), GH=Math.round(Hh/cs);
@@ -36030,6 +36033,8 @@ OBJ_DRAW.vk_flags=o=>{ const rnd=rr(o.seed||5), W=o.fp[0], Hh=o.fp[1], base=o.da
   stones.forEach(s0=>{ for(let k=0;k<4;k++) s0[k]*=cs; });
   const ins=0.03;
   stones.forEach(([a,b,w,h])=>{ const v=rnd(); const i0=o.i+a+ins, j0=o.j+b+ins, i1=o.i+a+w-ins, j1=o.j+b+h-ins;
+    if(inside){ const e=inside(o.i+a+w/2,o.j+b+h/2); if(e<0 || (e<0.45 && rnd()<0.55-e)) return; }   // off the road, or a stone lost at its ragged edge (grass shows through)
+    const over=o.over && rnd()<o.over;   // grass and moss growing over this stone
     if(v<(o.miss||0.12)*0.45){ // missing: a hollow of soil, maybe grass
       const A=P(i0,j0),B=P(i1,j0),C=P(i1,j1),D=P(i0,j1); g.fillStyle=rnd()<0.5?'#3a4a26':'#2a2018'; g.beginPath(); g.moveTo(A.x,A.y); g.lineTo(B.x,B.y); g.lineTo(C.x,C.y); g.lineTo(D.x,D.y); g.closePath(); g.fill();
       g.strokeStyle='rgba(0,0,0,0.45)'; g.lineWidth=2; g.beginPath(); g.moveTo(D.x,D.y); g.lineTo(A.x,A.y); g.lineTo(B.x,B.y); g.stroke();
@@ -36049,6 +36054,8 @@ OBJ_DRAW.vk_flags=o=>{ const rnd=rr(o.seed||5), W=o.fp[0], Hh=o.fp[1], base=o.da
     const chip=rnd()<0.22; g.fillStyle=`rgb(${col[0]},${col[1]},${col[2]})`; g.beginPath(); g.moveTo(A.x,A.y);
     if(chip){ g.lineTo(A.x+(B.x-A.x)*0.7,A.y+(B.y-A.y)*0.7); g.lineTo(B.x+(C.x-B.x)*0.3-(B.x-A.x)*0.12,B.y+(C.y-B.y)*0.3); g.lineTo(B.x+(C.x-B.x)*0.4,B.y+(C.y-B.y)*0.4); } else g.lineTo(B.x,B.y);
     g.lineTo(C.x,C.y); g.lineTo(D.x,D.y); g.closePath(); g.fill();
+    if(over){ g.fillStyle='rgba(84,112,48,0.55)'; g.beginPath(); g.ellipse((A.x+C.x)/2+(rnd()-0.5)*6,(A.y+C.y)/2,Math.abs(B.x-D.x)*0.32,Math.abs(C.y-A.y)*0.3,0,0,7); g.fill();
+      g.strokeStyle=rnd()<0.5?'#5f8a36':'#6e9440'; g.lineWidth=1.2; for(let n=0;n<7;n++){ const x=(A.x+C.x)/2+(rnd()-0.5)*Math.abs(B.x-D.x)*0.7, y=(A.y+C.y)/2+(rnd()-0.5)*5; g.beginPath(); g.moveTo(x,y); g.quadraticCurveTo(x+(rnd()-0.5)*3,y-4,x+(rnd()-0.5)*5,y-5-rnd()*7); g.stroke(); } }
     // light on the far edges, a soft gradient across the face
     g.strokeStyle='rgba(255,250,235,0.12)'; g.lineWidth=1; g.beginPath(); g.moveTo(D.x,D.y); g.lineTo(A.x,A.y); g.lineTo(chip?A.x+(B.x-A.x)*0.7:B.x,chip?A.y+(B.y-A.y)*0.7:B.y); g.stroke();
     g.strokeStyle='rgba(20,16,12,0.32)'; g.lineWidth=0.8; g.beginPath(); g.moveTo(D.x,D.y); g.lineTo(C.x,C.y); g.lineTo(B.x+(chip?(C.x-B.x)*0.4:0),B.y+(chip?(C.y-B.y)*0.4:0)); g.stroke();
@@ -36119,15 +36126,15 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
       entries:{ fromBlack:{i:1,j:9}, fromGate:{i:34,j:3} } },
     vellgate:{ ...BASE, w:24, h:18, theme:'road', label:'Castle Vellmoor · The Gate', dens:0, alpine:(gx,gy,w,h)=>0.3*(0.7+0.3*fbm(gx*0.4,gy*0.4,183)),
       objects:wideObjs('vellgate',()=>{ const l=[ {type:'teleporter', i:0, j:14, to:'vellroad', entry:'fromGate'},
-          {type:'vk_flags', i:0, j:13, fp:[10,3], seed:21, miss:0.32, noblock:true, flat:true, dz:-99}, {type:'vk_flags', i:9, j:3, fp:[5,10], seed:23, miss:0.22, noblock:true, flat:true, dz:-99},
-          {type:'vk_btower', i:1, j:0, r:1.6, H:150, seed:4}, {type:'vk_bwall', i:4, j:1, fp:[5,1], H:104, seed:7, breachAt:0.55, breachW:0.14}, {type:'vk_gate', i:9, j:0, fp:[5,2], H:134, seed:9},
-          {type:'vk_bwall', i:14, j:1, fp:[5,1], H:110, seed:13}, {type:'vk_btower', i:19, j:0, r:1.6, H:126, seed:8}, {type:'vk_heap', i:22, j:3, s:1.5, seed:12, noblock:true}, {type:'vk_heap', i:6, j:3, s:1.1, seed:14, noblock:true},
+          {type:'vk_flags', i:0, j:1, fp:[17,16], seed:21, miss:0.22, over:0.22, noblock:true, flat:true, dz:-99, path:[[-1,14.6,2.4],[3.5,14.8,2.6],[6.5,14.2,2.7],[9,12.6,2.8],[10.7,10.2,2.8],[11.4,7.4,2.9],[11.5,4.6,3.6],[11.5,2,4.6]]},   // one winding road, broken and overgrown at its edges, from the hill road to the gate
+          {type:'vk_btower', i:1.4, j:-0.1, r:1.6, H:390, seed:4}, {type:'vk_bwall', i:3, j:1, fp:[6,1], H:196, seed:7, breachAt:0.55, breachW:0.14}, {type:'vk_gate', i:9, j:0, fp:[5,2], H:330, seed:9}, {type:'vk_btower', i:7.9, j:0.1, r:1.25, H:430, seed:5}, {type:'vk_btower', i:12.9, j:0.1, r:1.25, H:420, seed:6},
+          {type:'vk_bwall', i:14, j:1, fp:[5,1], H:204, seed:13}, {type:'vk_btower', i:17.4, j:-0.1, r:1.6, H:370, seed:8},{type:'vk_btower', i:8.5, j:-5.5, r:1.5, H:560, seed:34, noblock:true, dz:-62}, {type:'vk_btower', i:3.5, j:-3, r:1.5, H:430, seed:32, noblock:true, dz:-61}, {type:'vk_btower', i:14.2, j:-3.3, r:1.8, H:470, seed:33, noblock:true, dz:-61}, {type:'vk_bwall', i:6, j:-3, fp:[8,2], H:360, seed:31, noblock:true, dz:-60},   // the castle beyond the curtain wall: the hall, its towers, the high keep {type:'vk_heap', i:22, j:3, s:1.5, seed:12, noblock:true}, {type:'vk_heap', i:6, j:3, s:1.1, seed:14, noblock:true},
           {type:'rune', i:11, j:2, text:"The gate is shut and barred from inside. Through the gap beneath it you can see a courtyard, grey with dust, and people standing in it. None of them moves. None of them has moved for a very long time."},
-          {type:'vk_knight', i:8, j:6, dir:dirFromDelta(1,0), seed:3}, {type:'vk_knight', i:14, j:6, dir:dirFromDelta(-1,0), seed:8}, {type:'vk_knight', i:8, j:10, dir:dirFromDelta(1,0), seed:11, moss:true}, {type:'vk_plinth', i:14, j:10}, {type:'vk_toppled', i:16, j:12, rot:1.2, seed:9, opts:VKNIGHT(), noblock:true},
+          ...[4,6,8,10].flatMap((j,k)=>[{type:'vk_knight', i:8, j, dir:dirFromDelta(1,0), seed:3+k*4, moss:k===2}, ...(k===3?[{type:'vk_plinth', i:14, j}]:[{type:'vk_knight', i:14, j, dir:dirFromDelta(-1,0), seed:5+k*4, moss:k===1}])]), {type:'vk_knight', i:17, j:11, dir:dirFromDelta(-1,-1), seed:23},   // a guard of honour lining the road, one fallen from its plinth {type:'vk_toppled', i:16, j:12, rot:1.2, seed:9, opts:VKNIGHT(), noblock:true},
           {type:'vk_banner', i:8, j:3}, {type:'vk_banner', i:15, j:3},
           {type:'vk_bedroll', i:3, j:9, noblock:true}, {type:'campfire', i:5, j:10}, {type:'logpile', i:2, j:11},
           {type:'bones', i:18, j:8, noblock:true}, {type:'vk_sword', i:19, j:9, rot:-0.7, noblock:true}, {type:'vk_sword', i:5, j:6, rot:0.9, shield:true, noblock:true}, {type:'bones', i:4, j:5, noblock:true},
-          {type:'vk_crow', i:9, j:0, h:150, noblock:true}, {type:'vk_crow', i:2, j:1, h:166, noblock:true}, {type:'vk_crow', i:17, j:13, noblock:true}, {type:'vk_puddle', i:12, j:12, s:1, seed:3, noblock:true, flat:true, dz:-96},
+          {type:'vk_crow', i:9, j:0, h:440, noblock:true}, {type:'vk_crow', i:2, j:1, h:342, noblock:true}, {type:'vk_crow', i:17, j:13, noblock:true}, {type:'vk_puddle', i:12, j:12, s:1, seed:3, noblock:true, flat:true, dz:-96},
           {type:'rockridge', i:21, j:15, fp:[2,1], v:3}, {type:'boulder', i:22, j:9, v:2}, {type:'boulder', i:1, j:5, v:4} ];
         [[3,4],[6,8],[16,6],[19,12],[21,6],[13,15],[7,16],[17,16]].forEach(([i,j],k)=>l.push({type:'vk_weeds', i, j, n:12, seed:k+3, noblock:true}));
         [[1,16],[22,13],[23,6],[5,17],[20,17]].forEach(([i,j],k)=>l.push(tree(i,j,'pine',0.8+k*0.08)));

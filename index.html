@@ -36781,6 +36781,64 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
         logMsg('At her feet lie her robe of violet and gold, and the Staff of Still Hours, its hourglass empty.','#e8c060'); giveQuestItem('arch_robe',true); giveQuestItem('staff_hours',true); VELL_KEY_DROP(2); autosaveSoon(200); }
       if(/^vell(warden|twins|bell|wraith|orsolde)$/.test(faction||'')) autosaveSoon(200);
     }catch(e){ console.warn(e); } return r; }; }
+  // ════════ phases and great blows: each castle boss turns harder as it weakens, and some blows can all but kill you ════════
+  // a great blow: a long, glowing wind-up with its side shown; unparried it takes a share of your whole health, blocked a little of it, perfectly parried none
+  const BIG=(f,frac,name,col)=>{ beginWind(f); const w=Math.max(f.wind,2.2); f.wind=f.t=w; f.feintAt=0; f.swingDir=['left','up','right'][Math.floor(Math.random()*3)]; f._big={frac,name,col:col||'255,90,60'};
+    banner(name,'#ff8a6a',1300); floatText([f.i,f.j-0.004],'Parry it, or it breaks you','#ffb0a0'); try{ SND.clang(0.4); }catch(e){} };
+  { const _imp=impact; impact=function(f){ if(!f || !f._big) return _imp.apply(this,arguments);
+      const B=f._big; f._big=null; lunge(f,player); f.strikeAt=clock; duel.lastImpact=clock;
+      const sideOk=duel.st==='parry' && duel.parryDir===f.swingDir, since=clock-duel.parryAt;
+      if(sideOk && since<=perfectFor(player)){ f._parriedAt=clock; f.state='stagger'; f.t=1.6; if(!f.quick) f.k++; slowmo.scale=0.2; slowmo.t=0.3; shake=Math.max(shake,8);
+        floatText(tileOf(player),'PERFECT!','#ffffff',true); floatText([f.i,f.j-0.003],'Turned aside!','#ffe8a0'); try{ SND.perfect(); }catch(e){} momGain(35); burst(player,f,'#fff4c0',20);
+        if(isB(f,'orsolde') && f.warded){ f.wardHits=(f.wardHits||0)+1; if(f.wardHits>=3){ f.warded=false; f.wardGoneAt=clock; banner('Her ward breaks','#c8a0ff',1400); } else floatText([f.i,f.j-0.005],'The ward cracks ('+f.wardHits+'/3)','#c8a0ff'); }
+        return; }
+      const blocked=sideOk && since<=windowFor(player), n=Math.max(1,Math.round(player.maxHp*B.frac*(blocked?0.3:1)*(combat.practice?0:1)));
+      player.hp-=n; player.flash=0.7; shake=Math.max(shake,blocked?9:16); momGain(-25); duel.ripUntil=0; duel.st='hit'; duel.t=PARRY.hitStun*(blocked?1.2:1.8);
+      try{ SND.hurt(false); SND.pain(player,player.hp<=0); }catch(e){} floatText(tileOf(player),'-'+n,'#ff5a4a',true); floatText([player.i,player.j-0.001],blocked?'It drives you to your knees':B.name+'!','#ffb0a0'); updateHud();
+      f.state='recover'; f.t=1.3; if(!f.quick) f.k++; if(player.hp<=0) defeat(); }; }
+  // a great blow shows: a ring of hard light round his feet that tightens as it comes
+  { const _da=drawActorBase; drawActorBase=function(e){ const r=_da.apply(this,arguments); try{ if(e && e._big && e.state==='windup' && !e.dead){ const s=P(e.x,e.y), k=1-Math.max(0,e.t)/e.wind, c=e._big.col;
+        g.save(); g.globalCompositeOperation='lighter'; glow(s.x,s.y-60,50+k*20,80,c,0.25+0.35*k); g.strokeStyle=`rgba(${c},${0.5+0.4*k})`; g.lineWidth=2+k*3; g.beginPath(); g.ellipse(s.x,s.y,70-k*40,26-k*15,0,0,Math.PI*2); g.stroke(); g.restore(); } }catch(err){} return r; }; }
+  // a quicker hand: phases shorten the wind-ups (never below what you can read)
+  { const _bw=beginWind; beginWind=function(f,quick){ const r=_bw.apply(this,arguments); try{ if(f && f.vfast && !f._big){ const busy=playerBusy(); f.wind=Math.max(busy+PARRY.fairRead, f.wind*f.vfast, 0.45); f.t=f.wind; if(f.feintAt) f.feintAt=f.wind*0.45; } }catch(e){} return r; }; }
+  // the phases, checked through the fight
+  const PH=(f,n,title,text,col)=>{ if((f.vph||1)>=n) return false; f.vph=n; banner(title,col||'#ffd070',1900); logMsg(text,col||'#ffd070'); shake=Math.max(shake,10); return true; };
+  setInterval(()=>{ try{ if(!running || !combat.active || combat.phase!=='fight') return; const f=combat.foe; if(!f || f.dead || !f.vboss) return; const hp=f.hp/f.maxHp;
+    if(isB(f,'warden')){
+      if(hp<=0.5 && PH(f,2,'The Warden’s fury','The Warden roars without a mouth. Light pours out of every crack in him, and he comes on faster, swinging the maul like a man swatting wasps.')){ f.vfast=0.8; f._bigNext=clock+3; }
+      if(hp<=0.2 && PH(f,3,'He will not fall','Plates of stone crawl back over the light, grinding into place. Two of them, at least. Whatever is inside him does not want to stop.')){ f.plates=Math.min(4,(f.plates||4)+2); f.exposedUntil=0; f.vfast=0.7; f._bigNext=clock+2; }
+      if((f.vph||1)>=2 && f.state==='guard' && clock>=(f._bigNext||0) && f.t>0.3){ BIG(f,(f.vph>=3?0.65:0.5),'Earthbreaker','255,170,80'); f._bigNext=clock+(f.vph>=3?9:14); } }
+    if(isB(f,'white')||isB(f,'black')){ const other=mobs.find(m=>m!==f && m.faction==='velltwins');
+      if(other && other.dead && PH(f,2,'Alone on the board',(isB(f,'white')?'The White Knight':'The Black Knight')+' looks down at the other, lying in pieces on the squares. Then up at you. He does not hurry now. He does not need to.')){ f.hp=Math.min(f.maxHp,f.hp+Math.round(f.maxHp*0.25)); f.vfast=0.75; f._bigNext=clock+3; }
+      if((f.vph||1)>=2 && f.state==='guard' && clock>=(f._bigNext||0) && f.t>0.3){ BIG(f,0.45,isB(f,'white')?'Checkmate':'The Black Gambit','230,230,220'); f._bigNext=clock+12; } }
+    if(isB(f,'bell')){
+      if(hp<=0.5 && PH(f,2,'The bell tolls for you','The great bell swings on its own now, and every stroke of it goes through you like cold water. The ringer laughs with no breath.','#ffe8a0')){ f._bigNext=clock+4; }
+      if(hp<=0.22 && PH(f,3,'The death knell','Faster, faster: the bell is ringing for a death, and it does not much mind whose.','#ffe8a0')){ f.vfast=0.75; f._bigNext=clock+2; }
+      if((f.vph||1)>=2 && f.state==='guard' && clock>=(f._bigNext||0) && f.t>0.3){ BIG(f,(f.vph>=3?0.6:0.45),'The Great Toll','255,232,160'); f._bigNext=clock+(f.vph>=3?8:12); } }
+    if(isB(f,'orsolde')){
+      if(!f._bigNext) f._bigNext=clock+9;
+      if(f.vphase===3 && hp<=0.12 && PH(f,4,'The last grain','The stone splits off her like a shell and falls away, and underneath she is only a woman, very tired, very angry, with one grain of sand left in her glass. She will spend it on you.','#c8a0ff')){ f.vphase=4; f.vfast=0.7; f._bigNext=clock+2; }
+      const cd=f.vphase>=4?7:f.vphase===3?11:f.vphase===2?13:16, fr=f.vphase>=4?0.9:f.vphase===3?0.75:0.65, nm=f.vphase>=4?'Stillness':'The Hour Strikes';
+      if(f.state==='guard' && clock>=f._bigNext && f.t>0.3 && !(ORS.gazeUntil>clock)){ BIG(f,fr,nm,'200,160,255'); f._bigNext=clock+cd; } }
+  }catch(e){} },120);
+  // after a death, or when you walk off, the next fight starts fresh
+  { const _sc=startCombat; startCombat=function(){ try{ mobs.forEach(m=>{ if(m.vboss && !m.dead && !combat.active){ m.vph=1; m.vfast=0; m._big=null; m._bigNext=0; } }); }catch(e){} return _sc.apply(this,arguments); }; }
+  { const _w=wound; wound=function(f,n,label,col){ if(f && isB(f,'orsolde') && f.vphase===4 && n>0){ return _w.call(this,f,n,label||'She bleeds sand',col); } return _w.apply(this,arguments); }; }
+
+  // ════════ the Hour-Shades: the castle's servants, caught between one moment and the next ════════
+  // they flicker in and out of the hour: while they are faded, a blade goes straight through them. Strike when they are solid.
+  STYLES.vshade={ label:'Hour-Shade', pattern:[ {wait:0.7, wind:0.75, after:0.6, dir:'left'}, {wait:0.5, wind:0.7, after:0.6, dir:'right', feint:'left'}, {wait:0.9, wind:0.85, after:0.7, dir:'up'}, {wait:0.4, wind:0.65, after:0.55, dir:'left', feint:'up'} ]};
+  const SHADE_KIND=[ ['Shade of a Steward',{gender:'m',hair:2,hairColor:7,beard:2,equip:{torso:'velvet_doublet',weapon:'dagger'}}], ['Shade of a Kitchen-Maid',{gender:'f',hair:4,hairColor:3,equip:{torso:'smock',weapon:'hatchet'}}],
+    ['Shade of a Groom',{gender:'m',hair:3,hairColor:2,equip:{torso:'shirt',weapon:'pitchfork'}}], ['Shade of a Lady-in-Waiting',{gender:'f',hair:5,hairColor:9,equip:{torso:'tunic_deep',armor:'crimson_robe',weapon:'dagger'}}], ['Shade of a Gate-Guard',{gender:'m',hair:1,hairColor:1,beard:3,equip:{torso:'shirt',armor:'gambeson',weapon:'spear'}}] ];
+  window.VSHADE=(n,i,j,kind)=>{ const K=SHADE_KIND[(kind??n)%SHADE_KIND.length]; return { name:K[0], type:'bandit', i, j, dir:1, faction:'vellshade_'+n, style:'vshade', hpMul:0.85, daily:true, vshade:n, opts:{...COURT(K[1]), vkGhost:'180,140,255'} }; };
+  const shadeFaded=f=>{ const T=(clock+(f.vshade||0)*0.83)%3.2; return T<1.15; };
+  { const _rm=resetMobs; resetMobs=function(){ const r=_rm.apply(this,arguments); try{ mobs.forEach(m=>{ const sp=MOB_SPAWNS[m.id]; if(sp && sp.vshade!=null) m.vshade=sp.vshade; }); }catch(e){} return r; }; }
+  { const _w=wound; wound=function(f,n,label,col){ if(f && f.vshade!=null && n>0 && shadeFaded(f)){ floatText(tileOf(f),'Through nothing','#c8b0ff'); floatText([f.i,f.j-0.002],'Strike when it is solid','#c8b0ff'); return; } return _w.apply(this,arguments); }; }
+  { const _da=drawActorBase; drawActorBase=function(e){ if(e && e.vshade!=null){ if(e.dead){ const t=(e.fallT||0)/1.1; if(t>=1) return; g.save(); g.globalAlpha*=1-t; try{ const was=e.dead; e.dead=false; e.state='guard'; _da.apply(this,arguments); e.dead=was; e.state='down'; } finally{ g.restore(); } return; }   // a beaten shade goes out like breath on glass
+        if(shadeFaded(e)){ g.save(); g.globalAlpha*=0.32; try{ return _da.apply(this,arguments); } finally{ g.restore(); } } } return _da.apply(this,arguments); }; }
+  { const _v=victory; victory=function(faction){ const r=_v.apply(this,arguments); try{ if(/^vellshade_/.test(faction||'')){ logMsg('The shade thins and goes out like breath on a cold window. For a moment you hear the castle as it was: voices, a dog, someone laughing on the stair.','#c8b0ff'); if(Math.random()<0.5){ const c=8+Math.floor(Math.random()*30); player.purse+=c; updateHud(); logMsg('Where it stood, a few coins that were in its pocket a hundred years ago: '+formatCoin(c)+'.','#e8c060'); } } }catch(e){} return r; }; }
+  // where they linger: the yard, the guardroom, the chapel, the hall, the library (gone for good once the hour ends)
+  [['vellbailey',[[1,12,7,4],[2,5,4,1]]],['vellguard',[[3,0,3,4]]],['vellchapel',[[4,3,2,3],[5,6,4,1]]],['vellhall',[[6,9,5,0]]],['velllibrary',[[7,7,5,3]]]].forEach(([id,L])=>wrap(id,'mobs',l=>CHOICE.vellDone?l:[...l, ...L.map(([n,i,j,k])=>VSHADE(n,i,j,k))]));
   // after the hour ends, the frozen court is only dust
   { const _f=OBJ_DRAW.vk_figure; OBJ_DRAW.vk_figure=o=>{ if(CHOICE.vellDone){ const q=P(o.i+0.5,o.j+0.5); g.save(); g.fillStyle='rgba(160,152,140,0.85)'; g.beginPath(); g.ellipse(q.x,q.y,16,6,0,0,Math.PI*2); g.fill(); g.fillStyle='rgba(190,182,170,0.9)'; g.beginPath(); g.ellipse(q.x-3,q.y-3,9,4,0,0,Math.PI*2); g.fill(); g.restore(); return; } return _f(o); }; }
   // the heavy static pieces are painted once into their own picture and then simply laid down each frame

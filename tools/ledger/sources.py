@@ -55,6 +55,7 @@ M = {
  'vkn_gauntlets': "Made by Brother Anselm in the Castle Vellmoor guardroom from two Stone Hands, for 1g 5s (1g 4s for cloth). Part of the Vellmoor Knight set.",
  'vkn_greaves': "Made by Brother Anselm in the Castle Vellmoor guardroom from two Stone Legs, for 1g 5s (1g 4s for cloth). Part of the Vellmoor Knight set.",
  'vkn_sabatons': "Made by Brother Anselm in the Castle Vellmoor guardroom from two Stone Feet, for 1g 5s (1g 4s for cloth). Part of the Vellmoor Knight set.",
+ 'vkn_spaulders': "Made by Brother Anselm in the Castle Vellmoor guardroom from two Stone Shoulders, for 1g 5s (instead of the Champion's Shoulder-Shield). Not part of the set.",
  'vell_key': "Dropped by Castle Vellmoor's Stone Knights (about one in eight; they reassemble overnight) and by every Vellmoor boss (one each; Orsolde two). Opens one lock in the Vault, down a stair behind the Solar.",
  'mount_horse': "Handed to you with your grey mare when Garrow saddles her (“A Horse of Your Own”). Keep it in your pack to call her.",
  'mount_destrier': "Comes with Sable, the black destrier Garrow sells (level 14, after your first horse). Keep it in your pack to call him.",

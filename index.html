@@ -34314,7 +34314,7 @@ function dropGone(){ try{ if(!player || !player.opts) return; let coin=0, n=0; c
   const drawMount=(x,y,phi,ph,mv,tack,headOnly,ridden,kind)=>{ const M=kind||MOUNT()||'horse', G=horseGear();
     if(M==='mule'){ drawMule3D.headOnly=!!headOnly; try{ drawMule3D(x,y,phi,ph,mv,tack,false,4); } finally{ drawMule3D.headOnly=false; } if(headOnly) return null; const cf=Math.cos(phi), sf=Math.sin(phi), b=mv?Math.abs(Math.cos(ph))*1.1:0; return {x:x+(-2*cf)*1.5, y:y+((-2*sf)*0.5-(45.5+b))*1.5}; }   /* Old Bess carries you on her pack saddle */
     if(M==='destrier'){ const Z=1.12; g.save(); g.translate(x,y); g.scale(Z,Z); g.translate(-x,-y); drawHorse3D.ridden=!!ridden; drawHorse3D.headOnly=!!headOnly; drawHorse3D.gear=tack?G:null; let s; try{ drawHorse3D(x,y,phi,ph,mv,tack,tack,17,HORSE_COATS[3]); s=drawHorse3D.seat; } finally{ drawHorse3D.ridden=false; drawHorse3D.headOnly=false; drawHorse3D.gear=null; g.restore(); } return s?{x:x+(s.x-x)*Z, y:y+(s.y-y)*Z}:null; }   /* a hand taller than any horse in the valley */
-    if(M==='spider'){ if(headOnly) return null; drawSpider3D(x,y,phi,ph,mv,{S:1.55}); return drawSpider3D.seat; }
+    if(M==='spider'){ if(headOnly) return null; drawSpider3D(x,y,phi,ph,mv,{S:1.55, seed:3}); return drawSpider3D.seat; }
     if(M==='bear'){ drawBear3D.gear=tack?G:null; drawBear3D.headOnly=!!headOnly; try{ drawBear3D(x,y,phi,ph,mv,{col:BEAR_MOUNT_COL,S:1.8,tack,harness:tack,seed:21}); } finally{ drawBear3D.gear=null; drawBear3D.headOnly=false; } return drawBear3D.seat; }
     drawHorse3D.ridden=!!ridden; drawHorse3D.headOnly=!!headOnly; drawHorse3D.gear=tack?G:null; try{ drawHorse3D(x,y,phi,ph,mv,tack,tack,M==='ashen'?13:11,M==='skel'?SKEL_COAT:M==='ashen'?ASHEN_COAT:ASH_COAT); } finally{ drawHorse3D.ridden=false; drawHorse3D.headOnly=false; drawHorse3D.gear=null; } return drawHorse3D.seat; };
   window.drawMount=drawMount;
@@ -35049,7 +35049,7 @@ function drawSpiderFoe(x,B,e,pose){ const o=e.opts||{}, sz=o.size, frost=!!o.fro
   const S=sz==='ling'?0.55:sz==='brood'?2.6:0.9;
   let phi; if(combat.active && combat.foe===e){ const pp=P(player.x??player.i+0.5,player.y??player.j+0.5), dx=pp.x-x, dy=pp.y-B; phi=Math.atan2(2*dy,dx); } else phi=(90-(e.dir||0)*45)*Math.PI/180;
   const col=frost?(sz==='brood'?'#9ab0c8':'#c8d4e2'):sz==='brood'?'#3a2c32':sz==='ling'?'#7a6a60':'#4e4248';
-  drawSpider3D(x,B,phi,gt*7+(e.i||0),!!e.moving,{S, col, saddle:false, raise:pose&&pose.kind==='raise'?Math.min(1,pose.t):0, strike:pose&&pose.kind==='strike'?Math.min(1,pose.t):0, dead:!!e.dead,
+  drawSpider3D(x,B,phi,gt*7+(e.i||0),!!e.moving,{S, col, seed:(e.i||0)*7+(e.j||0)*13+((e.name||'').length*3), saddle:false, raise:pose&&pose.kind==='raise'?Math.min(1,pose.t):0, strike:pose&&pose.kind==='strike'?Math.min(1,pose.t):0, dead:!!e.dead,
     plain:sz!=='brood' && !frost, mark:frost?'rgba(90,170,230,0.85)':null, eye:frost?'120,200,255':sz==='brood'?'255,40,40':null });
   if(frost && !e.dead){ g.save(); g.globalCompositeOperation='lighter'; glow(x,B-20*S,40*S,18*S,'150,210,255',0.12); g.restore(); } }
 function drawSpider(x,B,e,pose){ const o=e.opts||{}, sz=o.size==='ling'?0.75:o.size==='brood'?2.05:1.25, dead=!!e.dead, raise=pose&&pose.kind==='raise'?Math.min(1,pose.t):0, strike=pose&&pose.kind==='strike'?Math.min(1,pose.t):0;
@@ -35321,9 +35321,13 @@ function drawSpider3D(X,Y,phi,ph,moving,o){ o=o||{}; const S=o.S||1, cf=Math.cos
         if(k>0){ g.fillStyle=tone(col,-0.4); g.beginPath(); g.ellipse(A.x,A.y,wa*1.05,wa*0.85,0,0,Math.PI*2); g.fill(); g.fillStyle=tone(col,0.25); g.beginPath(); g.arc(A.x-wa*0.25,A.y-wa*0.3,wa*0.35,0,Math.PI*2); g.fill(); } }   // the knuckle at each joint
       const F=P2[P2.length-1]; g.fillStyle='#0a0606'; g.beginPath(); g.arc(F.x,F.y,0.55*S,0,Math.PI*2); g.fill(); }}); };   // the claw-tuft
   const SPREAD=[[1.05,0.55],[0.42,0.95],[-0.28,1],[-0.95,0.62]];   // front pair reaches forward, the back pair trails
-  [-1,1].forEach(sd=>SPREAD.forEach(([fw,out],k)=>{ const gait=ph*2+k*1.7+(sd>0?0:Math.PI), st=moving?Math.sin(gait):0, lift=moving?Math.max(0,Math.cos(gait))*4:0;
+  const SEED=o.seed||0, IDLE=!moving && !DEAD && !RA && !ST, hsh=n=>{ const v=Math.sin(SEED*12.9898+n*78.233)*43758.5453; return v-Math.floor(v); };
+  const idleLift=(k,sd)=>{ if(!IDLE) return 0; const P=6+hsh(k*2+(sd>0?1:0))*5, t=((gt+hsh(k*7+(sd>0?3:0))*P)%P); return t<0.55 ? Math.sin(t/0.55*Math.PI)*(k===0?5:3.2) : 0; };   /* now and then one leg lifts and sets down again */
+  const palp=IDLE ? Math.sin(gt*2.6+SEED)*0.7+(((gt+hsh(40)*5)%5)<0.8?Math.sin(((gt+hsh(40)*5)%5)/0.8*Math.PI*2)*1.4:0) : 0;   /* the palps feel about */
+  const chew=IDLE ? (((gt+hsh(50)*4.5)%4.5)<0.6 ? Math.sin(((gt+hsh(50)*4.5)%4.5)/0.6*Math.PI*2)*0.5+0.5 : 0) : 0;   /* and the fangs work, open and shut */
+  [-1,1].forEach(sd=>SPREAD.forEach(([fw,out],k)=>{ const gait=ph*2+k*1.7+(sd>0?0:Math.PI), st=moving?Math.sin(gait):0, lift=moving?Math.max(0,Math.cos(gait))*4:idleLift(k,sd);
       const hx=8-k*3.2, hz=sd*(5+(k===0||k===3?0.5:1.5)), reach=k===0||k===3?31:27;
-      let pts=[[hx,15+bob,hz], [hx+fw*5,20+bob,sd*(8+out*3)], [hx+fw*reach*0.4,30+bob-k*0.5+lift*0.4,sd*(10+out*reach*0.38)], [hx+fw*reach*0.62,24+bob+lift*0.5,sd*(11+out*reach*0.56)], [hx+fw*reach*0.85+st*3,10+lift,sd*(11+out*reach*0.76)], [hx+fw*reach+st*5,lift,sd*(11+out*reach*0.88)]];
+      let pts=[[hx,15+bob,hz], [hx+fw*5,20+bob,sd*(8+out*3)], [hx+fw*reach*0.4,30+bob-k*0.5+lift*0.4,sd*(10+out*reach*0.38)], [hx+fw*reach*0.62,24+bob+lift*0.5,sd*(11+out*reach*0.56)], [hx+fw*reach*0.85+st*3+(moving?0:lift*fw*0.3),10+lift,sd*(11+out*reach*0.76)], [hx+fw*reach+st*5+(moving?0:lift*fw*0.5),lift*(moving?1:1.15),sd*(11+out*reach*0.88)]];
       if(RA && k<2){ pts=[[hx,15,hz],[hx+4,22,sd*8],[hx+10+k*3,36,sd*11],[hx+16+k*3,44-k*4,sd*13],[hx+22+k*4,46-k*7,sd*14],[hx+27+k*4,43-k*8,sd*14.5]]; }   // rearing: the forelegs up, claws spread
       if(DEAD){ pts=[[hx,12,hz],[hx+fw*3,15,sd*7],[hx+fw*6,22,sd*9],[hx+fw*5,26,sd*7],[hx+fw*3,28,sd*4],[hx+fw*1,29,sd*2]]; }   // dead: curled in over the belly
       LEG(pts,4.4-k*0.2,sd*cf<0.15); }));
@@ -35348,8 +35352,8 @@ function drawSpider3D(X,Y,phi,ph,moving,o){ o=o||{}; const S=o.S||1, cf=Math.cos
       g.strokeStyle='rgba(0,0,0,0.35)'; g.lineWidth=0.6*S; g.beginPath(); [[11,4],[8,6.5],[2,7],[-2,5]].forEach(([x,z])=>[-1,1].forEach(sd=>{ const q=pr(x,19+bob,sd*z); g.moveTo(fv.x,fv.y); g.lineTo(q.x,q.y); })); g.stroke();
       const hd=pr(11,21+bob,0); g.fillStyle='rgba(255,240,220,0.12)'; g.beginPath(); g.ellipse(hd.x,hd.y,3.2*S,1.6*S,0,0,Math.PI*2); g.fill(); }}); }   // the raised head region
   // palps and fangs
-  [-1,1].forEach(sd=>{ LEG([[15,14+bob,sd*2.6],[19,17+bob,sd*4.5],[23+ST*3,12+bob,sd*5],[25+ST*4,7+bob,sd*4.6]],1.9,sd*cf<0.15); });
-  { const ch=[-1,1].map(sd=>({b:pr(15.5,13+bob,sd*1.7), t:pr(17.5+ST*3,7+bob-ST*2,sd*(1.4+ST*0.8))})); parts.push({d:pr(16,12,0).d+0.3, f:()=>{ ch.forEach(({b,t})=>{ const gr=g.createLinearGradient(b.x,b.y-2*S,b.x,b.y+3*S); gr.addColorStop(0,tone(C,0.25)); gr.addColorStop(1,D); g.fillStyle=gr; g.beginPath(); g.ellipse(b.x,b.y,2.3*S,3*S,0,0,Math.PI*2); g.fill();   // the chelicerae
+  [-1,1].forEach(sd=>{ const pw=palp*(sd>0?1:-0.7); LEG([[15,14+bob,sd*2.6],[19,17+bob+pw*0.4,sd*4.5],[23+ST*3+pw*0.6,12+bob+pw,sd*5],[25+ST*4+pw*0.8,7+bob+pw*1.2,sd*(4.6+chew*0.6)]],1.9,sd*cf<0.15); });
+  { const ch=[-1,1].map(sd=>({b:pr(15.5,13+bob,sd*1.7), t:pr(17.5+ST*3+chew*0.6,7+bob-ST*2+chew*1.2,sd*(1.4+ST*0.8+chew*1.4))})); parts.push({d:pr(16,12,0).d+0.3, f:()=>{ ch.forEach(({b,t})=>{ const gr=g.createLinearGradient(b.x,b.y-2*S,b.x,b.y+3*S); gr.addColorStop(0,tone(C,0.25)); gr.addColorStop(1,D); g.fillStyle=gr; g.beginPath(); g.ellipse(b.x,b.y,2.3*S,3*S,0,0,Math.PI*2); g.fill();   // the chelicerae
       g.strokeStyle='#0c0606'; g.lineWidth=1.3*S; g.lineCap='round'; g.beginPath(); g.moveTo(b.x,b.y+1.5*S); g.quadraticCurveTo(t.x+(b.x-t.x)*0.2,t.y-1.5*S,t.x,t.y); g.stroke(); g.strokeStyle='rgba(255,230,200,0.35)'; g.lineWidth=0.4*S; g.beginPath(); g.moveTo(b.x-0.3*S,b.y+1.6*S); g.lineTo(t.x-0.3*S,t.y-0.6*S); g.stroke(); }); }}); }   // the fangs, glossy
   // eight eyes on the brow: two big ones in front, a row above, two pairs out at the sides
   { const ec=pr(15,21+bob,0); parts.push({d:pr(16,21,0).d+0.6, f:()=>{ if(ec.d<pr(6,16,0).d-4) return;
@@ -35406,7 +35410,7 @@ function slingPlace(fresh){ if(!CHOICE.sling){ SLING=null; return; } SLING_TRAIL
     if(dd>4){ SLING.x=tx; SLING.y=ty; } else if(dd>0.03){ const sp=Math.min(dd,dt*(3.8+dd*2)); SLING.x+=dx/dd*sp; SLING.y+=dy/dd*sp; SLING.moving=true; SLING.dir=dirFromDelta(dx,dy); SLING.ph+=dt*8; } else SLING.moving=false; }catch(e){} return r; }; }
 { const _bi=bookItems; bookItems=function(items){ _bi.apply(this,arguments); const Lg=SLING; if(!Lg || !CHOICE.sling || (typeof CHOICE.riding!=='undefined' && CHOICE.riding && slingStage()>=3)) return;
     items.push({d:Lg.x+Lg.y+0.01, ax:Lg.x, ay:Lg.y, fn:()=>{ const q=P(Lg.x,Lg.y), st=slingStage(), T=SLING_STAGES[Math.min(st,2)], phi=(90-(Lg.dir||0)*45)*Math.PI/180;
-      drawSpider3D(q.x,q.y,phi,Lg.ph,Lg.moving,{S:T.S, col:'#3e3238', saddle:false, plain:true, eye:'200,60,60'});
+      drawSpider3D(q.x,q.y,phi,Lg.ph,Lg.moving,{S:T.S, col:'#3e3238', saddle:false, plain:true, eye:'200,60,60', seed:5});
       if(slingHungry() && Math.sin(gt*2)>0.3){ g.save(); g.font='bold 11px Georgia, serif'; g.textAlign='center'; g.fillStyle='rgba(20,12,6,0.85)'; g.fillText('…',q.x+1,q.y-30*T.S-7); g.fillStyle='#f0d890'; g.fillText('…',q.x,q.y-30*T.S-8); g.restore(); } }}); }; }   // a little … when it wants feeding
 // feeding: a small button while it is with you
 function slingTalk(){ const L=CHOICE.sling; if(!L) return; const st=slingStage(), T=SLING_STAGES[st], N=SLING_STAGES[st+1], d=(dayClock-L.born)/DAY_LEN; if(L.day!==slingDay()){ L.day=slingDay(); L.today=0; }
@@ -35953,7 +35957,7 @@ function moonCollarDraw(c,hx,sy,over,prof){ const pulse=0.6+0.3*Math.sin(gt*1.5)
   const sx=over?hx:hx-prof*1.65, sy0=sy-18, R=17;
   c.save(); c.globalCompositeOperation='lighter'; glow(sx,sy0,R+4,R+4,'200,215,250',0.1*pulse);
   c.strokeStyle=`rgba(225,235,255,${0.22+0.12*pulse})`; c.lineWidth=0.5; c.beginPath(); c.arc(sx,sy0,R,0,Math.PI*2); c.stroke();
-  for(let k=0;k<10;k++){ const a=gt*0.25+k/10*Math.PI*2, tw=(0.5+0.5*Math.sin(gt*2.1+k*1.9))*(1-0.75*Math.max(0,Math.sin(a)-0.3)/0.7), px=sx+Math.cos(a)*R, py=sy0+Math.sin(a)*R, r=(k%2?0.4:0.6)+tw*0.55;   /* the ones passing low, over the shoulders, dim */
+  for(let k=0;k<10;k++){ const a=-Math.PI/2+k/10*Math.PI*2, sp=0.55+((k*37)%10)/14, tw=Math.pow(0.5+0.5*Math.sin(gt*sp+k*2.3),1.6)*(1-0.75*Math.max(0,Math.sin(a)-0.3)/0.7),   /* still: each star brightens and fades at its own slow pace */ px=sx+Math.cos(a)*R, py=sy0+Math.sin(a)*R, r=(k%2?0.4:0.6)+tw*0.55;   /* the ones passing low, over the shoulders, dim */
     glow(px,py,2+tw*1.6,2+tw*1.6,'210,225,255',0.16+0.3*tw); c.fillStyle=`rgba(244,248,255,${0.6+0.4*tw})`; c.beginPath(); for(let q=0;q<8;q++){ const an=q/8*Math.PI*2, rr=q%2?r*0.35:r*1.7; c.lineTo(px+Math.cos(an)*rr,py+Math.sin(an)*rr); } c.closePath(); c.fill(); }
   c.restore(); }
 function moonYoke(){}   // (no yoke: the collar is all of it)

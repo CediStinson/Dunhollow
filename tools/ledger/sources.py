@@ -129,6 +129,7 @@ M = {
  'magister_robe': "Magister Orvell's last lesson reward; also a rare caster drop.",
  'robe_elf': LEAF,
  'moon_collar': LEAF,
+ 'moon_spindle': LEAF,
  'ember_cuirass': "Ilka, Spirit of the Forge (Sunken Forge) makes it for coin, 4 Ember Cores and 6 Brass Buttons.",
  'rune_plate': GORM,
  'chitin_cuirass': "Tamir the Bladesmith makes it from 3 Scarab Chitin plus coin.",

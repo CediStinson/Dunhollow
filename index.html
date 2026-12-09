@@ -13861,6 +13861,23 @@ function sellTo(who,back,o){                     // o (optional): only these ite
     jb.addEventListener('click',()=>{ let got=0, cnt=0; junk.forEach(({id})=>{ let m=0; for(let k=player.inv.indexOf(id); k>=0; k=player.inv.indexOf(id)){ player.inv[k]=null; got+=price(id); cnt++; m++; } if(m) soldNote(id,m,price(id)); }); player.purse+=got; updateHud(); logMsg('Sold '+cnt+' odds and ends for '+formatCoin(got)+'.','#e8c060'); sellTo(who,back,o); });
     box.insertBefore(jb, hint.nextSibling); }   // a shop screen: what you buy and sell just changes hands, no flying about
 }
+// a crafter's counter laid out like a shop: what they can make, the fee, and under it the material it takes against what you carry
+function partGrid(rows, hintText){ const box=document.getElementById('dlg-opts'), grid=document.createElement('div'); grid.className='shop-grid';
+  rows.forEach(r=>{ const n=invCount(r.part), ok=n>=r.need && player.purse>=r.fee;
+    const cell=document.createElement('div'); cell.className='shop-cell'+(ok?'':' off');
+    const sl=document.createElement('div'); sl.className='slot filled shop-slot'; sl.dataset.item=r.mk;
+    const cv=document.createElement('canvas'); cv.width=cv.height=104; cv.style.width=cv.style.height='52px'; drawItemIcon(cv.getContext('2d'),r.mk,104); sl.appendChild(cv);
+    const pl=document.createElement('div'); pl.className='shop-price'; pl.textContent=formatCoin(r.fee);
+    const nd=document.createElement('div'); nd.className='shop-need'+(n>=r.need?' have':''); const pc=document.createElement('canvas'); pc.width=pc.height=32; pc.style.width=pc.style.height='16px'; drawItemIcon(pc.getContext('2d'),r.part,32);
+    nd.appendChild(pc); nd.appendChild(document.createTextNode(n+'/'+r.need)); nd.title=r.need+' × '+(ITEMS[r.part]?ITEMS[r.part].name:r.part);
+    cell.appendChild(sl); cell.appendChild(pl); cell.appendChild(nd);
+    cell.addEventListener('pointerdown',e=>{ cell._touch=e.pointerType==='touch'; });
+    cell.addEventListener('click',()=>{ if(cell._touch && !cell.classList.contains('armed')){ grid.querySelectorAll('.armed').forEach(x=>x.classList.remove('armed')); cell.classList.add('armed'); return; }
+      if(!ok){ logMsg(n<r.need ? 'That takes '+r.need+' × '+ITEMS[r.part].name+'. You have '+n+'.' : 'You cannot afford that yet.','#c8b890'); return; }
+      const t=document.getElementById('item-tip'), t2=document.getElementById('item-tip2'); if(t) t.style.display='none'; if(t2) t2.style.display='none'; r.fn(); });
+    grid.appendChild(cell); });
+  const hint=document.createElement('div'); hint.className='shop-hint'; hint.textContent=matchMedia('(hover:none)').matches ? hintText.replace(/^Hover to inspect, click/,'Tap to inspect, tap again') : hintText;
+  box.prepend(hint); box.prepend(grid); GEST_SHOP=true; }
 function shopFrom(who,stock,disc,greet,back){
   if(Array.isArray(stock) && stock.key!=='gratis'){ const key=stock.key; stock=stock.filter(id=>unWoven(id)!=='bandana'); if(key!==undefined) stock.key=key; }   // only Gratis deals in purple bandanas
   const day=Math.floor(dayClock/DAY_LEN), sk=stock.key||who;
@@ -17839,7 +17856,7 @@ function itemStatLines(id){ const L=[]; const st=ITEM_STATS[id]||{};
   return L; }
 { const mk=id=>{ const d=document.createElement('div'); d.id=id; d.className='itip'; document.body.appendChild(d); return d; };
   const tip=mk('item-tip'), tip2=mk('item-tip2'); let tt=null;
-  const css=document.createElement('style'); css.textContent='.itip{position:fixed;z-index:99;display:none;pointer-events:none;min-width:150px;max-width:240px;padding:8px 10px;border-radius:7px;background:rgba(24,16,8,0.96);border:1px solid #8a6a3a;color:#f0dca0;font:12px Georgia,serif;box-shadow:0 4px 14px rgba(0,0,0,0.6)}#item-tip2{border-color:#5a4a30;opacity:0.94}.itip b{display:block;font-size:13px;color:#ffe2a0;margin-bottom:2px}.itip i{display:block;color:#a88a5a;font-size:11px;margin-bottom:5px}.itip .r{display:flex;justify-content:space-between;gap:12px}.itip .r span{color:#9ad08a}.itip small{color:#a8a08a}.itip .fl{color:#e0cc98;font-style:italic;line-height:1.35;margin-bottom:5px}.itip .fl.lore{color:#8a8274;font-size:11px;margin:6px 0 2px;padding-top:5px;border-top:1px solid rgba(138,106,58,0.3)}.itip .eqh{display:inline-block;font:10px Georgia,serif;color:#1a1208;background:#c8a860;border-radius:3px;padding:0 5px}.eqfoot{margin-top:6px;text-align:right}.itip .up{color:#7ad07a;font-size:10px}.itip .dn{color:#e07060;font-size:10px}';
+  const css=document.createElement('style'); css.textContent='.itip canvas.itip-pv{float:right;width:100px;height:125px;margin:-2px -4px 0 6px;background:radial-gradient(ellipse at 50% 60%,rgba(255,220,160,0.10),rgba(0,0,0,0) 70%);border-radius:6px;}.itip{position:fixed;z-index:99;display:none;pointer-events:none;min-width:150px;max-width:240px;padding:8px 10px;border-radius:7px;background:rgba(24,16,8,0.96);border:1px solid #8a6a3a;color:#f0dca0;font:12px Georgia,serif;box-shadow:0 4px 14px rgba(0,0,0,0.6)}#item-tip2{border-color:#5a4a30;opacity:0.94}.itip b{display:block;font-size:13px;color:#ffe2a0;margin-bottom:2px}.itip i{display:block;color:#a88a5a;font-size:11px;margin-bottom:5px}.itip .r{display:flex;justify-content:space-between;gap:12px}.itip .r span{color:#9ad08a}.itip small{color:#a8a08a}.itip .fl{color:#e0cc98;font-style:italic;line-height:1.35;margin-bottom:5px}.itip .fl.lore{color:#8a8274;font-size:11px;margin:6px 0 2px;padding-top:5px;border-top:1px solid rgba(138,106,58,0.3)}.itip .eqh{display:inline-block;font:10px Georgia,serif;color:#1a1208;background:#c8a860;border-radius:3px;padding:0 5px}.eqfoot{margin-top:6px;text-align:right}.itip .up{color:#7ad07a;font-size:10px}.itip .dn{color:#e07060;font-size:10px}';
   document.head.appendChild(css);
   const num=v=>parseFloat(String(v).replace(/[^\d.\-]/g,''))||0;
   const html=(id,vs,eq)=>{ const L=itemStatLines(id), M=vs?Object.fromEntries(itemStatLines(vs)):null;
@@ -17884,11 +17901,18 @@ function itemStatLines(id){ const L=[]; const st=ITEM_STATS[id]||{};
   const misc=id=>{ const it=ITEMS[id]; const CU=(typeof CRAFT_USES!=='undefined')&&CRAFT_USES[id]; return `<b>${it.name}</b><i>${CU?'Crafting material':it.junk?'Junk · worth a few coppers':it.tool?'Tool':it.currency?'Currency · '+it.currency:QUEST_ITEMS.has(id)?'Quest item':MISC_KIND[id]?MISC_KIND[id]:(typeof SELL_MISC!=='undefined'&&SELL_MISC.has(id))?'Valuable':'Keepsake'}</i>${CU?'<div class="fl" style="color:#c8e0a0;font-style:normal">'+CU+'</div>':''}<div class="fl lore">${flavorOf(id)}</div>`+(it.read?'<small>Double-click to read.</small>':'')+(it.currency?'':sellTip(id)); };   // junk and materials show what a trader gives, like gear
   const idOf=el=> el.classList.contains('shop-slot') ? el.dataset.item : getAt(slotLoc(el));
   const isEq=el=>{ const l=!el.classList.contains('shop-slot') && slotLoc(el); return !!(l && l.kind==='eq'); };
-  const hide=()=>{ tip.style.display='none'; tip2.style.display='none'; };
+  // try it on: hovering a piece you could wear shows you wearing it (on the big figure when the pack is open, in the tip otherwise)
+  const PV={}; let pvOn=false;
+  const pvOpts=id=>{ const it=ITEMS[id]; if(!it || !player.opts || !SLOTS.includes(it.slot) || it.slot==='special' || it.slot==='misc' || it.slot==='food') return null;
+    if(player.opts.equip[it.slot]===id) return null; const o={...player.opts, equip:{...player.opts.equip, [it.slot]:id}}; delete o._ck; return o; };
+  const pvDoll=o=>{ try{ if(o){ drawLitFigure(dollCanvas,o,dollDir,52,5.1,DOLL); pvOn=true; } else if(pvOn){ pvOn=false; drawDoll(); } }catch(e){} };
+  const hide=()=>{ tip.style.display='none'; tip2.style.display='none'; pvDoll(null); };
   const mwTag=(T,id)=>{ try{ const r=typeof mwRank==='function'?mwRank(id):0; if(!r) return; const b=T.querySelector('b'); if(b) b.insertAdjacentHTML('afterend',`<div style="color:#e8c060;font:italic 11px Georgia,serif;margin:1px 0 2px">✦ Masterwork ${MW_ROMAN[r]}: Gorm's work, ${mwStaff(id)?'+'+(2*r)+' spell power':'+'+(12*r)+'% damage'}</div>`); }catch(e){} };   // Gorm's ranks show on the piece itself
   const show=(el,x,y)=>{ const id=idOf(el); if(!id||!ITEMS[id]){ hide(); return; }
     const sl=ITEMS[id].slot, cur=(!isEq(el) && player.opts && SLOTS.includes(sl)) ? player.opts.equip[sl] : null, cmp=cur && cur!==id && ITEMS[cur] ? cur : null;
     tip.innerHTML=ITEMS[id].slot==='misc'?misc(id):html(id,cmp,false); mwTag(tip,id); if(typeof rarTag==='function') rarTag(tip,id); tip.style.display='block';
+    { const o=isEq(el)?null:pvOpts(id), packOpen=invOverlay.classList.contains('open') && !el.classList.contains('shop-slot');
+      if(packOpen) pvDoll(o); else { pvDoll(null); if(o){ const cv=document.createElement('canvas'); cv.width=200; cv.height=250; cv.className='itip-pv'; try{ drawLitFigure(cv,o,typeof dollDir!=='undefined'?dollDir:0,16,2.55,PV); }catch(e){} tip.insertBefore(cv, tip.firstChild); } } }
     const w=tip.offsetWidth, h=tip.offsetHeight; let lx=Math.min(innerWidth-w-6,x+14); const ty=Math.max(6,Math.min(innerHeight-h-6,y-h-8));
     if(cmp){ tip2.innerHTML=html(cmp,null,true); mwTag(tip2,cmp); if(typeof rarTag==='function') rarTag(tip2,cmp); tip2.style.display='block'; const w2=tip2.offsetWidth, h2=tip2.offsetHeight;
       // the pair stays on screen
@@ -35319,9 +35343,10 @@ const SILK_SET=['silk_hood','silk_jerkin','silkweave_gloves','silk_leggings','si
 { const RECIPES=[['silk_hood',4,40],['silkweave_gloves',3,30],['silk_boots',4,40],['silk_leggings',6,60],['silk_cloak',6,80],['silk_jerkin',8,90]];
   const weave=()=>{ const have=invCount('spider_silk');
     say('Maelis the Weaver',["<i>She pulls a skein of your silk between her fingers and holds it to the light, and for a moment forgets you are there.</i> “Cave-spider silk. Oh, this is beautiful. Bring me enough and I will weave you something no blade likes.”","<small>You carry "+have+" skein"+(have===1?'':'s')+" of spider silk.</small>"],
-      [...RECIPES.map(([id,n,c])=>({label:ITEMS[id].name+' <small>('+n+' silk, '+formatCoin(c)+')</small>', off:have<n || player.purse<c, fn:()=>{ for(let k=0;k<n;k++){ const j=player.inv.indexOf('spider_silk'); if(j>=0){ player.inv[j]=null; } }
-          player.purse-=c; giveQuestItem(id,true); updateHud(); autosaveSoon(200); try{ SND.fx('coin'); }catch(e){} say('Maelis the Weaver',["<i>Three days later it is ready, folded in tissue.</i> “Wear it in good health. And keep away from the things that made it.”","<small>("+ITEMS[id].name+")</small>"],[{label:'Back.', fn:weave},bye]); }})),
-       {label:'Back.', fn:()=>TALKERS.maelis()},bye]); };
+      [{label:'Back.', fn:()=>TALKERS.maelis()},bye],true);
+    const make=(id,n,c)=>{ if(invCount('spider_silk')<n || player.purse<c) return; for(let k=0;k<n;k++){ const j=player.inv.indexOf('spider_silk'); if(j>=0){ player.inv[j]=null; } }
+      player.purse-=c; giveQuestItem(id,true); updateHud(); autosaveSoon(200); try{ SND.fx('coin'); }catch(e){} say('Maelis the Weaver',["<i>Three days later it is ready, folded in tissue.</i> “Wear it in good health. And keep away from the things that made it.”","<small>("+ITEMS[id].name+")</small>"],[{label:'Back.', fn:weave},bye]); };
+    partGrid(RECIPES.map(([id,n,c])=>({mk:id, part:'spider_silk', need:n, fee:c, fn:()=>make(id,n,c)})), 'Hover to inspect, click to have it woven. Under each piece: the silk it takes, and how much you carry.'); };
   const _m=TALKERS.maelis; TALKERS.maelis=function(){ if(!(invCount('spider_silk')>0 || CHOICE.silkWoven)) return _m.apply(this,arguments); CHOICE.silkWoven=true; return withExtraOpt(()=>_m.apply(this,arguments), {label:'“Can you weave spider silk?”', fn:weave}); }; }
 
 // ════════ LIGHT IN THE DARK PLACES: the Silkhollow and the Frozen Daughter's caves are dark; your own light, glowing caps, the shrine's violet candles and the ice push it back ════════

@@ -13537,7 +13537,8 @@ function wardenTalk(){
   if(gateOpen()){ say('Warden Ithrel', kin ? "“Walk in the light of the lanterns, kinsman. Sylvhaven is beyond the arch.”" : CHOICE.leafShown||CHOICE.faelan==='freed' ? "“You carry Faelan's leaf. The gate is open to you, friend.”" : "“The axes are quiet. The gate remembers who quieted them. Pass.”",[bye]); return; }
   const opts=[];
   if(hasItem('leaf') && !CHOICE.leafShown) opts.push({label:"Show him Faelan's silver leaf.", fn:()=>{ CHOICE.leafShown=true; remember('warden','leaf',"Faelan's leaf opened the Silver Gate for you.");
-    say('Warden Ithrel',["“Faelan gave this to you himself. Then the gate already knows you. Keep it close: in Sylvhaven it speaks for you.”"],[bye]); }});
+    { const k=player.inv.indexOf('leaf'); if(k>=0) player.inv[k]=null; updateHud(); }
+    say('Warden Ithrel',["“Faelan gave this to you himself. Then the gate already knows you.” <i>He takes the leaf and hangs it from the arch among the others, each on its green cord.</i> “It stays here now, where every elf who passes will see it. In Sylvhaven your name speaks for you.”"],[bye]); }});
   if(CHOICE.faelan==='robbed' && hasItem('elf_blade')) opts.push({label:"Return Faelan's blade, and tell the truth.", fn:()=>{ player.inv[player.inv.indexOf('elf_blade')]=null; remember('faelan','returned','You gave back the blade you stole, and said what you did.'); updateHud();
     say('Warden Ithrel',"“Faelan lived. He crawled home on his hands. He will not forgive you, and he should not. But a thief who comes back is rarer than a friend. Pass, and be watched.”",[bye]); }});
   if(fellDone()) { CHOICE.warden='proved'; say('Warden Ithrel',"“The Fellings are quiet, and the birds went back to the silver trees. We saw who did it. Pass.”",[bye]); return; }
@@ -13597,10 +13598,10 @@ Object.assign(ITEMS,{
 Object.entries(LING_ALIAS).forEach(([a,b])=>{ ITEMS[a]=Object.assign({},ITEMS[b]); });   // old open-cup pieces become the bodice of their colour
 Object.assign(PRICES,{ lace_underbust:70, chain_harness:90, sheer_shrug:55, lace_underbust_brn:70, chain_harness_brn:90, sheer_shrug_brn:55, lace_underbust_dbr:75, chain_harness_dbr:90, sheer_shrug_dbr:60, lace_underbust_red:80, chain_harness_red:100, sheer_shrug_red:65 });
 Object.entries(LING_ALIAS).forEach(([a,b])=>{ PRICES[a]=PRICES[b]; });
-function maelisNight(back){ const disc = player.opts.race==='elf' || CHOICE.pact || hasItem('leaf') ? 0.8 : 1;
+function maelisNight(back){ const disc = player.opts.race==='elf' || CHOICE.pact || hasItem('leaf') || CHOICE.leafShown ? 0.8 : 1;
   shopFrom('Maelis the Weaver',LING_BASE.flatMap(b=>Object.keys(LING_DYE).map(k=>k?b+'_'+k:b)),disc,["<i>She draws a curtain across the back of the tent and lifts a lid.</i> “Night-things. For coin, not leaves: I make them when the loom is bored. Elves don't believe in modesty, only in grace. Neither do these.”"],back); }
 function maelisTalk(){                            // she weaves for Silver Leaves (see SILVER LEAVES below); coin buys only worn things
-  const disc = player.opts.race==='elf' || CHOICE.pact || hasItem('leaf') ? 0.8 : 1;   // the leaf speaks for you
+  const disc = player.opts.race==='elf' || CHOICE.pact || hasItem('leaf') || CHOICE.leafShown ? 0.8 : 1;   // the leaf speaks for you
   const back=()=>TALKERS.maelis();
   say('Maelis the Weaver',["“Good, you came. The loom has been asking.”"],[
     {label:'“What will you weave for leaves?”', fn:()=>leafTrade(back)},
@@ -17694,6 +17695,19 @@ SPELLS.right.dmg=10; SPELLS.left.dmg=8; SPELLS.up.dmg=7; HEX_SPELLS.up.dmg=8; HE
 // ════════ A clearer road: one main story, told in order, and the loose ends tied ════════
 let FIGHT_UNDO=null;                      // a scripted fight lost is a fight you can try again
 const QUEST_ITEMS=new Set(['edric_knife','fourage','moonsilver','moonthread','silver_setting','leaf','letter','seal','ledger','journal','trapnote','orrinletters','charter','cartwheel','brooch','strongbox','package','moonbloom','greencrystal']);
+// quest papers and tokens whose work is done leave the pack (and the crate) for good, with a line to say where they went
+const QUEST_DONE=[
+  [['leaf'], ()=>!!CHOICE.leafShown, "Faelan's leaf hangs on the Silver Gate now, among the others."],
+  [['seal','ledger','journal','orrinletters','trapnote'], ()=>typeof BARON_DOWN==='function' && BARON_DOWN() && !!CHOICE.ruler, "The Baron's case is closed. The Magistrate's clerk took the last of your papers for the Crown's archive."],
+  [['skrag_map'], ()=>typeof hasItem==='function' && (hasItem('drowned_key') || !!CHOICE.gateKey), "Skrag's tide map has done its work; the sea can have it back."],
+  [['wenlo_page1','wenlo_page2','wenlo_page3','wenlo_page4'], ()=>CHOICE.lamp==='done', "You leave Wenlo's pages by his last lamp. They were his, not yours."] ];
+function questSweep(){ try{ if(!player || !player.inv) return; let any=false;
+  for(const [ids,done,msg] of QUEST_DONE){ let ok=false; try{ ok=done(); }catch(e){} if(!ok) continue; let hit=false;
+    ids.forEach(id=>{ for(let k=0;k<player.inv.length;k++) if(player.inv[k]===id){ player.inv[k]=null; hit=true; }
+      try{ const S=stashArr(); for(let k=0;k<S.length;k++) if(S[k]===id){ S[k]=null; hit=true; } }catch(e){} });
+    if(hit){ any=true; logMsg(msg,'#c8b890'); } }
+  if(any){ updateHud(); try{ if(invOverlay.classList.contains('open')) refreshInventory(); }catch(e){} try{ autosaveSoon(400); }catch(e){} } }catch(e){} }
+setInterval(()=>{ if(typeof running!=='undefined' && running && !(typeof dlgIsOpen==='function' && dlgIsOpen())) questSweep(); },1500);
 function giveQuestItem(id,keep){                 // story papers always fit: something ordinary is left behind to make room
   const f=(typeof stackable==='function' && stackable(id)) ? slotFor(id) : player.inv.indexOf(null);   // onto a pile of the same, where there is one
   if(f<0 && (keep || (typeof QUEST_ITEMS!=='undefined' && QUEST_ITEMS.has(id)))){   // a full pack: the story item takes the place of the cheapest ordinary thing, which waits until you have room

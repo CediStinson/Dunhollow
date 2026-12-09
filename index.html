@@ -18422,6 +18422,7 @@ function bathStrip(who){                             // into the bath: your thin
   logMsg('Refreshed: clean, warm and loose-limbed. +10 max health for half a day.','#a8d8f0');
 }
 function undressForBath(who){
+  if(CHOICE.riding){ CHOICE.riding=false; logMsg('You climb down and leave '+(typeof MNAME==='function'?MNAME():'your mount')+' on the bank.','#c8a860'); }   // nobody bathes in the saddle
   const E=player.opts.equip, items={}; SLOTS.forEach(sl=>{ if(E[sl]) items[sl]=E[sl]; });            // they come off at the chest, in the scene
   let pool=null, best=1e9; OBJECTS.filter(o=>o.type==='pool').forEach(o=>{ const d=Math.hypot(o.i+o.fp[0]/2-player.x,o.j+o.fp[1]/2-player.y); if(d<best){ best=d; pool=o; } });
   if(!pool) return;
@@ -18457,7 +18458,8 @@ function openBathChest(o){ const c=CHOICE.bathChest; if(!c) return;   // what yo
 
 // the moon-bathers come back into the water with you; towels stay on the stones
 function moonJoined(){ return CHOICE.moonJoin!=null && dayClock-CHOICE.moonJoin < DAY_LEN*0.12 && dayClock>=CHOICE.moonJoin; }
-function moonJoin(){ const was=NPCS.filter(n=>(n.id==='moon_ithil'||n.id==='moon_nel') && n.silk).map(n=>({i:n.i, j:n.j, col:n.silk}));
+function moonJoin(){ if(CHOICE.riding){ CHOICE.riding=false; } return moonJoinRaw.apply(this,arguments); }
+function moonJoinRaw(){ const was=NPCS.filter(n=>(n.id==='moon_ithil'||n.id==='moon_nel') && n.silk).map(n=>({i:n.i, j:n.j, col:n.silk}));
   CHOICE.moonJoin=dayClock; CHOICE.moonTowels=was.length?was:(CHOICE.moonTowels&&moonJoined()?CHOICE.moonTowels:null);
   if(areaId==='elfroad' && AREAS.elfroad.npcs && nightAmt()>0.5){ NPCS.length=0; NPCS.push(...AREAS.elfroad.npcs()); (CHOICE.moonTowels||[]).forEach(t=>OBJECTS.push({type:'towel', i:t.i, j:t.j, col:t.col, noblock:true})); } }
 wrap('elfroad','objects',l=> moonJoined() && CHOICE.moonTowels ? [...l, ...CHOICE.moonTowels.map(t=>({type:'towel', i:t.i, j:t.j, col:t.col, noblock:true}))] : l);
@@ -24635,8 +24637,8 @@ function tokenSpend(id,key,c){ const N=invN(); for(let k=0;k<player.inv.length &
   if(c>0) CHOICE[key]=Math.max(0,(CHOICE[key]||0)-c); try{ if(invOverlay.classList.contains('open')) refreshInventory(); }catch(e){} }
 const stowTokens=()=>{ tokenStow('silver_leaf','leaves'); tokenStow('grave_tally','tallies'); };
 setInterval(()=>{ try{ if(player.opts && running) stowTokens(); }catch(e){} },1500);
-function addLeaves(n,why){ CHOICE.leaves=(CHOICE.leaves||0)+n; stowTokens(); floatText(tileOf(player),'+'+n+' Silver Lea'+(n>1?'ves':'f'),'#cfe8d8',true); logMsg('+'+n+' Silver Lea'+(n>1?'ves':'f')+(why?' ('+why+')':'')+'. You hold '+leaves()+'.'+(CHOICE.leaves>0?' Your bag is full: they go in when you make room.':''),'#cfe8d8'); updateHud(); }
-function addTallies(n,why){ CHOICE.tallies=(CHOICE.tallies||0)+n; stowTokens(); floatText(tileOf(player),'+'+n+' Grave Tall'+(n>1?'ies':'y'),'#c8b8e0',true); logMsg('+'+n+' Grave Tall'+(n>1?'ies':'y')+(why?' ('+why+')':'')+'. You hold '+tallies()+'.'+(CHOICE.tallies>0?' Your bag is full: they go in when you make room.':''),'#c8b8e0'); updateHud(); }
+function addLeaves(n,why){ CHOICE.leaves=(CHOICE.leaves||0)+n; stowTokens(); try{ autosaveSoon(300); }catch(e){}   /* saved at once, so a payment is never shown twice */ floatText(tileOf(player),'+'+n+' Silver Lea'+(n>1?'ves':'f'),'#cfe8d8',true); logMsg('+'+n+' Silver Lea'+(n>1?'ves':'f')+(why?' ('+why+')':'')+'. You hold '+leaves()+'.'+(CHOICE.leaves>0?' Your bag is full: they go in when you make room.':''),'#cfe8d8'); updateHud(); }
+function addTallies(n,why){ CHOICE.tallies=(CHOICE.tallies||0)+n; stowTokens(); try{ autosaveSoon(300); }catch(e){} floatText(tileOf(player),'+'+n+' Grave Tall'+(n>1?'ies':'y'),'#c8b8e0',true); logMsg('+'+n+' Grave Tall'+(n>1?'ies':'y')+(why?' ('+why+')':'')+'. You hold '+tallies()+'.'+(CHOICE.tallies>0?' Your bag is full: they go in when you make room.':''),'#c8b8e0'); updateHud(); }
 // tasks done: credit them once (a save from before tokens gets its leaves and tallies for what it already did, quietly, in one line)
 setInterval(()=>{ try{ if(!running || combat.active) return; const st=t=>{ const e=JOURNAL.find(x=>x[0]===t); try{ const r=e&&e[1](); return r?r[0]:null; }catch(err){ return null; } };
     const first=CHOICE.tokenVer!==1; CHOICE.leafQ=CHOICE.leafQ||{}; CHOICE.tallyQ=CHOICE.tallyQ||{}; let lsum=0, tsum=0;

@@ -135,6 +135,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0e0b06;color:#e8d5a
 @media (max-width:760px){ #food-bar{position:fixed;right:auto;left:8px;bottom:auto;top:34%;margin:0;} }
 #food-bar .fb{width:70px;height:70px;border-radius:8px;border:1px solid #6a4a1c;background:radial-gradient(ellipse at 50% 35%,#3a2810,#160e05);position:relative;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;}
 #food-bar .fb span{position:absolute;right:5px;bottom:3px;font:bold 14px Georgia,serif;color:#f0d890;text-shadow:0 1px 2px #000;}
+#food-bar .fb i.fb-key{position:absolute;left:5px;top:3px;font:bold 11px Georgia,serif;font-style:normal;color:#c8a860;text-shadow:0 1px 2px #000;}
 #food-bar .fb.empty{opacity:0.35;cursor:default;}
 #food-bar .fb:not(.empty):hover{border-color:#e8c060;}
 #minimap-grid{display:grid;grid-template-columns:repeat(3,26px);grid-template-rows:repeat(3,26px);gap:3px;}
@@ -285,6 +286,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0e0b06;color:#e8d5a
 .dlg-opt:hover{background:rgba(90,58,20,0.18);}
 .dlg-opt.off{opacity:0.45;cursor:default;}
 .dlg-opt small{color:#7a5a22;white-space:nowrap;}
+.dlg-nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;padding-top:8px;border-top:1px dashed rgba(90,58,20,0.3);}
+.dlg-opt.nav{flex:1 1 0;justify-content:center;background:transparent;border-color:rgba(90,58,20,0.22);color:#6a4a24;font-size:12px;font-style:italic;padding:5px 10px;}
+.dlg-opt.nav:hover{background:rgba(90,58,20,0.1);}
+.dlg-opt.nav.back{font-style:normal;}
 .shop-grid{display:grid;grid-template-columns:repeat(auto-fill,62px);gap:8px;justify-content:center;padding:10px;background:#120c06;border:1px solid #3a2a0a;border-radius:6px;}
 .shop-cell{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;}
 .shop-cell .slot{width:58px;height:58px;}
@@ -292,6 +297,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0e0b06;color:#e8d5a
 .shop-cell.off{opacity:0.45;cursor:default;}
 .shop-all{font-size:10px;line-height:1.2;margin-top:2px;padding:1px 4px;border-radius:4px;background:rgba(232,192,96,0.16);color:#e8c060;cursor:pointer;text-align:center;white-space:nowrap}.shop-all:hover{background:rgba(232,192,96,0.32)}
 .shop-price{font:11px Georgia,serif;color:#e8c060;}
+.shop-need{display:flex;align-items:center;gap:2px;font:10px Georgia,serif;color:#a08860;} .shop-need.have{color:#9ad080;}
 .shop-hint{font-size:11px;color:#7a5a22;text-align:center;margin:2px 0 4px;}
 .dlg-purse{font-size:12px;color:#7a5a22;text-align:right;margin-top:4px;}
 #dlg-text p.dlg-next{margin-top:10px;padding-top:6px;border-top:1px solid rgba(122,90,34,0.35);font-size:13px;font-style:italic;color:#7a5a22;}
@@ -557,6 +563,9 @@ html,body{touch-action:none;overscroll-behavior:none;-webkit-tap-highlight-color
       <div class="ctrl-row"><span>Guard / Attack Right</span><div class="ctrl-keys" data-action="right"></div></div>
       <div class="ctrl-row"><span>Attack (key)</span><div class="ctrl-keys" data-action="attack"></div></div>
       <div class="ctrl-row"><span>Block (key)</span><div class="ctrl-keys" data-action="block"></div></div>
+      <div class="ctrl-row"><span>Eat / drink: belt slot 1</span><div class="ctrl-keys" data-action="food1"></div></div>
+      <div class="ctrl-row"><span>Eat / drink: belt slot 2</span><div class="ctrl-keys" data-action="food2"></div></div>
+      <div class="ctrl-row"><span>Eat / drink: belt slot 3</span><div class="ctrl-keys" data-action="food3"></div></div>
       <div class="ctrl-foot"><button id="ctrl-reset">Reset defaults</button><button class="ctrl-close" id="ctrl-close">Close</button></div>
     </div>
   </div>
@@ -12826,16 +12835,20 @@ function eatItem(k){ const id=player.inv[k];
 function eatItemRaw(k){ const id=player.inv[k]; if(!id||!ITEMS[id]||!ITEMS[id].heal) return false; SND.fx(/potion|draught|tonic|water|ale|wine|cider|milk|flask/.test(id)?'gulp':'chew');
   if(player.hp>=player.maxHp){ if(typeof flash==='function') flash('You are not hurt.'); return false; }
   const h=Math.min(Math.round(ITEMS[id].heal*(typeof perkHas==='function' && perkHas('herbal')?1.4:1)), player.maxHp-player.hp); player.hp+=h; player.inv[k]=null;
-  floatText(tileOf(player),'+'+h+' HP','#8ad07a'); if(id==='raw_meat') logMsg('You chew the raw meat. It is not a good idea, but it is something. Better cooked over a campfire.','#c8a070'); else logMsg((id==='potion'?'You drink the ':'You eat the ')+ITEMS[id].name.toLowerCase().replace(/^loaf of /,'bread')+'. (+'+h+' HP)','#8ad07a');
+  floatText(tileOf(player),'+'+h+' HP','#8ad07a'); if(id==='raw_meat') logMsg('You chew the raw meat. It is not a good idea, but it is something. Better cooked over a campfire.','#c8a070'); else logMsg((id==='potion'?'You drink the ':'You eat the ')+ITEMS[id].name.toLowerCase().replace(/^loaf of /,'')+'. (+'+h+' HP)','#8ad07a');
   updateHud(); if(invOverlay.classList.contains('open')) refreshInventory(); refreshFoodBar(); return true; }
 let foodCD=0;
+function beltEat(slot){ const id=beltIds()[slot]; if(!id) return; const k=player.inv.indexOf(id);   // a belt slot, by click or by its key
+  if(k<0){ if(typeof flash==='function') flash('No '+ITEMS[id].name.toLowerCase()+' left.'); return; }
+  const fight=combat.active && !combat.practice; if(fight && performance.now()<foodCD) return; if(eatItem(k) && fight) foodCD=performance.now()+1500; }
 function refreshFoodBar(){
   let bar=document.getElementById('food-bar'); if(!bar){ bar=document.createElement('div'); bar.id='food-bar'; const hud=document.getElementById('duel-hud'); hud.insertBefore(bar,hud.firstChild); }
   bar.style.display=combat.active && !combat.practice ? 'flex' : 'none'; bar.innerHTML='';
-  beltIds().filter(Boolean).forEach(id=>{ const n=invCount(id); const b=document.createElement('button'); b.className='fb'+(n?'':' empty'); b.title=ITEMS[id].name+(ITEMS[id].cure?' (cures '+STATUS_DEF[ITEMS[id].cure].name.toLowerCase()+')':ITEMS[id].mana?' (+'+ITEMS[id].mana+' mana)':' (+'+ITEMS[id].heal+' HP)');
+  beltIds().forEach((id,slot)=>{ if(!id) return; const n=invCount(id); const b=document.createElement('button'); b.className='fb'+(n?'':' empty'); b.title=ITEMS[id].name+(ITEMS[id].cure?' (cures '+STATUS_DEF[ITEMS[id].cure].name.toLowerCase()+')':ITEMS[id].mana?' (+'+ITEMS[id].mana+' mana)':' (+'+ITEMS[id].heal+' HP)');
     const cv=document.createElement('canvas'); cv.width=cv.height=120; cv.style.width=cv.style.height='56px'; drawItemIcon(cv.getContext('2d'),id,120); b.appendChild(cv);
     const c2=document.createElement('span'); c2.textContent=n; b.appendChild(c2);
-    b.addEventListener('pointerdown',e=>{ e.stopPropagation(); e.preventDefault(); if(!n || performance.now()<foodCD) return; const k=player.inv.indexOf(id); if(eatItem(k)) foodCD=performance.now()+1500; });
+    const kl=(KEYS&&KEYS['food'+(slot+1)]||[])[0]; if(kl){ const c3=document.createElement('i'); c3.className='fb-key'; c3.textContent=keyLabel(kl); b.appendChild(c3); }   // which key eats it
+    b.addEventListener('pointerdown',e=>{ e.stopPropagation(); e.preventDefault(); beltEat(slot); });
     bar.appendChild(b); }); }
 function quickMove(loc){
   const id=getAt(loc); if(!id) return;
@@ -12986,9 +12999,16 @@ function showDialog(name,text,opts,purse){
   document.getElementById('dlg-name').textContent=name;
   const nx=dlgNext(); DLG_SHOWN=nx||DLG_SHOWN; document.getElementById('dlg-text').innerHTML=(Array.isArray(text)?text:[text]).map(p=>`<p>${p}</p>`).join('')+(nx?`<p class="dlg-next">${nx}</p>`:'')+(purse?`<div class="dlg-purse">Your purse: ${formatCoin(player.purse)}</div>`:'');
   const box=document.getElementById('dlg-opts'); box.innerHTML='';
-  opts.forEach(o=>{ const b=document.createElement('button'); b.className='dlg-opt'+(o.off?' off':'');
-    b.innerHTML=`<span>${o.label}</span>${o.note?`<small>${o.note}</small>`:''}`;
-    b.addEventListener('click',()=>{ if(o.off) return; const tN=performance.now(); if(box._lastClick && tN-box._lastClick<350) return; box._lastClick=tN;   /* one press, one choice: a double-click cannot fire a button twice */ const p0=player.purse, j0=(typeof rwClickStart==='function')?rwClickStart():null, i0=invFlat(), nm0=name; o.fn(); try{ if(j0) rwClickEnd(j0,p0); }catch(e){} try{ if(typeof dlgGains==='function') dlgGains(i0); }catch(e){} try{ if(j0 && typeof rwTurnIn==='function') rwTurnIn(j0,nm0,i0); }catch(e){ console.error(e); } }); box.appendChild(b); });   // a choice that finishes a quest paid in gear keeps only part of its coin
+  { const NAV=/^(Back|Farewell|Leave|Not now|Close|Bow and leave|Back away|Changed your mind|Never mind|Nevermind|Goodbye|Walk away)\b/i;   // the ways out sit together at the bottom, quieter than the real choices
+    const isNav=o=>o===bye || (o && !o.off && NAV.test(String(o.label||'').replace(/<[^>]*>/g,'').replace(/^[“"']/,'')));
+    const main=opts.filter(o=>!isNav(o)), nav=[]; opts.filter(isNav).forEach(o=>{ const back=/^Back\b/i.test(String(o.label)); if(back && nav.some(n=>n._back)) return; nav.push({...o, _back:back, _nav:true}); });   // one Back is enough
+    nav.sort((x,y)=>(y._back?1:0)-(x._back?1:0));
+    if(main.length && nav.length) opts=[...main, ...nav]; else if(!main.length) opts=nav.map(o=>({...o,_nav:false})); }
+  let navRow=null;
+  opts.forEach(o=>{ const b=document.createElement('button'); b.className='dlg-opt'+(o.off?' off':'')+(o._nav?' nav'+(o._back?' back':''):'');
+    if(o._nav){ if(!navRow){ navRow=document.createElement('div'); navRow.className='dlg-nav'; box.appendChild(navRow); } }
+    b.innerHTML=`<span>${o._back?'← ':''}${o.label}</span>${o.note?`<small>${o.note}</small>`:''}`;
+    b.addEventListener('click',()=>{ if(o.off) return; const tN=performance.now(); if(box._lastClick && tN-box._lastClick<350) return; box._lastClick=tN;   /* one press, one choice: a double-click cannot fire a button twice */ const p0=player.purse, j0=(typeof rwClickStart==='function')?rwClickStart():null, i0=invFlat(), nm0=name; o.fn(); try{ if(j0) rwClickEnd(j0,p0); }catch(e){} try{ if(typeof dlgGains==='function') dlgGains(i0); }catch(e){} try{ if(j0 && typeof rwTurnIn==='function') rwTurnIn(j0,nm0,i0); }catch(e){ console.error(e); } }); (o._nav?navRow:box).appendChild(b); });   // a choice that finishes a quest paid in gear keeps only part of its coin
   dlgOverlay.classList.add('open');
   try{ VOICE.read(name,text); }catch(e){}                 // read aloud, if voices are on
   try{ gestOnDialog(name,text); }catch(e){}
@@ -15243,11 +15263,12 @@ function mobAt(i,j){ return mobs.find(m=>!m.dead && m.i===i && m.j===j); }
 const inFight = () => combat.active && combat.phase==='fight';
 
 // ── keybinds (rebindable, saved to localStorage) ──
-const DEFAULT_KEYS = { left:['ArrowLeft','a'], up:['ArrowUp','w'], right:['ArrowRight','d'], attack:['j'], block:['k',' '] };
+const DEFAULT_KEYS = { left:['ArrowLeft','a'], up:['ArrowUp','w'], right:['ArrowRight','d'], attack:['j'], block:['k',' '], food1:['1'], food2:['2'], food3:['3'] };
 let KEYS;
 (function loadKeys(){
   try{ const raw=localStorage.getItem('dunhollow.keys'); KEYS = raw?JSON.parse(raw):null; }catch(e){ KEYS=null; }
   if(!KEYS || !KEYS.left) KEYS=JSON.parse(JSON.stringify(DEFAULT_KEYS));
+  for(const a in DEFAULT_KEYS) if(!Array.isArray(KEYS[a])) KEYS[a]=DEFAULT_KEYS[a].slice();   // keys saved before an action existed get its default
 })();
 function saveKeys(){ try{ localStorage.setItem('dunhollow.keys',JSON.stringify(KEYS)); }catch(e){} }
 function keyLabel(k){ return k===' '?'Space':k.length===1?k.toUpperCase():k.replace('Arrow',''); }
@@ -15625,6 +15646,8 @@ window.addEventListener('keydown',e=>{
   if(e.target && e.target.tagName==='INPUT') return;
   if(ctrlOverlay.classList.contains('open')) return;
   const k=e.key;
+  const fs=[1,2,3].find(n=>(KEYS['food'+n]||[]).some(x=>x.toLowerCase()===k.toLowerCase()));   // the fight belt, one key per slot
+  if(fs && !e.repeat && !(typeof dlgIsOpen==='function' && dlgIsOpen()) && !document.querySelector('#inv-overlay.open,#menu-overlay.open')){ e.preventDefault(); beltEat(fs-1); return; }
   const d=keyToDir(k);
   if(d){ if(!heldKeys.has('dir:'+d)){ heldKeys.add('dir:'+d); guardOrder.push(d); recomputeGuard(); } e.preventDefault(); return; }
   if(!inFight()) return;
@@ -15699,6 +15722,7 @@ function refreshDuelLabels(){
   const j=a=>KEYS[a].map(keyLabel).join(' · ');
   document.getElementById('p-atk-lbl').textContent=j('attack')+' · left click';
   document.getElementById('p-par-lbl').textContent=j('block')+' · right click';
+  try{ if(typeof refreshFoodBar==='function' && document.getElementById('food-bar')) refreshFoodBar(); }catch(e){}
 }
 document.getElementById('ctrl-btn').addEventListener('click',()=>{ closeMenu(); renderKeyRows(); ctrlOverlay.classList.add('open'); });
 document.getElementById('ctrl-close').addEventListener('click',()=>ctrlOverlay.classList.remove('open'));
@@ -17774,6 +17798,8 @@ const dodgeChance=a=>Math.min(DODGE_CAP,a*AGI_DODGE);
 function itemStatLines(id){ const L=[]; const st=ITEM_STATS[id]||{};
   if(typeof itemLevel==='function' && ITEMS[id] && SLOTS.includes(ITEMS[id].slot) && ITEMS[id].slot!=='torso' && itemLevel(id)>0){ const GL=newLv(2*itemLevel(id)), pl=playerLevel();   // made for a place: the level of the foes it was made to face
     /* rarity on the name now says what "Gear level" used to */ }
+  { const WL=(typeof wearLevel==='function')?wearLevel(id):0; if(WL){ const pl=playerLevel(), hi=WL>pl, lo=pl-WL>=8;   // the level it is made for: how strong a piece it is
+      L.push(['Level',`<span style="color:${hi?'#d86a4a':lo?'#9a8a70':'#6a9a40'}">${WL}</span>`+(hi?' <small>(made for someone stronger than you)</small>':lo?' <small>(you have outgrown it)</small>':'')]); } }
   if(id==='fen_boots') L.push(['Walking speed','+15%']);
   if(id==='moon_ribbon' && CHOICE.ithil2) L.push(['Health',CHOICE.ithil3?'+10 <small>(her moonlight, and a strand of her hair)</small>':'+5 <small>(her moonlight)</small>']);
   if(WEAPONS[id] && WEAPONS[id].ember) L.push(['Grows with','Attack + Spell Power <small>(+4% each point); every cut burns</small>']);
@@ -17786,7 +17812,7 @@ function itemStatLines(id){ const L=[]; const st=ITEM_STATS[id]||{};
   if(st.ap) L.push(['Attack power','+'+st.ap]);
   if(st.aspd) L.push(['Swing speed',(st.aspd>0?'+':'')+st.aspd+'%']);
   { const SETS=[[typeof RUNE_SET!=='undefined'&&RUNE_SET,'Forge-Heat','every third blow you land bursts with fire for extra damage'],[typeof MAGISTER_SET!=='undefined'&&MAGISTER_SET,"The Magister's Economy",'every third spell you cast costs no mana'],
-      [typeof STARFALL_SET!=='undefined'&&STARFALL_SET,'Starfall','one spell in five strikes twice, the second for half'],[typeof VKN_SET!=='undefined'&&VKN_SET,'Stoneskin','the first great blow of every fight goes through you as through a statue; every perfect parry makes your next blow strike half again as hard'],[typeof ARCH_SET!=='undefined'&&ARCH_SET,'The Seven Seals','each spell you cast lays a seal; the seventh breaks them all, striking twice as hard and costing nothing'],[typeof SILK_SET!=='undefined'&&SILK_SET,'Silkstep','one blow in ten slides off you, and one of your hits in three envenoms the foe for '+(typeof silkVenomDmg==='function'?silkVenomDmg():2)+' a second over 5 seconds (it grows with spell power, agility and attack power; the dead and the made do not feel it)'],[typeof EMBER_SET!=='undefined'&&EMBER_SET,'Kindled','every spell that lands sets the foe burning for '+(typeof emberBurnDmg==='function'?emberBurnDmg():2)+' a tick, and a foe that strikes you is sometimes lashed by flame for '+(typeof emberLashDmg==='function'?emberLashDmg():5)+' (both grow with spell power)'],[typeof TIDE_SET!=='undefined'&&TIDE_SET,'Boarding Party','a perfect parry is followed at once by a free cut of your blade'],[typeof DUEL_SET!=='undefined'&&DUEL_SET,'Leafdance','one of your blade strokes in four is followed by a second, quicker cut for half its damage'],[typeof VARROW_SET!=='undefined'&&VARROW_SET,'Stonehold','any blow that would take 8 or more from you loses a quarter of its weight'],[typeof WYRM_SET!=='undefined'&&WYRM_SET,'Shed Skin','your blows and spells land a quarter harder on the creatures of the sands, and bleeding and poison wear off you twice as fast'],[typeof FENWITCH_SET!=='undefined'&&FENWITCH_SET,'Grave-Draught','one of your spells in three that strikes home gives you back a quarter of its damage as health'],[typeof SUN_SET!=='undefined'&&SUN_SET,'Noon Glare','one of your hits in five dazzles the foe, and its next blow goes wide'],[typeof PAIR_DROWNED!=='undefined'&&PAIR_DROWNED,'The Drowned Court','your spells chill the foe, and it moves a third slower for 3 seconds'],[typeof PAIR_KING!=='undefined'&&PAIR_KING,'The Dead Kneel','the dead and the risen take a third more from your blows'],[typeof PAIR_CORSAIR!=='undefined'&&PAIR_CORSAIR,"Corsair's Luck",'one of your hits in six knocks a few coppers loose, and they find their way into your purse'],[typeof PAIR_CRYSTAL!=='undefined'&&PAIR_CRYSTAL,'Heartcrystal','your spells cost a fifth less mana'],[typeof PAIR_BEAR!=='undefined'&&PAIR_BEAR,"The Bear's Fury",'below half health your blows land a quarter harder'],[typeof PAIR_WOLF!=='undefined'&&PAIR_WOLF,'Wolf-Bite','one of your hits in five tears the foe and leaves it bleeding'],[typeof PAIR_DEEP!=='undefined'&&PAIR_DEEP,'The Deep Tide','every spell that lands draws 3 mana back to you'],[typeof SCARAB_SET!=='undefined'&&SCARAB_SET,'Carapace','one blow in four glances off the chitin for half its weight, and fire cannot catch on you'],[typeof MOON_SET!=='undefined'&&MOON_SET,'Moonward','casting a spell wraps you in moonlight that soaks up the next blow, up to '+(typeof moonWardMax==='function'?moonWardMax():6)+' (it grows with spell power; at most once every 8 seconds)']];
+      [typeof STARFALL_SET!=='undefined'&&STARFALL_SET,'Starfall','one spell in five strikes twice, the second for half'],[typeof VKN_SET!=='undefined'&&VKN_SET,'Stoneskin','the first great blow of every fight goes through you as through a statue; every perfect parry makes your next blow strike half again as hard'],[typeof ARCH_SET!=='undefined'&&ARCH_SET,'The Seven Seals','each spell you cast lays a seal; the seventh breaks them all, striking twice as hard and costing nothing'],[typeof SILK_SET!=='undefined'&&SILK_SET,'Silkstep','one blow in ten slides off you, and one of your hits in three envenoms the foe for '+(typeof silkVenomDmg==='function'?silkVenomDmg():2)+' a second over 5 seconds (it grows with spell power, agility and attack power; the dead and the made do not feel it)'],[typeof EMBER_SET!=='undefined'&&EMBER_SET,'Kindled','every spell that lands sets the foe burning for '+(typeof emberBurnDmg==='function'?emberBurnDmg():2)+' a tick, and a foe that strikes you is sometimes lashed by flame for '+(typeof emberLashDmg==='function'?emberLashDmg():5)+' (both grow with spell power)'],[typeof TIDE_SET!=='undefined'&&TIDE_SET,'Boarding Party','a perfect parry is followed at once by a free cut of your blade'],[typeof DUEL_SET!=='undefined'&&DUEL_SET,'Leafdance','one of your blade strokes in four is followed by a second, quicker cut for half its damage'],[typeof VARROW_SET!=='undefined'&&VARROW_SET,'Stonehold','any blow that would take 8 or more from you loses a quarter of its weight'],[typeof WYRM_SET!=='undefined'&&WYRM_SET,'Shed Skin','your blows and spells land a quarter harder on the creatures of the sands, and bleeding and poison wear off you twice as fast'],[typeof FENWITCH_SET!=='undefined'&&FENWITCH_SET,'Grave-Draught','one of your spells in three that strikes home gives you back a quarter of its damage as health'],[typeof SUN_SET!=='undefined'&&SUN_SET,'Noon Glare','one of your hits in five dazzles the foe, and its next blow goes wide'],[typeof PAIR_DROWNED!=='undefined'&&PAIR_DROWNED,'The Drowned Court','your spells chill the foe, and it moves a third slower for 3 seconds'],[typeof PAIR_KING!=='undefined'&&PAIR_KING,'The Dead Kneel','the dead and the risen take a third more from your blows'],[typeof PAIR_CORSAIR!=='undefined'&&PAIR_CORSAIR,"Corsair's Luck",'one of your hits in six knocks a few coppers loose, and they find their way into your purse'],[typeof PAIR_CRYSTAL!=='undefined'&&PAIR_CRYSTAL,'Heartcrystal','your spells cost a fifth less mana'],[typeof PAIR_BEAR!=='undefined'&&PAIR_BEAR,"The Bear's Fury",'below half health your melee blows land a quarter harder (spells are not affected)'],[typeof PAIR_WOLF!=='undefined'&&PAIR_WOLF,'Wolf-Bite','one of your melee hits in five tears the foe and leaves it bleeding (spells do not count)'],[typeof PAIR_DEEP!=='undefined'&&PAIR_DEEP,'The Deep Tide','every spell that lands draws 3 mana back to you'],[typeof SCARAB_SET!=='undefined'&&SCARAB_SET,'Carapace','one blow in four glances off the chitin for half its weight, and fire cannot catch on you'],[typeof MOON_SET!=='undefined'&&MOON_SET,'Moonward','casting a spell wraps you in moonlight that soaks up the next blow, up to '+(typeof moonWardMax==='function'?moonWardMax():6)+' (it grows with spell power; at most once every 8 seconds)']];
     SETS.forEach(([S,nm,txt])=>{ if(!S || !S.includes(unWoven(id))) return; const n=typeof setCount==='function'?setCount(S):0, on=n>=Math.min(4,S.length);   // how many you have on, and whether it is awake
       const need=Math.min(4,S.length); L.push([nm+(S.length<=2?' (both pieces)':S.length<=4?' (all four pieces)':' (any four pieces)'), txt+(on?' <span style="color:#e8a040">✦ active</span>':' <small>('+n+' of '+need+' worn)</small>')]); });
     if(typeof SET_LOOK!=='undefined' && SET_LOOK[unWoven(id)]) L.push([SET_LOOK[unWoven(id)], '<small>part of the look; it does not count toward the set bonus</small>']); }
@@ -24455,6 +24481,23 @@ function armourOf(id){ if(!id || !ITEMS[id]) return 0; const it=ITEMS[id], base=
   return 0; }
 const armourTotal=()=>{ const E=(player.opts&&player.opts.equip)||{}; return ['armor','head','hands','feet','offhand'].reduce((a,k)=>a+armourOf(E[k]),0); };
 const armourCut=()=>{ const a=armourTotal(); return a/(a+40); };
+// ── the level a piece is made for: its rarity sets the band, its strength (against the other pieces of that place and rarity) where in the band it sits ──
+const WEAR_BAND={1:[1,8],2:[5,14],3:[11,20],4:[18,27],5:[25,30]};
+let WEAR_LV=null, WEAR_N=0;
+function wearPower(id){ const it=ITEMS[id]; if(!it) return 0; const st=ITEM_STATS[id]||{}, W=WEAPONS[id];
+  let p=(armourOf(id)||0) + (GEAR_HP[id]||st.hp||0) + 2*(st.ap||0) + 2*(st.magic||0) + 2*(st.agi||0);
+  if(W) p+= /staff/.test(id) ? (W.magic||1)*12 + (W.dmg||0)*0.5 : weaponDmg(id)*1.2;
+  return p; }
+function wearLevel(id){ if(!id || !ITEMS[id]) return 0; const b=(typeof unWoven==='function'?unWoven(id):id), it=ITEMS[b]||ITEMS[id];
+  if(!it || !SLOTS.includes(it.slot) || it.slot==='torso' || it.slot==='special') return 0;
+  const nItems=Object.keys(ITEMS).length;
+  if(!WEAR_LV || WEAR_N!==nItems){ WEAR_LV={}; WEAR_N=nItems; const groups={};
+    for(const k of Object.keys(ITEMS)){ const q=ITEMS[k]; if(!q || !SLOTS.includes(q.slot) || q.slot==='torso' || q.slot==='special' || /^[tw]_|^vet_/.test(k) || (typeof unWoven==='function' && unWoven(k)!==k)) continue;
+      const r=(typeof rarityOf==='function'?rarityOf(k):0)||1, g=q.slot+':'+r; (groups[g]=groups[g]||[]).push([k,wearPower(k)]); }
+    for(const g in groups){ const L=groups[g].sort((x,y)=>x[1]-y[1]), [lo,hi]=WEAR_BAND[+g.split(':')[1]]||[1,30];
+      L.forEach(([k,pw],n)=>{ let rank=n; while(rank>0 && L[rank-1][1]===pw) rank--;   // equal strength, equal level
+        WEAR_LV[k]=L.length<2 ? Math.round((lo+hi)/2) : Math.round(lo+(hi-lo)*rank/(L.length-1)); }); } }
+  const v=WEAR_LV[b]; if(!v) return 0; return Math.min(30, v+(b!==id?2:0)); }   // a piece Gorm has re-worked sits a little higher
 function weaponDmg(id){ const W=WEAPONS[id]||WEAPONS.fists||{dmg:4}; if(!id || (ITEMS[id] && /staff/.test(id))) return W.dmg; return Math.round(W.dmg*(1+0.12*(itemLevel(id)-1))); }
 // what you deal, and what you take
 // ── the order of the lands: the valley and the city first (danger 1-3), then the swamp (4), then the Undercity under Hollowmere (5),
@@ -29928,7 +29971,7 @@ const setOn=SET=>setCount(SET)>=Math.min(4,SET.length);
 // an awake set shows on the stat panel: its name, lit, and what it does under the mouse
 { const _rs=refreshStatPanel; refreshStatPanel=function(){ _rs.apply(this,arguments); try{ const P2=document.getElementById('stat-panel'); if(!P2) return; P2.querySelectorAll('.set-row').forEach(x=>x.remove());
     [[typeof RUNE_SET!=='undefined'&&RUNE_SET,'Forge-Heat','Runeforged set: every third blow you land bursts with fire.'],[typeof MAGISTER_SET!=='undefined'&&MAGISTER_SET,"Magister's Economy",'Magister set: every third spell costs no mana.'],
-     [typeof STARFALL_SET!=='undefined'&&STARFALL_SET,'Starfall','Starfall set: one spell in five strikes twice.'],[typeof VKN_SET!=='undefined'&&VKN_SET,'Stoneskin',"Vellmoor Knight's set: the first great blow of every fight is turned aside; a perfect parry readies a riposte half again as hard."],[typeof ARCH_SET!=='undefined'&&ARCH_SET,'The Seven Seals','Arch-Magister set: every seventh spell strikes twice as hard and costs nothing.'],[typeof SILK_SET!=='undefined'&&SILK_SET,'Silkstep','Silkweave set: blows slide off you, and your hits envenom.'],[typeof EMBER_SET!=='undefined'&&EMBER_SET,'Kindled','Emberforged set: every spell sets foes burning, hotter with more spell power.'],[typeof TIDE_SET!=='undefined'&&TIDE_SET,'Boarding Party','Tidewrack set: a perfect parry earns a free cut.'],[typeof DUEL_SET!=='undefined'&&DUEL_SET,'Leafdance',"Duellist's set: one stroke in four cuts twice."],[typeof VARROW_SET!=='undefined'&&VARROW_SET,'Stonehold','Varrow-Forged set: heavy blows lose a quarter of their weight.'],[typeof WYRM_SET!=='undefined'&&WYRM_SET,'Shed Skin','Wormscale set: you hit sand creatures harder; bleeding and poison wear off fast.'],[typeof FENWITCH_SET!=='undefined'&&FENWITCH_SET,'Grave-Draught','Fen-Witch set: your spells give you back health.'],[typeof MOON_SET!=='undefined'&&MOON_SET,'Moonward','Moonthread set: your spells ward you against the next blow.'],[typeof SCARAB_SET!=='undefined'&&SCARAB_SET,'Carapace','Scarab Chitin set: blows glance off, and you cannot burn.'],[typeof SUN_SET!=='undefined'&&SUN_SET,'Noon Glare','Sun-Scorched set: your hits sometimes dazzle, and the next blow misses you.'],[typeof PAIR_DROWNED!=='undefined'&&PAIR_DROWNED,'Drowned Court','Drowned crown and Bog-Hag staff: your spells slow the foe.'],[typeof PAIR_KING!=='undefined'&&PAIR_KING,'The Dead Kneel','Buried crown and Bone-Bound blade: the dead take more.'],[typeof PAIR_CORSAIR!=='undefined'&&PAIR_CORSAIR,"Corsair's Luck",'Tricorn and black pearl: your hits shake coppers loose.'],[typeof PAIR_CRYSTAL!=='undefined'&&PAIR_CRYSTAL,'Heartcrystal','Heartcrystal staff and orb: cheaper spells.'],[typeof PAIR_BEAR!=='undefined'&&PAIR_BEAR,"Bear's Fury",'Bear cloak and claw necklace: hit harder when hurt.'],[typeof PAIR_WOLF!=='undefined'&&PAIR_WOLF,'Wolf-Bite','Wolf mantle and tooth necklace: your hits make foes bleed.'],[typeof PAIR_DEEP!=='undefined'&&PAIR_DEEP,'Deep Tide','Nautilus lantern and Eye of the Deep: spells give mana back.']].forEach(([S,nm,h])=>{ if(!S) return; const n=setCount(S); if(n<(S.length<=2?2:2)) return;
+     [typeof STARFALL_SET!=='undefined'&&STARFALL_SET,'Starfall','Starfall set: one spell in five strikes twice.'],[typeof VKN_SET!=='undefined'&&VKN_SET,'Stoneskin',"Vellmoor Knight's set: the first great blow of every fight is turned aside; a perfect parry readies a riposte half again as hard."],[typeof ARCH_SET!=='undefined'&&ARCH_SET,'The Seven Seals','Arch-Magister set: every seventh spell strikes twice as hard and costs nothing.'],[typeof SILK_SET!=='undefined'&&SILK_SET,'Silkstep','Silkweave set: blows slide off you, and your hits envenom.'],[typeof EMBER_SET!=='undefined'&&EMBER_SET,'Kindled','Emberforged set: every spell sets foes burning, hotter with more spell power.'],[typeof TIDE_SET!=='undefined'&&TIDE_SET,'Boarding Party','Tidewrack set: a perfect parry earns a free cut.'],[typeof DUEL_SET!=='undefined'&&DUEL_SET,'Leafdance',"Duellist's set: one stroke in four cuts twice."],[typeof VARROW_SET!=='undefined'&&VARROW_SET,'Stonehold','Varrow-Forged set: heavy blows lose a quarter of their weight.'],[typeof WYRM_SET!=='undefined'&&WYRM_SET,'Shed Skin','Wormscale set: you hit sand creatures harder; bleeding and poison wear off fast.'],[typeof FENWITCH_SET!=='undefined'&&FENWITCH_SET,'Grave-Draught','Fen-Witch set: your spells give you back health.'],[typeof MOON_SET!=='undefined'&&MOON_SET,'Moonward','Moonthread set: your spells ward you against the next blow.'],[typeof SCARAB_SET!=='undefined'&&SCARAB_SET,'Carapace','Scarab Chitin set: blows glance off, and you cannot burn.'],[typeof SUN_SET!=='undefined'&&SUN_SET,'Noon Glare','Sun-Scorched set: your hits sometimes dazzle, and the next blow misses you.'],[typeof PAIR_DROWNED!=='undefined'&&PAIR_DROWNED,'Drowned Court','Drowned crown and Bog-Hag staff: your spells slow the foe.'],[typeof PAIR_KING!=='undefined'&&PAIR_KING,'The Dead Kneel','Buried crown and Bone-Bound blade: the dead take more.'],[typeof PAIR_CORSAIR!=='undefined'&&PAIR_CORSAIR,"Corsair's Luck",'Tricorn and black pearl: your hits shake coppers loose.'],[typeof PAIR_CRYSTAL!=='undefined'&&PAIR_CRYSTAL,'Heartcrystal','Heartcrystal staff and orb: cheaper spells.'],[typeof PAIR_BEAR!=='undefined'&&PAIR_BEAR,"Bear's Fury",'Bear cloak and claw necklace: hit harder when hurt.'],[typeof PAIR_WOLF!=='undefined'&&PAIR_WOLF,'Wolf-Bite','Wolf mantle and tooth necklace: your melee hits make foes bleed.'],[typeof PAIR_DEEP!=='undefined'&&PAIR_DEEP,'Deep Tide','Nautilus lantern and Eye of the Deep: spells give mana back.']].forEach(([S,nm,h])=>{ if(!S) return; const n=setCount(S); if(n<(S.length<=2?2:2)) return;
       const need=Math.min(4,S.length), on=n>=need, d=document.createElement('div'); d.className='stat-row set-row'; d.dataset.help=h+(on?'':' Wear '+(need-n)+' more to wake it.');
       d.innerHTML='<b>Set</b><span style="color:'+(on?'#ffb050':'#8a7a5a')+'">'+(on?'✦ ':'')+nm+' '+Math.min(n,need)+'/'+need+'</span>'; P2.appendChild(d); }); }catch(e){} }; }
    // any four pieces wake the set
@@ -29949,7 +29992,7 @@ const ownsAny=id=>player.inv.includes(id) || Object.values((player.opts&&player.
 setInterval(()=>{ try{ if(typeof running==='undefined' || !running || !Array.isArray(CHOICE.mageKnown)) return; const n=Math.min(3,CHOICE.mageKnown.length), had=CHOICE.orvRew|0; if(n<=had) return;
     for(let k=had+1;k<=n;k++){ const got=(ORV_REWARD[k]||[]).filter(id=>ITEMS[id] && !ownsAny(id)); got.forEach(id=>giveQuestItem(id,true)); if(got.length){ logMsg('Magister Orvell gives you '+got.map(id=>ITEMS[id].name).join(' and ')+'.','#9adcf0'); if(had===k-1 && document.getElementById('dlg-text')) try{ document.getElementById('dlg-text').insertAdjacentHTML('beforeend','<p>'+ORV_LINES[k]+'</p>'); }catch(e){} } }
     CHOICE.orvRew=n; updateHud(); }catch(e){} },600);
-['tessaly_s','tessaly_k'].forEach(id=>{ const prev=TALKERS[id]; if(!prev) return; TALKERS[id]=function(...a){ const K=CHOICE.mageKnown||[]; if(K.length<3 || CHOICE.appr==='brought') return prev.apply(this,a);
+/* Tessaly no longer sews the Starfall (too strong, too easy to come by); tessSew is kept unused for whatever source replaces it */ [].forEach(id=>{ const prev=TALKERS[id]; if(!prev) return; TALKERS[id]=function(...a){ const K=CHOICE.mageKnown||[]; if(K.length<3 || CHOICE.appr==='brought') return prev.apply(this,a);
   return withExtraOpt(()=>prev.apply(this,a), {label:'“What are you sewing?”', fn:()=>tessSew(id)}); }; });
 { const _t=tailorTalk; tailorTalk=function(){ const _sf=shopFrom; shopFrom=function(name,stock,...r){ shopFrom=_sf; return _sf.call(this,name,[...stock,...(rnd01(Math.floor(dayClock/DAY_LEN),5,431)<0.45?['silk_gloves']:[])],...r); }; try{ return _t.apply(this,arguments); } finally{ shopFrom=_sf; } }; }
 TALLY_WARES.push(['bone_fetish',2],['grave_wraps',2]);
@@ -34001,7 +34044,7 @@ wrap('hollowrite','npcs',l=> RITE_DONE() && CHOICE.succ!=='fought' && nightAmt()
 const ashmiraWares=()=>choirShop([CHOICE.succ==='joined' ? "“Sister-in-blood.” Ashmira smiles with all her teeth. “You knelt in our circle. Let me dress you properly underneath, at least. The rest of you can stay as dull as you like.”"
   : "“The little watcher in the dark.” Ashmira laughs. “You stayed hidden at the feast. Hide something pretty, then. Silk, lace, a thread or two. We never cared much for what goes on top.”"]);
 // Ellin re-sews: the worn piece keeps every stat and is only drawn in another piece's cut; she can unpick it again
-const MOG_SLOTS=['head','torso','armor','cloak','shoulders','hands','legs','feet'], mogCost=id=>20+Math.round((PRICES[unWoven(id)]||30)/5), MOG_UNDO=15;
+const MOG_SLOTS=['head','neck','torso','armor','cloak','shoulders','hands','legs','feet'], mogCost=id=>20+Math.round((PRICES[unWoven(id)]||30)/5), MOG_UNDO=15;
 const mogOf=id=>(player.opts.mog||{})[id];
 function ellinTalk(){ const E=player.opts.equip, worn=MOG_SLOTS.filter(sl=>E[sl] && ITEMS[E[sl]]);
   const opts=worn.map(sl=>{ const id=E[sl], m=mogOf(id), nm=ITEMS[id].name;
@@ -36491,7 +36534,7 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
           {type:'vk_bwall', i:3, j:1, fp:[6,1], H:200, seed:7, breachAt:0.5, breachW:0.05}, {type:'vk_gate', i:9, j:0, fp:[5,2], H:440, seed:9, crest:true}, {type:'vk_btower', i:7.9, j:0.1, r:1.25, H:540, seed:5}, {type:'vk_btower', i:12.9, j:0.1, r:1.25, H:530, seed:6}, {type:'vk_btower', i:2.4, j:-2.6, r:1.5, H:420, seed:41, noblock:true}, {type:'vk_btower', i:13.8, j:-3.2, r:1.5, H:430, seed:42, noblock:true},   // two towers rising behind the ends of the curtain wall
           {type:'vk_bwall', i:14, j:1, fp:[5,1], H:204, seed:13},  {type:'vk_heap', i:22, j:3, s:1.5, seed:12, noblock:true}, {type:'vk_heap', i:6, j:3, s:1.1, seed:14, noblock:true},
           {type:'rune', i:10, j:2, text:"The great gate is broken. One leaf still hangs, split through low down where something struck it again and again; the other lies flat on the road where it fell, its iron straps rusted to lace. Through the gap you can see a courtyard, grey with dust, and people standing in it. None of them moves. None of them has moved for a very long time."}, {type:'vk_gateleaf', i:11.5, j:2, noblock:true, flat:true, dz:-95},
-          ...[4,6,8,10].flatMap((j,k)=>[{type:'vk_knight', i:8, j, dir:dirFromDelta(1,0), seed:3+k*4, moss:k===2}, ...(k===3?[{type:'vk_plinth', i:14, j, noblock:true}]:[{type:'vk_knight', i:14, j, dir:dirFromDelta(-1,0), seed:5+k*4, moss:k===1}])]),   // a guard of honour lining the road; the Gate Warden stands on the last plinth on the right {type:'vk_toppled', i:16, j:12, rot:1.2, seed:9, opts:VKNIGHT(), noblock:true},
+          ...[4,6,8,10].flatMap((j,k)=>[{type:'vk_knight', i:8, j, dir:dirFromDelta(1,0), seed:3+k*4, moss:k===2}, ...(k===0?[{type:'vk_plinth', i:14, j, noblock:true}]:[{type:'vk_knight', i:14, j, dir:dirFromDelta(-1,0), seed:5+k*4, moss:k===1}])]),   // a guard of honour lining the road; the Gate Warden stands on the right-hand plinth nearest the gate {type:'vk_toppled', i:16, j:12, rot:1.2, seed:9, opts:VKNIGHT(), noblock:true},
           {type:'vk_banner', i:8, j:3}, {type:'vk_banner', i:15, j:3},
           {type:'vk_bedroll', i:3, j:9, noblock:true}, {type:'campfire', i:5, j:10}, {type:'logpile', i:2, j:11},
           {type:'bones', i:18, j:8, noblock:true}, {type:'vk_sword', i:19, j:9, rot:-0.7, noblock:true}, {type:'vk_sword', i:5, j:6, rot:0.9, shield:true, noblock:true}, {type:'bones', i:4, j:5, noblock:true},
@@ -36873,7 +36916,7 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
     const _da=drawActorBase; drawActorBase=function(e){ if(on(e)) for(let k=0;k<HANDS;k++) hand(e,k,false); const r=_da.apply(this,arguments); if(on(e)) for(let k=0;k<HANDS;k++) hand(e,k,true); return r; }; }
   // ── the bosses themselves
   const KN=(o)=>({...VKNIGHT(o.equip?{equip:o.equip}:{}), race:'construct', stoneKnight:true, ...o.extra});
-  const WARDEN=()=>({ name:'The Gate Warden', type:'brute', i:14, j:10, dir:dirFromDelta(-1,0), onPlinth:true, gate:true, faction:'vellwarden', style:'vwarden', boss:true, vboss:'warden', hpMul:2.6, plates:4, opts:KN({equip:{head:'rune_helm',armor:'rune_plate',shoulders:'rune_pauldrons',weapon:'rune_maul',offhand:null}, extra:{vkScale:1.3, seed:41}}) });
+  const WARDEN=()=>({ name:'The Gate Warden', type:'brute', i:14, j:4, dir:dirFromDelta(-1,0), onPlinth:true, gate:true, faction:'vellwarden', style:'vwarden', boss:true, vboss:'warden', hpMul:2.6, plates:4, opts:KN({equip:{head:'rune_helm',armor:'rune_plate',shoulders:'rune_pauldrons',weapon:'rune_maul',offhand:null}, extra:{vkScale:1.3, seed:41}}) });
   const TWINS=()=>[ { name:'The White Knight', type:'brute', i:3, j:5, dir:1, faction:'velltwins', style:'vtwinw', boss:true, vboss:'white', hpMul:1.5, opts:KN({equip:{offhand:'kingroot_shield'}, extra:{vkTone:'white', seed:43}}) },
     { name:'The Black Knight', type:'brute', i:6, j:4, dir:7, faction:'velltwins', style:'vtwinb', boss:true, vboss:'black', hpMul:1.5, opts:KN({equip:{head:'varrow_helm',weapon:'tabar',offhand:null}, extra:{vkTone:'black', seed:47}}) } ];
   const BELLRINGER=()=>({ name:'The Bell-Ringer', type:'bandit', i:3, j:3, dir:1, faction:'vellbell', style:'vbell', boss:true, vboss:'bell', hpMul:2.2, opts:{vkGhost:'143,208,255',gender:'m',race:'human',skin:2,hair:2,hairColor:2,beard:3,face:2,equip:{head:'hood',torso:'shirt',armor:'robe_black',hands:null,legs:'trousers',feet:null,weapon:'mace',offhand:null}} });
@@ -37160,15 +37203,31 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
         g.beginPath(); g.moveTo(q.x-12,q.y+2); g.lineTo(q.x-10,q.y-26); g.quadraticCurveTo(q.x,q.y-31,q.x+10,q.y-25); g.lineTo(q.x+13,q.y+2); g.quadraticCurveTo(q.x,q.y+7,q.x-12,q.y+2); g.closePath(); g.fill(); g.stroke();   // stone to the knee
         g.strokeStyle='rgba(40,34,28,0.7)'; g.beginPath(); g.moveTo(q.x-4,q.y-24); g.lineTo(q.x-1,q.y-14); g.lineTo(q.x-5,q.y-5); g.moveTo(q.x+6,q.y-20); g.lineTo(q.x+3,q.y-10); g.stroke(); g.restore(); } }catch(e){} return r; }; }
   const ANSELM='Brother Anselm';
-  TALKERS.anselm=()=>{ const have=id=>invCount(id), opts=[];
-    [...PART, ['stone_head','Stone Helm-Head','head','k',1,'vkn_bevor'], ['stone_shoulder','Stone Shoulder','shoulder','k',2,'vkn_spaulders']].forEach(([id,nm,sh,k,need,mk])=>{ if(have(id)<=0) return; const ok=have(id)>=need, fee=k==='k'?150:140;
-      opts.push({label:(ok?'Turn back ':'Not yet: ')+(need>1?need+' × ':'')+nm+' → '+ITEMS[mk].name+(ok?' ('+formatCoin(fee)+')':' (you have '+have(id)+')'), off:!ok || player.purse<fee, fn:()=>{ if(player.purse<fee || have(id)<need) return; player.purse-=fee;
-        for(let q=0;q<need;q++){ const s0=player.inv.indexOf(id); if(s0>=0) player.inv[s0]=null; } giveQuestItem(mk,true); updateHud(); try{ SND.fx('quest'); }catch(e){}
-        banner(ITEMS[mk].name,'#e8d8a8',1600); logMsg(k==='k'?'Anselm taps the stone with a little silver hammer, round and round, like a man opening an egg. It comes away in flakes, and under it the steel is bright: '+ITEMS[mk].name+'.':'Anselm holds the glassy cloth over his lamp and whispers to it until it sighs and goes soft: '+ITEMS[mk].name+'.','#e8d8a8'); autosaveSoon(300); TALKERS.anselm(); }}); });
+  TALKERS.anselm=()=>{ const have=id=>invCount(id);
+    const REC=[...PART.slice(0,6), ['stone_head','Stone Helm-Head','head','k',1,'vkn_bevor'], ['stone_shoulder','Stone Shoulder','shoulder','k',2,'vkn_spaulders'], ...PART.slice(6)];   // like a shop: everything he can turn back, the knights' steel first, then the magi's cloth
+    const make=([id,nm,sh,k,need,mk])=>{ const fee=k==='k'?150:140; if(player.purse<fee || have(id)<need) return; player.purse-=fee;
+      for(let q=0;q<need;q++){ const s0=player.inv.indexOf(id); if(s0>=0) player.inv[s0]=null; } giveQuestItem(mk,true); updateHud(); try{ SND.fx('quest'); }catch(e){}
+      banner(ITEMS[mk].name,'#e8d8a8',1600); logMsg(k==='k'?'Anselm taps the stone with a little silver hammer, round and round, like a man opening an egg. It comes away in flakes, and under it the steel is bright: '+ITEMS[mk].name+'.':'Anselm holds the glassy cloth over his lamp and whispers to it until it sighs and goes soft: '+ITEMS[mk].name+'.','#e8d8a8'); autosaveSoon(300); TALKERS.anselm(); };
     say(ANSELM,[CHOICE.anselmMet?"“Back again. Show me what the castle gave you.”":"<i>A thin old man in a scorched apron sits on a stool by the wall, grinding something in a mortar. From the knees down he is grey stone, and the stone has grown into the floor.</i> “Oh! Somebody moving. Somebody warm. Forgive me if I do not get up.”",
       CHOICE.anselmMet?"“Two hands make a pair of gauntlets, two feet a pair of sabatons. One head, one helm. The knights' pieces come back as steel; the magi's as cloth. A little silver for the salts.”":"“Brother Anselm. I was the castle's alchemist, before. When the hour stopped, it stopped from the floor up, and I was standing in a puddle of quicksilver, so it only got to my knees. When the Warden went down I woke. I have been waking for weeks.”",
       CHOICE.anselmMet?"":"“The knights out there still wear their plate, under the stone. And the magi's robes are caught in the hour like flies in amber. Bring me the pieces that come away when they fall, and I can turn them back. Pairs, where it takes two. I charge a little, for the salts. I am a monk, not a fool.”"].filter(Boolean),
-      [...opts, ...(opts.length?[]:[{label:'“What can you make?”', fn:()=>say(ANSELM,["“From the knights: a helm, a cuirass, pauldrons, gauntlets, greaves and sabatons. Wear four of them and the stone remembers you: the worst blow of a fight goes through you as if you were a statue, and every blow you turn aside perfectly, you can pay back half again as hard.”","“From the magi: the Arch-Magister's own regalia, her college's colours. A circlet, a robe, a mantle, gloves, boots and a cape. Wear four and the Seven Seals wake.”"],[{label:'Back.', fn:()=>TALKERS.anselm()}])}]), bye]);
+      [{label:'“What do the sets do?”', fn:()=>say(ANSELM,["“From the knights: a helm, a cuirass, pauldrons, gauntlets, greaves and sabatons. Wear four of them and the stone remembers you: the worst blow of a fight goes through you as if you were a statue, and every blow you turn aside perfectly, you can pay back half again as hard.”","“From the magi: the Arch-Magister's own regalia, her college's colours. A circlet, a robe, a mantle, gloves, boots and a cape. Wear four and the Seven Seals wake.”"],[{label:'Back.', fn:()=>TALKERS.anselm()}])}, bye], true);
+    const box=document.getElementById('dlg-opts'), grid=document.createElement('div'); grid.className='shop-grid';
+    REC.forEach(r=>{ const [id,nm,sh,k,need,mk]=r, fee=k==='k'?150:140, n=have(id), ok=n>=need && player.purse>=fee;
+      const cell=document.createElement('div'); cell.className='shop-cell'+(ok?'':' off'); cell.title='';
+      const sl=document.createElement('div'); sl.className='slot filled shop-slot'; sl.dataset.item=mk;
+      const cv=document.createElement('canvas'); cv.width=cv.height=104; cv.style.width=cv.style.height='52px'; drawItemIcon(cv.getContext('2d'),mk,104); sl.appendChild(cv);
+      const pl=document.createElement('div'); pl.className='shop-price'; pl.textContent=formatCoin(fee);
+      const nd=document.createElement('div'); nd.className='shop-need'+(n>=need?' have':''); const pc=document.createElement('canvas'); pc.width=pc.height=32; pc.style.width=pc.style.height='16px'; drawItemIcon(pc.getContext('2d'),id,32);   // what it takes: the part, and how many of them you carry
+      nd.appendChild(pc); nd.appendChild(document.createTextNode(n+'/'+need)); nd.title=(need>1?need+' × ':'')+nm;
+      cell.appendChild(sl); cell.appendChild(pl); cell.appendChild(nd);
+      cell.addEventListener('pointerdown',e=>{ cell._touch=e.pointerType==='touch'; });
+      cell.addEventListener('click',()=>{ if(cell._touch && !cell.classList.contains('armed')){ grid.querySelectorAll('.armed').forEach(x=>x.classList.remove('armed')); cell.classList.add('armed'); return; }
+        if(!ok){ if(n<need) logMsg('Anselm needs '+(need>1?need+' × ':'a ')+nm+' for the '+ITEMS[mk].name+'. You have '+n+'.','#c8b890'); return; }
+        const t=document.getElementById('item-tip'), t2=document.getElementById('item-tip2'); if(t) t.style.display='none'; if(t2) t2.style.display='none'; make(r); });
+      grid.appendChild(cell); });
+    const hint=document.createElement('div'); hint.className='shop-hint'; hint.textContent=(matchMedia('(hover:none)').matches?'Tap to inspect, tap again to restore.':'Hover to inspect, click to restore.')+' Under each piece: the stone or frozen part it takes, and how many you carry.';
+    box.prepend(hint); box.prepend(grid); GEST_SHOP=true;
     CHOICE.anselmMet=true; };
   // where they linger: the yard, the guardroom, the chapel, the hall, the library (gone for good once the hour ends)
   [['vellbailey',[[1,12,7,4],[2,5,4,1]]],['vellguard',[[3,0,2,4]]],['vellchapel',[[4,3,2,3],[5,6,4,1]]],['vellhall',[[6,9,5,0]]],['velllibrary',[[7,7,5,3]]]].forEach(([id,L])=>wrap(id,'mobs',l=>CHOICE.vellDone?l:[...l, ...L.map(([n,i,j,k])=>VSHADE(n,i,j,k))]));

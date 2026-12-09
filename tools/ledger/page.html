@@ -89,7 +89,8 @@ code{font:12px var(--mono);background:#120d08;border:1px solid var(--line);borde
 <div class="filters" id="filters">
   <label>Has stat <select id="fstat"><option value="">any</option></select></label>
   <label>Rarity <select id="frar"><option value="">any</option><option value="1">Plain</option><option value="2">Fine</option><option value="3">Rare</option><option value="4">Heirloom</option><option value="5">Fabled</option></select></label>
-  <label>Sort <select id="fsort"><option value="">game order</option><option value="name">name</option><option value="rar">rarity</option><option value="price">price</option><option value="stat">chosen stat, highest first</option></select></label>
+  <label>Level <input id="fmin" type="number" min="0" max="30" placeholder="from" aria-label="Lowest level"> to <input id="fmax" type="number" min="0" max="30" placeholder="to" aria-label="Highest level"></label>
+  <label>Sort <select id="fsort"><option value="">game order</option><option value="name">name</option><option value="rar">rarity</option><option value="lvl">level</option><option value="price">price</option><option value="stat">chosen stat, highest first</option></select></label>
   <label><input type="checkbox" id="fobt"> Obtainable only</label>
   <label><input type="checkbox" id="fshop"> Sold in shops</label>
   <label><input type="checkbox" id="fnoshop"> Not sold in shops</label>
@@ -120,17 +121,17 @@ fetch('items.json').then(r=>r.json()).then(j=>{ D=j;
   const SN={hp:'Health',armor:'Armour',ap:'Attack power',agi:'Agility',magic:'Spell power',aspd:'Swing speed',mreg:'Mana regeneration'};
   const keys=[...new Set(D.items.flatMap(i=>Object.keys(i.stats||{})))].sort((a,b)=>(SN[a]||a).localeCompare(SN[b]||b));
   $('#fstat').innerHTML='<option value="">any</option>'+keys.map(k=>`<option value="${k}">${esc(SN[k]||k)}</option>`).join('');
-  ['#fstat','#frar','#fsort','#fobt','#fshop','#fnoshop'].forEach(s=>{ $(s).oninput=render; $(s).onchange=render; });
-  $('#reset').onclick=()=>{ $('#fstat').value=''; $('#frar').value=''; $('#fsort').value=''; $('#fobt').checked=$('#fshop').checked=$('#fnoshop').checked=false; render(); };
+  ['#fstat','#frar','#fmin','#fmax','#fsort','#fobt','#fshop','#fnoshop'].forEach(s=>{ $(s).oninput=render; $(s).onchange=render; });
+  $('#reset').onclick=()=>{ $('#fstat').value=''; $('#frar').value=''; $('#fmin').value=''; $('#fmax').value=''; $('#fsort').value=''; $('#fobt').checked=$('#fshop').checked=$('#fnoshop').checked=false; render(); };
   $('#q').oninput=render; render(); route(); addEventListener('hashchange',route);
 }).catch(()=>{ $('#grid').innerHTML='<p class="empty">The item list did not load. Reload the page to try again.</p>'; });
 function render(){ const q=$('#q').value.trim().toLowerCase(), parts=q.split(/\s+/).filter(Boolean);
   if(slot==='sets'){ renderSets(parts); return; }
-  const fs=$('#fstat').value, fr=parseInt($('#frar').value), so=$('#fsort').value, ob=$('#fobt').checked, sh=$('#fshop').checked, ns=$('#fnoshop').checked;
-  const L=D.items.filter(i=>(slot==='all'||i.slot===slot) && parts.every(p=>i._s.includes(p)) && (!fs || (i.stats||{})[fs]) && (isNaN(fr) || i.rar===fr) && (!ob || !i.npcOnly) && (!sh || i.shop) && (!ns || !i.shop));
-  const by={name:(a,b)=>a.name.localeCompare(b.name), rar:(a,b)=>(b.rar||0)-(a.rar||0), price:(a,b)=>(b.price||0)-(a.price||0), stat:(a,b)=>((b.stats||{})[fs]||0)-((a.stats||{})[fs]||0)}[so]; if(by) L.sort(by);
+  const fs=$('#fstat').value, fr=parseInt($('#frar').value), mn=parseInt($('#fmin').value), mx=parseInt($('#fmax').value), so=$('#fsort').value, ob=$('#fobt').checked, sh=$('#fshop').checked, ns=$('#fnoshop').checked;
+  const L=D.items.filter(i=>(slot==='all'||i.slot===slot) && parts.every(p=>i._s.includes(p)) && (!fs || (i.stats||{})[fs]) && (isNaN(fr) || i.rar===fr) && (isNaN(mn) || i.lvl>=mn) && (isNaN(mx) || (i.lvl && i.lvl<=mx)) && (!ob || !i.npcOnly) && (!sh || i.shop) && (!ns || !i.shop));
+  const by={name:(a,b)=>a.name.localeCompare(b.name), rar:(a,b)=>(b.rar||0)-(a.rar||0), lvl:(a,b)=>(b.lvl||0)-(a.lvl||0), price:(a,b)=>(b.price||0)-(a.price||0), stat:(a,b)=>((b.stats||{})[fs]||0)-((a.stats||{})[fs]||0)}[so]; if(by) L.sort(by);
   $('#empty').hidden=L.length>0;
-  $('#grid').innerHTML=L.map(i=>`<button class="it" data-id="${i.id}" aria-current="${cur&&cur.id===i.id}"><span class="ic" style="${iconStyle(i.icon,48)}"></span><span class="t"><span class="n" style="color:${i.rarC||'inherit'}">${esc(i.name)}</span><br><span class="i">${i.id}</span>${i.rar?`<span class="lv" style="color:${i.rarC}">${i.rarN}</span>`:''}${i.stat?`<br><span class="s">${esc(i.stat)}</span>`:''}</span></button>`).join('');
+  $('#grid').innerHTML=L.map(i=>`<button class="it" data-id="${i.id}" aria-current="${cur&&cur.id===i.id}"><span class="ic" style="${iconStyle(i.icon,48)}"></span><span class="t"><span class="n" style="color:${i.rarC||'inherit'}">${esc(i.name)}</span><br><span class="i">${i.id}</span>${i.rar?`<span class="lv" style="color:${i.rarC}">${i.rarN}${i.lvl?' · Lv '+i.lvl:''}</span>`:''}${i.stat?`<br><span class="s">${esc(i.stat)}</span>`:''}</span></button>`).join('');
   if(!cur && L.length){ show(L[0],false); if(innerWidth<=980) $('#detail').classList.add('closed'); } }
 function renderSets(parts){ const byId=Object.fromEntries(D.items.map(i=>[i.id,i]));
   const L=D.sets.filter(st=>parts.every(p=>(st.name+' '+st.bonus+' '+st.ids.map(id=>byId[id]?byId[id].name+' '+id:id).join(' ')).toLowerCase().includes(p)));

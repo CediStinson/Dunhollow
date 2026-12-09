@@ -128,6 +128,7 @@ M = {
  'elf_scale': "Lady Aerwen's gift of Sylvhaven (choose it), Faelith's reward in Rootdeep, or Maelis for Silver Leaves.",
  'magister_robe': "Magister Orvell's last lesson reward; also a rare caster drop.",
  'robe_elf': LEAF,
+ 'moon_collar': LEAF,
  'ember_cuirass': "Ilka, Spirit of the Forge (Sunken Forge) makes it for coin, 4 Ember Cores and 6 Brass Buttons.",
  'rune_plate': GORM,
  'chitin_cuirass': "Tamir the Bladesmith makes it from 3 Scarab Chitin plus coin.",

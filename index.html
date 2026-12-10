@@ -162,6 +162,16 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0e0b06;color:#e8d5a
 .p-dir{width:38px;height:38px;border-radius:8px;background:rgba(20,14,7,0.85);border:2px solid #3a2a12;display:flex;align-items:center;justify-content:center;transition:border-color .1s,background .1s;}
 .p-dir canvas{width:24px;height:24px;}
 .p-dir.held{border-color:#f0c060;background:rgba(60,40,12,0.9);}
+#snd-overlay{position:absolute;inset:0;background:rgba(8,5,2,0.72);display:none;align-items:center;justify-content:center;z-index:20;}
+#snd-overlay.open{display:flex;}
+.snd-panel{display:flex;flex-direction:column;gap:8px;min-width:280px;}
+.snd-sec{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#a08050;margin-top:6px;border-bottom:1px solid rgba(160,128,80,0.3);padding-bottom:3px;}
+#save-btn{background:linear-gradient(#3e5a26,#2a4018);border-color:#7aa04a;color:#f0f4d8;font-weight:bold;}
+#save-btn:hover{background:linear-gradient(#4a6a2e,#30481c);}
+.save-latest{display:inline-block;margin-left:7px;padding:0 6px;border-radius:8px;background:#c9a24e;color:#1a1006;font-size:10px;font-weight:bold;vertical-align:1px;}
+.save-row.save-older{opacity:0.72;}
+.save-act.latest{background:#3a2a0a;color:#f0d890;border-color:#8a6a28;}
+.save-act.armed:not(.danger){background:#4a2a08;color:#ffd890;border-color:#c08030;}
 #ctrl-overlay{position:absolute;inset:0;background:rgba(8,5,2,0.72);display:none;align-items:center;justify-content:center;z-index:20;}
 #ctrl-overlay.open{display:flex;}
 .ctrl-panel{background:#150f06;border:1px solid #4a3010;border-radius:8px;padding:16px 22px 18px;width:340px;}
@@ -555,6 +565,20 @@ html,body{touch-action:none;overscroll-behavior:none;-webkit-tap-highlight-color
     <div id="p-rule">Hold a direction · Attack the side he is not guarding · Parry the side he swings from</div>
     <div id="p-shield-note" style="display:none;text-align:center;font-size:10px;color:#8ab0d8;margin-top:3px;">Shield equipped: wider timing on both block and perfect</div>
   </div>
+  <div id="snd-overlay">
+    <div class="ctrl-panel snd-panel">
+      <h3>Sound &amp; Voices</h3>
+      <div class="snd-sec">Sound</div>
+      <button class="menu-btn" id="snd-toggle">Sound: Off</button>
+      <div class="file-row snd-row" style="align-items:center;gap:10px;display:none"><span class="menu-label" style="width:52px">Volume</span><input id="snd-vol" type="range" min="0" max="100" value="70" style="flex:1;accent-color:#c09040"></div>
+      <div class="file-row snd-row" style="align-items:center;gap:10px;display:none"><span class="menu-label" style="width:52px">Music</span><input id="mus-vol" type="range" min="0" max="100" value="45" style="flex:1;accent-color:#c09040"></div>
+      <div class="snd-sec">Voices</div>
+      <button class="menu-btn" id="voice-toggle">Voices: Off</button>
+      <button class="menu-btn" id="voice-engine" style="display:none">Voice engine: Browser</button>
+      <div id="voice-status" style="font-size:11px;color:#c8b890;min-height:0;text-align:center"></div>
+      <div class="ctrl-foot"><button class="ctrl-close" id="snd-close">Close</button></div>
+    </div>
+  </div>
   <div id="ctrl-overlay">
     <div class="ctrl-panel">
       <h3>Controls</h3>
@@ -589,14 +613,9 @@ html,body{touch-action:none;overscroll-behavior:none;-webkit-tap-highlight-color
     </div>
     <button class="menu-btn" id="ctrl-btn">Controls</button>
     <button class="menu-btn" id="fs-toggle">Fullscreen</button>
-    <button class="menu-btn" id="snd-toggle">Sound: Off</button>
-    <button class="menu-btn" id="voice-toggle">Voices: Off</button>
-    <button class="menu-btn" id="voice-engine" style="display:none">Voice engine: Browser</button>
-    <div id="voice-status" style="font-size:11px;color:#c8b890;min-height:0;text-align:center"></div>
+    <button class="menu-btn" id="snd-menu-btn">Sound &amp; Voices</button>
     <button class="menu-btn" id="pt-toggle">Record playtest: Off</button>
-    <div class="file-row" id="pt-row" style="display:none"><button class="menu-btn" id="pt-dl">Download playtest</button><button class="menu-btn" id="pt-clear" style="flex:0 0 auto">Clear</button></div>
-    <div class="file-row snd-row" style="align-items:center;gap:10px;display:none"><span class="menu-label" style="width:52px">Volume</span><input id="snd-vol" type="range" min="0" max="100" value="70" style="flex:1;accent-color:#c09040"></div>
-    <div class="file-row snd-row" style="align-items:center;gap:10px;display:none"><span class="menu-label" style="width:52px">Music</span><input id="mus-vol" type="range" min="0" max="100" value="45" style="flex:1;accent-color:#c09040"></div>
+    <div class="file-row" id="pt-row" style="display:none"><button class="menu-btn" id="pt-dl">Download playtest</button><button class="menu-btn" id="pt-clear" style="flex:0 0 auto;width:auto;padding:10px 14px">Clear</button></div>
     <div class="menu-label">Promoter's Key</div>
     <div class="file-row"><input id="promo-code" type="text" placeholder="Enter a key" autocomplete="off" maxlength="12" inputmode="numeric"><button class="menu-btn" id="promo-btn" style="flex:0 0 auto;width:auto;padding:8px 14px">Use</button></div>
     <div id="promo-msg"></div>
@@ -12103,17 +12122,21 @@ function readSaves(){
 }
 const SRV={ on:false, list:[], loading:false };          // server saves, fetched each time the menu opens
 function saveExists(name){ const l=readSaves(); return !!(l && l.some(sv=>nameKey(sv.name)===nameKey(name))) || SRV.list.some(e=>nameKey(e.name)===nameKey(name)); }
+const BACKUP_KEY='dunhollow.backups';   // the newer autosave, kept aside whenever an older save is loaded over it
+function readBackups(){ try{ const a=JSON.parse(localStorage.getItem(BACKUP_KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function writeBackups(a){ try{ localStorage.setItem(BACKUP_KEY,JSON.stringify(a)); }catch(e){} }
 function allSaves(){ const loc=(readSaves()||[]).map(sv=>({name:sv.name, ts:sv.ts, area:sv.world&&sv.world.area, slot:slotOfSave(sv), local:sv})), m=new Map();
   [...SRV.list.map(e=>({...e,srv:true,slot:'manual'})), ...loc].forEach(e=>{ const k=saveKey(e), o=m.get(k); if(!o) m.set(k,e); else m.set(k,{...o, ...(e.ts>o.ts?e:{}), srv:o.srv||e.srv, local:o.local||e.local}); });
   const ent=[...m.values()], last=n=>Math.max(...ent.filter(x=>nameKey(x.name)===n).map(x=>x.ts||0));
-  return ent.sort((a,b)=>(last(nameKey(b.name))-last(nameKey(a.name))) || nameKey(a.name).localeCompare(nameKey(b.name)) || (a.slot==='manual'?-1:1)); }   // characters by when they were last played; the manual save first
+  readBackups().forEach(sv=>ent.push({name:sv.name, ts:sv.ts, area:sv.world&&sv.world.area, slot:'backup', local:sv}));
+  return ent.sort((a,b)=>(last(nameKey(b.name))-last(nameKey(a.name))) || nameKey(a.name).localeCompare(nameKey(b.name)) || ((a.slot==='backup')-(b.slot==='backup')) || ((b.ts||0)-(a.ts||0))); }   // characters by when they were last played; within each, the newest save first (backups last)
 async function refreshServer(){ if(location.protocol==='file:') return; SRV.loading=true; renderSaves();
   try{ const j=await cloud({action:'list'}); if(j&&j.ok){ SRV.on=true; SRV.list=j.saves||[]; } }catch(e){}
   SRV.loading=false; renderSaves(); }
-async function loadEntry(e){ if(e.slot==='auto'){ if(e.local) applySave(e.local); return; }
+async function loadEntry(e){ if(e.slot==='auto'||e.slot==='backup'){ if(e.local) applySave(e.local); return; }
   if(e.srv && (!e.local || e.ts>(e.local.ts||0))){ try{ const j=await cloud({action:'load',code:'char:'+nameKey(e.name)}); if(j&&j.ok&&j.saves&&j.saves[0]){ const sv=j.saves[0]; sv.id='char:'+nameKey(sv.name); const l=readSaves(); if(l) writeSaves([sv,...l.filter(x=>nameKey(x.name)!==nameKey(sv.name))].slice(0,MAX_SAVES)); applySave(sv); return; } }catch(err){} }
   if(e.local) applySave(e.local); }
-function deleteEntry(e){ const l=readSaves(); if(l) writeSaves(l.filter(x=>saveKey(x)!==saveKey(e)));
+function deleteEntry(e){ if(e.slot==='backup'){ writeBackups(readBackups().filter(x=>!(nameKey(x.name)===nameKey(e.name) && x.ts===e.ts))); renderSaves(); return; } const l=readSaves(); if(l) writeSaves(l.filter(x=>saveKey(x)!==saveKey(e)));
   if(e.slot==='auto'){ renderSaves(); return; }
   SRV.list=SRV.list.filter(x=>nameKey(x.name)!==nameKey(e.name));
   if(SRV.on) cloud({action:'delete',code:'char:'+nameKey(e.name)}).catch(()=>{}); renderSaves(); }
@@ -12125,6 +12148,9 @@ function writeSaves(list){
 // autosave: on every area change and after anything that settles your story (a quest done, a night slept, a lost fight),
 // once things have settled (not mid-fight or mid-cutscene: then retry shortly). It has its own slot and never touches the save you made.
 let AUTOSAVE_T=null;
+function autosaveNow(){ try{ if(!player.opts || !running || document.getElementById('screen-game').style.display==='none' || player.hp<=0 || (typeof CS!=='undefined' && CS.on)) return; saveGame(true); }catch(e){} }   // straight away: when the tab is closed, reloaded or hidden
+addEventListener('pagehide',autosaveNow); addEventListener('beforeunload',autosaveNow); document.addEventListener('visibilitychange',()=>{ if(document.hidden) autosaveNow(); });
+setInterval(()=>{ try{ if(running && !combat.active) autosaveSoon(200); }catch(e){} },60000);   /* and once a minute while you play */
 function autosaveSoon(delay=700){ clearTimeout(AUTOSAVE_T); AUTOSAVE_T=setTimeout(()=>{
   if(!player.opts || !running || document.getElementById('screen-game').style.display==='none') return;
   if(combat.active || (typeof CS!=='undefined' && CS.on) || player.hp<=0) return autosaveSoon(2500);
@@ -12167,6 +12193,8 @@ function snapshot(slot){
 function loadGame(id){ const list=readSaves(); if(!list) return; const sv=list.find(e=>e.id===id); if(sv) applySave(sv); }   // (used by tools/oldsave.js)
 let LAST_LOAD=null;   // which save was loaded, and when (a catch-up payment just after loading goes back into that same save)
 function applySave(sv){
+  try{ const L=readSaves()||[], newer=L.find(x=>x!==sv && slotOfSave(x)==='auto' && nameKey(x.name)===nameKey(sv&&sv.name) && (x.ts||0)>(sv.ts||0)+1000);   // loading something older than your autosave: keep that autosave aside, so it can be had back
+    if(newer){ writeBackups([JSON.parse(JSON.stringify(newer)), ...readBackups().filter(b=>nameKey(b.name)!==nameKey(newer.name))].slice(0,8)); } }catch(e){}
   LAST_LOAD={slot:sv&&sv.slot, t:Date.now()};
   fenMergeSave(sv);
   QUESTS_DONE=-1;
@@ -12228,9 +12256,11 @@ function renderSaves(){
     const nm=document.createElement('div'); nm.className='save-name'; nm.textContent=e.name||'Wanderer';
     const meta=document.createElement('div'); meta.className='save-meta';
     const where=(AREAS[e.area]||{}).label;
-    meta.textContent=(e.slot==='auto'?'Autosave · ':'Your save · ')+(where?where+' · ':'')+new Date(e.ts).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+(SRV.on&&!e.srv?' · this device only':'');
+    const mine=all.filter(x=>nameKey(x.name)===nameKey(e.name) && x.slot!=='backup'), newest=Math.max(...mine.map(x=>x.ts||0)), isLatest=e.slot!=='backup' && (e.ts||0)>=newest, ago=(()=>{ const m=Math.round((Date.now()-(e.ts||0))/60000); return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'; })();
+    if(isLatest){ const bd=document.createElement('span'); bd.className='save-latest'; bd.textContent='Latest'; nm.appendChild(bd); } if(!isLatest && e.slot!=='backup') row.classList.add('save-older');
+    meta.textContent=(e.slot==='auto'?'Autosave · ':e.slot==='backup'?'Backup (kept when you loaded an older save) · ':'Your save · ')+(where?where+' · ':'')+ago+' · '+new Date(e.ts).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(SRV.on&&!e.srv&&e.slot==='manual'?' · this device only':'');
     info.appendChild(nm); info.appendChild(meta);
-    const loadB=document.createElement('button'); loadB.className='save-act'; loadB.textContent='Load'; loadB.addEventListener('click',()=>loadEntry(e));
+    const loadB=document.createElement('button'); loadB.className='save-act'+(isLatest?' latest':''); loadB.textContent='Load'; loadB.addEventListener('click',()=>{ if(!isLatest && running && !loadB.dataset.armed){ loadB.dataset.armed='1'; loadB.textContent='Older: sure?'; loadB.classList.add('armed'); return; } if(!isLatest && !running && !loadB.dataset.armed){ loadB.dataset.armed='1'; loadB.textContent='Older: sure?'; loadB.classList.add('armed'); return; } loadEntry(e); });   /* an older save asks twice */
     const delB=document.createElement('button'); delB.className='save-act danger'; delB.textContent='Delete';     // two clicks instead of a modal confirm
     delB.addEventListener('click',()=>{ if(delB.dataset.armed){ deleteEntry(e); return; }
       saveList.querySelectorAll('.save-act.danger').forEach(b=>{ delete b.dataset.armed; b.classList.remove('armed'); b.textContent='Delete'; });
@@ -15777,6 +15807,8 @@ function refreshDuelLabels(){
   try{ if(typeof refreshFoodBar==='function' && document.getElementById('food-bar')) refreshFoodBar(); }catch(e){}
 }
 document.getElementById('ctrl-btn').addEventListener('click',()=>{ closeMenu(); renderKeyRows(); ctrlOverlay.classList.add('open'); });
+document.getElementById('snd-menu-btn').addEventListener('click',()=>{ closeMenu(); document.getElementById('snd-overlay').classList.add('open'); });
+document.getElementById('snd-close').addEventListener('click',()=>{ document.getElementById('snd-overlay').classList.remove('open'); openMenu(); });
 document.getElementById('ctrl-close').addEventListener('click',()=>ctrlOverlay.classList.remove('open'));
 document.getElementById('ctrl-reset').addEventListener('click',()=>{ KEYS=JSON.parse(JSON.stringify(DEFAULT_KEYS)); saveKeys(); renderKeyRows(); refreshDuelLabels(); });
 refreshDuelLabels();
@@ -18592,7 +18624,7 @@ function csUI(on){ let el=document.getElementById('cs-ui');
   if(on){ el.style.display='block'; requestAnimationFrame(()=>el.classList.add('open')); } else { el.classList.remove('open'); setTimeout(()=>{ if(!CS.on) el.style.display='none'; },450); } }
 function cutscene(steps,onEnd){
   try{ if(invOverlay.classList.contains('open')) closeInventory(); closeNote(); if(typeof closeBigMap==='function') closeBigMap();
-    const so=document.getElementById('sign-overlay'); if(so) so.classList.remove('open'); if(typeof ctrlOverlay!=='undefined') ctrlOverlay.classList.remove('open'); }catch(e){}   // close whatever panel is open
+    const so=document.getElementById('sign-overlay'); if(so) so.classList.remove('open'); if(typeof ctrlOverlay!=='undefined') ctrlOverlay.classList.remove('open'); { const sov=document.getElementById('snd-overlay'); if(sov) sov.classList.remove('open'); } }catch(e){}   // close whatever panel is open
   if(CS.on) return false; try{ closeDialog(); }catch(e){} CS.on=true; CS.steps=steps; CS.k=0; CS.t=0; CS.onEnd=onEnd||null; CS.focus=null; player.path=[]; csUI(true); return true; }
 // a spoken line: a speech bubble over the speaker for `d` seconds, the speaker turned to face `to`
 const csSay=(m,text,d=2.2,to=null)=>({dur:d, start:()=>{ if(to) csLook(m,to).start(); CS.say=m?{ent:m,text,t:0}:null; }, end:()=>{ CS.say=null; }, skip:()=>{ CS.say=null; }});

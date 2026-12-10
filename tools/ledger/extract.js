@@ -49,7 +49,7 @@ const OUT=__dirname+'/out/'; fs.mkdirSync(OUT+'r',{recursive:true});
     return cv.toDataURL('image/webp',0.88); },[SETS,CW,CH,S]);
   fs.writeFileSync(OUT+'sets.webp',Buffer.from(setUrl.split(',')[1],'base64'));
   // stages: items whose look changes as you use them, drawn at each step (the Kingroot Staff heals with every spell cast through it)
-  const STAGED={ staff_kingroot:{ set:'krUses', vals:[0,38,75,112,150], labels:['Rotten (0 casts)','38 casts','75 casts','112 casts','Renewed (150 casts)'] } };
+  const STAGED={ staff_kingroot:{ set:'krUses', vals:[0,125,250,375,500], labels:['Rotten (0 casts)','125 casts','250 casts','375 casts','Renewed (500 casts)'] } };
   const stagesOf={}; fs.mkdirSync(OUT+'st',{recursive:true});
   for(const [id,S0] of Object.entries(STAGED)){ const SW=180, SH=420;
     const url=await page.evaluate(([id,S0,SW,SH])=>{ const cv=document.createElement('canvas'); cv.width=SW*S0.vals.length; cv.height=SH; const c=cv.getContext('2d'); const keep=CHOICE[S0.set]; const FZ=window.FIG_FREEZE;

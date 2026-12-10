@@ -15559,7 +15559,7 @@ function renderMap(cv,V){                             // V: {zoom, px, py, label
   [...ids, ...(LAY>0?ghost:[])].forEach(id=>{ const A=AREAS[id], o=L[id]; [[0,0],[A.w,0],[0,A.h],[A.w,A.h]].forEach(([a,b])=>{ const [px,py]=pj(o.u+a,o.v+b); x0=Math.min(x0,px); x1=Math.max(x1,px); y0=Math.min(y0,py); y1=Math.max(y1,py); }); });   // up a tower, fit the whole castle, the floor shown where it stands
   const k=Math.min((cv.width-20)/(x1-x0||1),(cv.height-20)/(y1-y0||1),9)*(V.zoom||1);
   const ox=(cv.width-(x1-x0)*k)/2-x0*k+(V.px||0), oy=(cv.height-(y1-y0)*k)/2-y0*k+(V.py||0);
-  V.k=k;
+  V.k=k; V.ox=ox; V.oy=oy; V.lay=LAY;
   const P2=(u,v)=>{ const [px,py]=pj(u,v); return [ox+px*k, oy+py*k]; };
   ghost.forEach(id=>{ const A=AREAS[id], o=L[id], q=[P2(o.u,o.v),P2(o.u+A.w,o.v),P2(o.u+A.w,o.v+A.h),P2(o.u,o.v+A.h)]; c.fillStyle='rgba(120,110,90,0.07)'; c.strokeStyle='rgba(200,180,140,0.22)'; c.lineWidth=1;
     c.beginPath(); q.forEach((p2,n)=>n?c.lineTo(p2[0],p2[1]):c.moveTo(p2[0],p2[1])); c.closePath(); c.fill(); c.stroke();
@@ -15617,6 +15617,7 @@ function renderMap(cv,V){                             // V: {zoom, px, py, label
       if(mk.goal){ const x=m[0]-(mk.news?R*0.9:0), y=m[1]; c.fillStyle='#e8c060'; c.strokeStyle='#3a2a10'; c.lineWidth=1.5; c.beginPath(); c.moveTo(x,y-R); c.lineTo(x+R*0.75,y); c.lineTo(x,y+R); c.lineTo(x-R*0.75,y); c.closePath(); c.fill(); c.stroke(); }
       if(mk.news){ const x=m[0]+(mk.goal?R*0.9:0), y=m[1]; c.fillStyle=mk.news==='?'?'#8ad0ff':'#ffd84a'; c.strokeStyle='#2a1a08'; c.lineWidth=1.5; c.beginPath(); c.arc(x,y,R,0,Math.PI*2); c.fill(); c.stroke();
         c.fillStyle='#2a1a08'; c.font='bold '+Math.round(R*1.5)+'px Georgia,serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(mk.news,x,y+1); } }); }
+  mapPinsDraw(c,V,L,LAY,P2,k);   // your own marks, on top of everything
   if(V.labels && window.ZLV_ON){ const seen=[]; ids.forEach(id=>{ const R=regionOf(id); if(R && !seen.includes(R) && regionLv(R)) seen.push(R); });   // a legend in the corner: each region you have been in, and how hard it is
     if(seen.length){ const d=cv.width/(cv.getBoundingClientRect().width||cv.width), fs=Math.round(13*d), lh=Math.round(19*d), pad=Math.round(9*d); c.save(); c.font=`${fs}px Georgia,serif`; c.textBaseline='middle'; c.textAlign='left';
       const rows=seen.map(R=>{ const rg=regionLv(R); return [R, rg[0]===rg[1]?'Lv '+rg[0]:'Lv '+rg[0]+'–'+rg[1], rg[0], rg[1]]; }).sort((p,q)=>p[2]-q[2]||p[3]-q[3]), w0=Math.max(...rows.map(r=>c.measureText(r[0]).width)), w1=Math.max(...rows.map(r=>c.measureText(r[1]).width)), W2=w0+w1+pad*3, H2=lh*rows.length+pad*1.4;
@@ -15656,26 +15657,47 @@ function drawClock(box){
   const name = isDay ? (f<0.12?'Dawn':f<0.4?'Morning':f<0.6?'Midday':f<0.88?'Afternoon':'Dusk') : (f<0.15?'Evening':f<0.85?'Night':'Before dawn');
   const day=Math.max(1,Math.floor((dayClock-DAY_LEN*0.5)/DAY_LEN)+1), lb=document.getElementById('mm-clock-label'); if(lb) lb.textContent=name+' · Day '+day+(harvestEve()?' · Harvest-eve':shipDay()?' · Ship Day':'');
 }
+// ── your own marks on the map: click (or tap) an empty spot on the big map to set one, click a mark to take it away again. Each is tied to the room it sits in ──
+const PIN_COLS=['#e8483a','#f0b030','#5ab0f0','#7ad060','#c880f0'];
+const mapPins=()=>CHOICE.mapPins||(CHOICE.mapPins=[]);
+const pinAt=(P,L)=>{ if(P.id){ const o=L[P.id], A=AREAS[P.id]; if(!o || !A) return null; return [o.u+P.x, o.v+P.y, A.layer||0]; } return [P.u, P.v, P.l||0]; };
+function mapPinsDraw(c,V,L,LAY,P2,k){ const pins=mapPins(); if(!pins.length) return; const big=!!V.labels, R=big?Math.max(6,Math.min(11,k*1.0)):3.2;
+  pins.forEach((P,n)=>{ const at=pinAt(P,L); if(!at || at[2]!==LAY) return; const [x,y]=P2(at[0],at[1]), col=PIN_COLS[(P.c??n)%PIN_COLS.length];
+    c.save(); c.fillStyle='rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(x,y,R*0.55,R*0.22,0,0,Math.PI*2); c.fill();   // its shadow, where the needle goes in
+    if(big){ c.strokeStyle='#2a1a08'; c.lineWidth=Math.max(1.5,R*0.22); c.beginPath(); c.moveTo(x,y); c.lineTo(x,y-R*1.7); c.stroke(); }
+    const hy=big?y-R*2.2:y; c.fillStyle=col; c.strokeStyle='#1a0e04'; c.lineWidth=big?1.6:1; c.beginPath(); c.arc(x,hy,R,0,Math.PI*2); c.fill(); c.stroke();
+    if(big){ c.fillStyle='rgba(255,255,255,0.45)'; c.beginPath(); c.arc(x-R*0.35,hy-R*0.35,R*0.32,0,Math.PI*2); c.fill();
+      c.fillStyle='#1a0e04'; c.font='bold '+Math.round(R*1.15)+'px Georgia,serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(String(n+1),x,hy+1); }
+    P._sx=x; P._sy=hy; P._sr=R; c.restore(); }); }
+function mapPinTap(cv,V,clientX,clientY){ if(!V || !V.k) return; const r=cv.getBoundingClientRect(), sx=(clientX-r.left)*cv.width/r.width, sy=(clientY-r.top)*cv.height/r.height, pins=mapPins(), L=mapLayout();
+  const hit=pins.findIndex(P=>{ const at=pinAt(P,L); return at && at[2]===V.lay && P._sx!=null && Math.hypot(P._sx-sx,P._sy-sy)<=P._sr*1.5+4; });
+  if(hit>=0){ pins.splice(hit,1); logMsg('Mark taken off the map.','#c8a878'); drawBigMap(); return; }
+  if(pins.length>=40){ logMsg('Your map is crowded with marks. Take one away first.','#c8a878'); return; }
+  const u=(sx-V.ox)/V.k, v=(sy-V.oy)/V.k, id=Object.keys(AREAS).find(id=>visitedAreas[id] && L[id] && (AREAS[id].layer||0)===V.lay && u>=L[id].u && u<=L[id].u+AREAS[id].w && v>=L[id].v && v<=L[id].v+AREAS[id].h);
+  const used=new Set(pins.map(P=>P.c)), col=[0,1,2,3,4].find(q=>!used.has(q)) ?? pins.length%PIN_COLS.length;
+  pins.push(id ? {id, x:+(u-L[id].u).toFixed(2), y:+(v-L[id].v).toFixed(2), c:col} : {u:+u.toFixed(2), v:+v.toFixed(2), l:V.lay, c:col});
+  logMsg('Mark '+pins.length+' set'+(id?' in '+((AREAS[id].mapLabel||AREAS[id].label||'').replace(/^.*· /,'')||'that place'):'')+'. Click it again to take it away.','#c8a878'); drawBigMap(); }
 // ── the big map: drag to pan, wheel or pinch to zoom ──
 const BIGMAP={open:false, zoom:1, px:0, py:0};
 function drawBigMap(){ const cv=document.getElementById('bigmap-canvas'); if(!cv) return; const r=cv.getBoundingClientRect(), d=Math.min(2,devicePixelRatio||1);
   if(cv.width!==Math.round(r.width*d)||cv.height!==Math.round(r.height*d)){ cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d); }
   const c=cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.fillStyle='#0e0904'; c.fillRect(0,0,cv.width,cv.height);
-  renderMap(cv,{zoom:BIGMAP.zoom, px:BIGMAP.px*d, py:BIGMAP.py*d, labels:true});
+  BIGMAP.V={zoom:BIGMAP.zoom, px:BIGMAP.px*d, py:BIGMAP.py*d, labels:true}; renderMap(cv,BIGMAP.V);
   const hd=document.querySelector('#bigmap .bm-head span'); if(hd) hd.textContent=({'-1':'Beneath Hollowmere','-2':'Beneath Varrowdeep','-3':'Beneath Sylvhaven','-4':'The Silkhollow','-5':'The Daughter\u2019s Sleep'})[mapLayerShown()]||(mapLayerShown()>0?'Castle Vellmoor \u00b7 the towers, '+['','second','third','top'][mapLayerShown()]+' floor':'')||'Map of the Valley'; }
 function openBigMap(){
   let ov=document.getElementById('bigmap');
   if(!ov){ ov=document.createElement('div'); ov.id='bigmap';
-    ov.innerHTML='<div class="bm-panel"><div class="bm-head"><span>Map of the Valley</span><span class="bm-tools"><button data-z="1.25">+</button><button data-z="0.8">−</button><button data-z="0">⌖</button><button class="bm-layer" title="Surface / underground">⇅</button><button class="bm-x">×</button></span></div><canvas id="bigmap-canvas"></canvas><div class="bm-hint"><span style="color:#ffd84a">!</span> new business · <span style="color:#8ad0ff">?</span> something to hand in · <span style="color:#e8c060">◆</span> where a quest points · drag to move · scroll or pinch to zoom · M or Esc to close</div></div>';
+    ov.innerHTML='<div class="bm-panel"><div class="bm-head"><span>Map of the Valley</span><span class="bm-tools"><button data-z="1.25">+</button><button data-z="0.8">−</button><button data-z="0">⌖</button><button class="bm-layer" title="Surface / underground">⇅</button><button class="bm-x">×</button></span></div><canvas id="bigmap-canvas"></canvas><div class="bm-hint"><span style="color:#ffd84a">!</span> new business · <span style="color:#8ad0ff">?</span> something to hand in · <span style="color:#e8c060">◆</span> where a quest points · <span style="color:#e8483a">●</span> click to set your own mark, click it again to remove it · drag to move · scroll or pinch to zoom · M or Esc to close</div></div>';
     document.body.appendChild(ov); const cv=ov.querySelector('canvas'), ptrs=new Map(); let pinch=0;
     const zoomAt=(f,cx,cy)=>{ const r=cv.getBoundingClientRect(), mx=cx-r.left-r.width/2, my=cy-r.top-r.height/2, nz=Math.max(0.5,Math.min(12,BIGMAP.zoom*f)), ff=nz/BIGMAP.zoom;
       BIGMAP.px=mx-(mx-BIGMAP.px)*ff; BIGMAP.py=my-(my-BIGMAP.py)*ff; BIGMAP.zoom=nz; drawBigMap(); };
-    cv.addEventListener('pointerdown',e=>{ cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY}); });
-    cv.addEventListener('pointermove',e=>{ const p0=ptrs.get(e.pointerId); if(!p0) return;
+    let tap=null;   // a press that hardly moves is a tap: it sets or takes away a mark
+    cv.addEventListener('pointerdown',e=>{ cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY}); tap = ptrs.size===1 && e.button===0 ? {x:e.clientX,y:e.clientY,id:e.pointerId,t:performance.now()} : null; });
+    cv.addEventListener('pointermove',e=>{ const p0=ptrs.get(e.pointerId); if(!p0) return; if(tap && (ptrs.size>1 || Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>6)) tap=null;
       if(ptrs.size===1){ BIGMAP.px+=e.clientX-p0.x; BIGMAP.py+=e.clientY-p0.y; ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY}); drawBigMap(); return; }
       ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY}); const [a1,b1]=[...ptrs.values()], dist=Math.hypot(a1.x-b1.x,a1.y-b1.y);
       if(pinch) zoomAt(dist/pinch,(a1.x+b1.x)/2,(a1.y+b1.y)/2); pinch=dist; });
-    const up=e=>{ ptrs.delete(e.pointerId); if(ptrs.size<2) pinch=0; };
+    const up=e=>{ const wasTap=tap && tap.id===e.pointerId && e.type==='pointerup' && performance.now()-tap.t<600; ptrs.delete(e.pointerId); if(ptrs.size<2) pinch=0; tap=null; if(wasTap) mapPinTap(cv,BIGMAP.V,e.clientX,e.clientY); };
     cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
     cv.addEventListener('wheel',e=>{ e.preventDefault(); zoomAt(e.deltaY<0?1.15:1/1.15,e.clientX,e.clientY); },{passive:false});
     ov.querySelectorAll('[data-z]').forEach(bt=>bt.addEventListener('click',()=>{ const z=+bt.dataset.z, r=cv.getBoundingClientRect();

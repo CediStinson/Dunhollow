@@ -12917,7 +12917,7 @@ function beltEat(slot){ const id=beltIds()[slot]; if(!id) return; const k=player
 function refreshFoodBar(){
   let bar=document.getElementById('food-bar'); if(!bar){ bar=document.createElement('div'); bar.id='food-bar'; const hud=document.getElementById('duel-hud'); hud.insertBefore(bar,hud.firstChild); }
   bar.style.display=combat.active && !combat.practice ? 'flex' : 'none'; bar.innerHTML='';
-  beltIds().forEach((id,slot)=>{ if(!id) return; const n=invCount(id); const b=document.createElement('button'); b.className='fb'+(n?'':' empty'); b.title=ITEMS[id].name+(ITEMS[id].cure?' (cures '+STATUS_DEF[ITEMS[id].cure].name.toLowerCase()+')':ITEMS[id].mana?' (+'+ITEMS[id].mana+' mana)':' (+'+ITEMS[id].heal+' HP)');
+  beltIds().forEach((id,slot)=>{ if(!id) return; const n=invCount(id); const b=document.createElement('button'); b.className='fb'+(n?'':' empty'); b.title=ITEMS[id].name+(ITEMS[id].cure?' (cures '+STATUS_DEF[ITEMS[id].cure].name.toLowerCase()+')':' ('+foodGain(ITEMS[id])+')');
     const cv=document.createElement('canvas'); cv.width=cv.height=120; cv.style.width=cv.style.height='56px'; drawItemIcon(cv.getContext('2d'),id,120); b.appendChild(cv);
     const c2=document.createElement('span'); c2.textContent=n; b.appendChild(c2);
     const kl=(KEYS&&KEYS['food'+(slot+1)]||[])[0]; if(kl){ const c3=document.createElement('i'); c3.className='fb-key'; c3.textContent=keyLabel(kl); b.appendChild(c3); }   // which key eats it
@@ -15372,6 +15372,7 @@ let mobs=[], floaters=[], sparks=[], shake=0, zoom=1, zoomC={x:5,y:8}, clock=0;
 const maxHpOf = (equip,base) => base + SLOTS.reduce((a,k)=>a+(GEAR_HP[equip[k]]||0),0);
 const cheb  = (a,b) => Math.max(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]));
 const tileOf= e => [e.i,e.j];
+const foodGain=(it,hp='HP',mana='mana')=>[it.heal>0?'+'+it.heal+' '+hp:'', it.mana>0?'+'+it.mana+' '+mana:''].filter(Boolean).join(', ');   // what a food gives back: health, mana, or both
 const dirTo = (a,b) => dirFromDelta(b[0]-a[0], b[1]-a[1]);
 const shortName = f => f.type==='dummy' ? 'The dummy' : f.name.split(' ')[0];
 function mobAt(i,j){ return mobs.find(m=>!m.dead && m.i===i && m.j===j); }
@@ -18007,7 +18008,7 @@ function itemStatLines(id){ const L=[]; const st=ITEM_STATS[id]||{};
       return `<div class="r sell">Sells for<span>${formatCoin(pr)}${n>1?` <small>each (${formatCoin(pr*n)} for ${n})</small>`:''}</span></div>`; }catch(e){ return ''; } };
   const extraTip=id=>{ const it=ITEMS[id];
     if(typeof bookTip==='function'){ const t=bookTip(id); if(t!==null) return t; }   // staves: your three spells and what can still be learned
-    if(it.slot==='food') return (it.cure?`<div class="r">Cures<span>${STATUS_DEF[it.cure].name}</span></div>`:'')+`<div class="r">Restores<span>${it.mana?'+'+it.mana+' Mana':'+'+it.heal+' Health'}</span></div><div class="fl lore">${FOOD_TIP[id]||''}</div><small>Double-click to ${(id==='potion'||it.mana)?'drink':'eat'} it. In a fight, use the food bar beside the attack buttons.</small>`;
+    if(it.slot==='food') return (it.cure?`<div class="r">Cures<span>${STATUS_DEF[it.cure].name}</span></div>`:'')+`<div class="r">Restores<span>${foodGain(it,'Health','Mana')}</span></div><div class="fl lore">${FOOD_TIP[id]||''}</div><small>Double-click to ${(id==='potion'||it.mana)?'drink':'eat'} it. In a fight, use the food bar beside the attack buttons.</small>`;
     const b=baseOf(id); if(typeof GEAR_LORE!=='undefined' && GEAR_LORE && GEAR_LORE[b]) return `<div class="fl lore">${GEAR_LORE[b]}</div>`;
     const fl=flavorOf(id); return fl?`<div class="fl lore">${fl}</div>`:''; };   // on gear the words are a footnote: the numbers come first
   const baseOf=id=>String(id).replace(/^[wt]_/,'').replace(/^[wt]_/,'');                 // woven and tempered pieces read like the plain one
@@ -20821,7 +20822,7 @@ function beltPick(i,el){ let m=document.getElementById('belt-pick');
   m.innerHTML=''; const add=(id,label,note)=>{ const b=document.createElement('button'); b.type='button';
     if(id){ const cv=document.createElement('canvas'); cv.width=cv.height=40; cv.style.width=cv.style.height='20px'; drawItemIcon(cv.getContext('2d'),id,40); b.appendChild(cv); }
     b.insertAdjacentHTML('beforeend',label+(note?'<small>'+note+'</small>':'')); b.addEventListener('click',()=>{ m.style.display='none'; setBelt(i,id); }); m.appendChild(b); };
-  foods.forEach(id=>{ const n=invCount(id); add(id,ITEMS[id].name+(id===cur?' ✓':''),(ITEMS[id].mana?'+'+ITEMS[id].mana+' mana':'+'+ITEMS[id].heal+' HP')+' · '+n); });
+  foods.forEach(id=>{ const n=invCount(id); add(id,ITEMS[id].name+(id===cur?' ✓':''),foodGain(ITEMS[id])+' · '+n); });
   if(cur) add(null,'Leave this slot empty','');
   const r=el.getBoundingClientRect(); m.style.display='flex'; m.style.left=Math.min(innerWidth-m.offsetWidth-8,r.left)+'px'; m.style.top=Math.max(8,Math.min(innerHeight-m.offsetHeight-8,r.bottom+4))+'px'; }
 function buildBeltUI(){ if(document.getElementById('belt-box')) return;
@@ -20836,7 +20837,7 @@ function refreshBelt(){ buildBeltUI(); const B=beltIds();
   document.querySelectorAll('#belt-grid .bslot').forEach((el,i)=>{ const id=B[i], n=id?invCount(id):0, k=(id||'')+'|'+n;
     if(el._k===k) return; el._k=k; el.innerHTML=''; el.classList.toggle('none',!!id && !n);
     if(id){ const cv=document.createElement('canvas'); cv.width=cv.height=96; cv.style.width=cv.style.height='44px'; drawItemIcon(cv.getContext('2d'),id,96); el.appendChild(cv);
-      el.insertAdjacentHTML('beforeend','<span class="bn">'+n+'</span>'); el.title=ITEMS[id].name+' ('+(ITEMS[id].mana?'+'+ITEMS[id].mana+' mana':'+'+ITEMS[id].heal+' HP')+'), you carry '+n+'. Click to change.'; }
+      el.insertAdjacentHTML('beforeend','<span class="bn">'+n+'</span>'); el.title=ITEMS[id].name+' ('+foodGain(ITEMS[id])+'), you carry '+n+'. Click to change.'; }
     else { el.innerHTML='<span class="bplus">+</span>'; el.title='Empty. Drag food here, or click to choose.'; }
     el.insertAdjacentHTML('beforeend','<span class="bk">'+(i+1)+'</span>'); }); }
 

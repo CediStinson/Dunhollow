@@ -241,7 +241,7 @@ M = {
  'brass_candlestick': "Loot in the dead ends of the maze under the Ember Pass.",
  'carved_horse': JUNK, 'wooden_bowl': JUNK, 'clay_pipe': JUNK, 'tin_cup': JUNK, 'iron_nails': JUNK,
  'horn_comb': JUNK, 'thimble': JUNK, 'rusty_key': JUNK, 'old_fork': JUNK, 'bent_spoon': JUNK, 'candle_stub': JUNK,
- 'brass_buttons': JUNK, 'bone_dice': JUNK + " Also in Silkhollow and grave loot.",
+ 'brass_buttons': JUNK + " Also cut off the coats of bandits, brutes and other folk you beat, about one fight in seven. Ilka wants a handful or two for each Ember piece.", 'bone_dice': JUNK + " Also in Silkhollow and grave loot.",
  'green_bottle': "Junk from crates and sacks, and in the overworld caches.",
  'pewter_tankard': "Finer junk from rich crates and sacks.",
  'carved_ox': "Gunnar carves it for you at harvest-eve if you dance with him.",

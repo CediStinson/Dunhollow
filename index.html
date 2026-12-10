@@ -22014,6 +22014,7 @@ Object.keys(JUNK_DEF).forEach(k=>{ ITEM_ICON[k]=ITEM_ICON[k]||junkIcon; });
 //   CHOICE.lure : null → 'sprung' (they turned on you) → 'fought' (all down)  |  'watch' (you warned the watch first)
 //   CHOICE.lureWarned : Nim told you whose bait Dalla is (only if you were kind to Nim; handed to the guard, she is one of them)
 const LURE_SPOT=[19,20], LURE_GANG=['Cutpurse Jory','Cutpurse Mags','Big Rolf'];
+const lureSpot=()=>{ if(walkable(...LURE_SPOT)) return LURE_SPOT; for(let r=1;r<7;r++) for(let a=-r;a<=r;a++) for(const [i,j] of [[LURE_SPOT[0]+a,LURE_SPOT[1]-r],[LURE_SPOT[0]+a,LURE_SPOT[1]+r],[LURE_SPOT[0]-r,LURE_SPOT[1]+a],[LURE_SPOT[0]+r,LURE_SPOT[1]+a]]) if(walkable(i,j)) return [i,j]; return LURE_SPOT; };   // the spot by Jory's crew, or the nearest bit of open alley to it
 const lureOpen=()=> !CHOICE.lure && !CHOICE.thieves && !(AREAS.lowstreets.mobsGone && AREAS.lowstreets.mobsGone());
 const lureGangDown=()=> LURE_GANG.every(n=>defeatedMobs.has('lowstreets:'+n)) && (CHOICE.nim!=='guard' || defeatedMobs.has('lowstreets:Nim'));
 AREAS.lowstreets.mobsCalm=()=> CHOICE.lure!=='sprung';                  // until the trap is sprung they are just three people in an alley
@@ -22026,14 +22027,14 @@ wrap('lowstreets','mobs',l=> CHOICE.nim==='guard' && !CHOICE.thieves && CHOICE.l
 wrap('lowstreets','objects',l=> CHOICE.lure==='fought' && !collectedPickups.has('lowstreets:24,20') ? [...l,{type:'pickup', i:24, j:20, item:'pewter_tankard', onTake:()=>{ player.purse+=22; updateHud(); logMsg("Jory's stash, under a loose board: a pewter tankard and 22 copper that used to be other people's.",'#e8c060'); }}] : l);
 function lureSpring(firstStrike){
   if(areaId!=='lowstreets' || CHOICE.lure==='sprung') return;
-  const d=NPCS.find(n=>n.id==='dalla'); const at=d?[d.i,d.j]:[LURE_SPOT[0]-1,LURE_SPOT[1]];
+  const d=NPCS.find(n=>n.id==='dalla'); const at=d?[d.i,d.j]:lureSpot();
   NPCS.splice(0,NPCS.length,...NPCS.filter(n=>n.id!=='dalla')); CHOICE.lure='sprung';
   MOB_SPAWNS.push({ name:'Dalla', type:'bandit', i:at[0], j:at[1], faction:'thieves', opts:{...DALLA_OPTS, equip:{...DALLA_OPTS.equip, weapon:'dagger'}} });
   resetMobs(); mobs.forEach(m=>{ if(m.dead) return; m.hostile=true; FOOLED[areaId+':'+m.name]=false; if(firstStrike) m.hp=Math.round(m.hp*0.7); });
   say('Dalla',[ firstStrike ? "“Oh, hells. Hand on your weapon already? Somebody talked.”" : "“Thanks for walking me, love.”","“Sorry, love. Nothing personal. Purse on the ground, and nobody needs to bleed. Lads?"+(CHOICE.nim==='guard'?" You know Nim, I think.":"")+"”"],
     [{label:'Fight.', fn:()=>{ closeDialog(); startCombat(); }}]); }
 function dallaTalk(){
-  const D='Dalla', lead=()=>{ closeDialog(); const d=NPCS.find(n=>n.id==='dalla'); if(!d) return; if(d.x==null){ d.x=d.i+0.5; d.y=d.j+0.5; } d.wander=[LURE_SPOT]; d.path=[]; d.wait=0; d.speed=1.1; d.leading=true; logMsg('Dalla hurries ahead into the alleys. Follow her.','#c8b090'); };
+  const D='Dalla', lead=()=>{ closeDialog(); const d=NPCS.find(n=>n.id==='dalla'); if(!d) return; if(d.x==null){ d.x=d.i+0.5; d.y=d.j+0.5; } d.wander=[lureSpot()]; d.path=[]; d.wait=0; d.speed=1.1; d.leading=true; logMsg('Dalla hurries ahead into the alleys. Follow her.','#c8b090'); };
   const opts=[];
   if(CHOICE.lureWarned) opts.push(
     {label:'“Lead on. I will be ready for your friends.”', fn:()=>{ CHOICE.lureReady=true; lead(); }},
@@ -22050,7 +22051,7 @@ Object.assign(TALKERS,{ dalla:dallaTalk, nim_low:nimLowTalk });
 setInterval(()=>{ try{ if(!running || areaId!=='lowstreets' || combat.active || CS.on) return;
     const d=NPCS.find(n=>n.id==='dalla' && n.leading);
     if(d){ const far=Math.hypot(player.x-d.x,player.y-d.y)>4.5; d.speed=far?0.02:1.1;                         // she waits for you to keep up
-      if(!dlgIsOpen() && Math.hypot(d.x-LURE_SPOT[0]-0.5,d.y-LURE_SPOT[1]-0.5)<1.6 && Math.hypot(player.x-d.x,player.y-d.y)<3.5) lureSpring(!!CHOICE.lureReady); }
+      if(!dlgIsOpen() && Math.hypot(d.x-lureSpot()[0]-0.5,d.y-lureSpot()[1]-0.5)<1.6 && Math.hypot(player.x-d.x,player.y-d.y)<3.5) lureSpring(!!CHOICE.lureReady); }
     if(CHOICE.lure==='sprung' && lureGangDown() && mobs.every(m=>m.faction!=='thieves' || m.dead)){ remember('lure','fought',"You beat Dalla and Jory's crew at their own game."); logMsg("Jory's crew lie in the alley. Someone has left a board loose by the far wall.",'#e8c060'); }
   }catch(e){} },300);
 JOURNAL.push(['Bait in the Lowstreets', ()=> !CHOICE.lure && !CHOICE.lureWarned ? null

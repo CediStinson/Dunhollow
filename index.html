@@ -13056,7 +13056,7 @@ function showDialog(name,text,opts,purse){
     if(main.length && nav.length) opts=[...main, ...nav]; else if(!main.length) opts=nav.map(o=>({...o,_nav:false})); }
   let navRow=null;
   opts.forEach(o=>{ const b=document.createElement('button'); b.className='dlg-opt'+(o.off?' off':'')+(o._nav?' nav'+(o._back?' back':''):'');
-    if(o.pv && typeof mountPreview==='function'){ b.addEventListener('pointerenter',()=>mountPreview(o.pv)); b.addEventListener('pointerleave',()=>mountPreview(null)); }   /* a look you could give your mount: shown while you point at it */
+    if(o.pv && typeof mountPreview==='function'){ b.addEventListener('pointerenter',()=>mountPreview(o.pv)); }   /* a look you could give your mount: shown when you point at it, and it stays until you point at another */
     if(o._nav){ if(!navRow){ navRow=document.createElement('div'); navRow.className='dlg-nav'; box.appendChild(navRow); } }
     b.innerHTML=`<span>${o._back?'← ':''}${o.label}</span>${o.note?`<small>${o.note}</small>`:''}`;
     b.addEventListener('click',()=>{ if(o.off) return; const tN=performance.now(); if(box._lastClick && tN-box._lastClick<350) return; box._lastClick=tN;   /* one press, one choice: a double-click cannot fire a button twice */ const p0=player.purse, j0=(typeof rwClickStart==='function')?rwClickStart():null, i0=invFlat(), nm0=name; o.fn(); try{ if(j0) rwClickEnd(j0,p0); }catch(e){} try{ if(typeof dlgGains==='function') dlgGains(i0); }catch(e){} try{ if(j0 && typeof rwTurnIn==='function') rwTurnIn(j0,nm0,i0); }catch(e){ console.error(e); } }); (o._nav?navRow:box).appendChild(b); });   // a choice that finishes a quest paid in gear keeps only part of its coin
@@ -13065,15 +13065,15 @@ function showDialog(name,text,opts,purse){
   try{ gestOnDialog(name,text); }catch(e){}
 }
 // ── the mount preview: your mount, you in the saddle, wearing the barding, blanket or leather you point at ──
-const MPV={}; let mpvWin=null;
-function mountPreview(pv){ try{ if(!mpvWin){ mpvWin=document.createElement('div'); mpvWin.id='mount-pv'; document.body.appendChild(mpvWin); const css=document.createElement('style'); css.textContent='#mount-pv{position:fixed;z-index:60;display:none;pointer-events:none;padding:6px 8px 8px;border-radius:8px;background:rgba(24,16,8,0.96);border:1px solid #8a6a3a;box-shadow:0 4px 16px rgba(0,0,0,0.6);text-align:center;font:italic 11px Georgia,serif;color:#c8b890}#mount-pv canvas{display:block;width:210px;height:180px;margin-top:3px;border-radius:6px;background:radial-gradient(ellipse at 50% 70%,rgba(255,220,160,0.12),rgba(0,0,0,0) 70%)}'; document.head.appendChild(css); }
-  if(!pv || !window.drawMount || !(window.mountKind && mountKind())){ mpvWin.style.display='none'; return; }
+const MPV={}; let mpvWin=null, MPV_LAST=null, MPV_RIDER=(()=>{ try{ return localStorage.getItem('dunhollow.pvRider')!=='0'; }catch(e){ return true; } })();
+function mountPreview(pv){ try{ if(!mpvWin){ mpvWin=document.createElement('div'); mpvWin.id='mount-pv'; document.body.appendChild(mpvWin); const css=document.createElement('style'); css.textContent='#mount-pv{position:fixed;z-index:60;display:none;pointer-events:auto;padding:6px 8px 8px;border-radius:8px;background:rgba(24,16,8,0.96);border:1px solid #8a6a3a;box-shadow:0 4px 16px rgba(0,0,0,0.6);text-align:center;font:italic 11px Georgia,serif;color:#c8b890}#mount-pv .mpv-rider{margin-top:4px;padding:3px 9px;border-radius:10px;border:1px solid #6a4a1c;background:#2a1a06;color:#e8c878;font:11px Georgia,serif;cursor:pointer}#mount-pv .mpv-rider:hover{border-color:#c09040}#mount-pv canvas{display:block;width:210px;height:180px;margin-top:3px;border-radius:6px;background:radial-gradient(ellipse at 50% 70%,rgba(255,220,160,0.12),rgba(0,0,0,0) 70%)}'; document.head.appendChild(css); }
+  if(!pv || !window.drawMount || !(window.mountKind && mountKind())){ mpvWin.style.display='none'; MPV_LAST=null; return; } MPV_LAST=pv;
   const keys=Object.keys(pv), old={}; keys.forEach(k=>{ old[k]=CHOICE[k]; CHOICE[k]=pv[k]; }); window.MPV_ON=true;
   const cv=document.createElement('canvas'); cv.width=420; cv.height=360; const c=cv.getContext('2d');
   try{ __withCtx(c,()=>{ c.save(); c.scale(2.3,2.3); const x=91, y=150, d=1, phi=(90-d*45)*Math.PI/180; const st=window.drawMount(x,y,phi,0,false,true,false,true)||{x,y:y-70}; const SY=st.y+CHAIR_SEAT+5;
-      drawSitting(c,st.x,SY,player.opts,d,'saddle'); window.drawMount(x,y,phi,0,false,true,true,true); c.restore(); }); }
+      if(MPV_RIDER){ drawSitting(c,st.x,SY,player.opts,d,'saddle'); window.drawMount(x,y,phi,0,false,true,true,true); } c.restore(); }); }
   finally{ keys.forEach(k=>{ CHOICE[k]=old[k]; }); window.MPV_ON=false; }
-  mpvWin.innerHTML='<div>How it would look</div>'; mpvWin.appendChild(cv); mpvWin.style.display='block';
+  mpvWin.innerHTML='<div>How it would look</div>'; mpvWin.appendChild(cv); const tb=document.createElement('button'); tb.className='mpv-rider'; tb.textContent=MPV_RIDER?'Rider: shown':'Rider: hidden'; tb.addEventListener('click',e=>{ e.stopPropagation(); MPV_RIDER=!MPV_RIDER; try{ localStorage.setItem('dunhollow.pvRider',MPV_RIDER?'1':'0'); }catch(e2){} if(MPV_LAST) mountPreview(MPV_LAST); }); mpvWin.appendChild(tb); mpvWin.style.display='block';
   const box=document.querySelector('#dlg-overlay .dlg-paper'), r=box?box.getBoundingClientRect():{right:innerWidth/2,top:100,left:innerWidth/2}, w=mpvWin.offsetWidth, h=mpvWin.offsetHeight;
   let lx=r.right+10; if(lx+w>innerWidth-6) lx=Math.max(6,r.left-w-10); mpvWin.style.left=lx+'px'; mpvWin.style.top=Math.max(6,Math.min(innerHeight-h-6,r.top))+'px'; }catch(e){ if(mpvWin) mpvWin.style.display='none'; } }
 function closeDialog(){ try{ mountPreview(null); }catch(e){} const was=dlgOverlay.classList.contains('open'); dlgOverlay.classList.remove('open'); try{ VOICE.stop(); }catch(e){}

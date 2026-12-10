@@ -91,7 +91,8 @@ M = {
  'kingroot_shield': "Reward for The Hollow King's Root (choose the Bulwark over the staff).",
  'nautilus_lamp': "Barnacle Bet trades it for a Ghost Nautilus shell.",
  'scarab_shield': "Tamir the Bladesmith (Sefa's Well) makes it from 2 Scarab Chitin plus coin.",
- 'morwen_lantern': "Lies in the fen where Hesk the Bog-Hag fell; take it back to Vesna.",
+ 'morwen_lantern': "Lies in the fen where Hesk the Bog-Hag fell; take it back to Vesna. Once her quest is done it is yours, and can be sold.",
+ 'bandana': "Taken off the Baron's thugs: a bandit wearing one drops it about one time in six. No vendor sells it (except Gall the Chandler on the coast).",
  'wyrm_shield': "Tamir the Bladesmith makes it from 2 Sand Worm Scales plus coin.",
  # ── head
  'beret': NPC_ONLY.format("Alaric Craban of the Gold Brothers"),

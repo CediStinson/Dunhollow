@@ -17195,7 +17195,8 @@ function castSpell(){                            // a staff casts the spell for 
     let dmg=Math.round(S.dmg*SPM()), lbl=S.name+'!', col=S.col, fx=true; HIT_SRC='spell';
     { const A=spellAff(f,S);   // what it is made of decides what a spell does to it: fire feeds a living flame, frost quenches it, fire takes fungus like tinder...
       if(A.heal){ const h=Math.max(1,Math.round(dmg*0.8)); f.hp=Math.min(f.maxHp||f.hp+h,(f.hp||0)+h); floatText(tileOf(f),'+'+h+' '+A.lbl,'#ffb070'); burst(f,player,'#ffb070',8); return true; }
-      if(A.mul!==1){ dmg=Math.max(1,Math.round(dmg*A.mul)); if(A.lbl){ lbl=A.lbl; col=A.col||col; } if(A.mul<0.75 && S.el!=='frost') fx=false; } }
+      if(A.mul!==1){ dmg=Math.max(1,Math.round(dmg*A.mul)); if(A.lbl){ lbl=A.lbl; col=A.col||col; } if(A.mul<0.75 && S.el!=='frost') fx=false; }
+      if(S.name==='Fire' && typeof hasStatus==='function' && hasStatus(f,'kindle')){ dmg=Math.round(dmg*1.6); lbl='Blaze!'; col='#ffcf60'; } }   // fire thrown onto a kindled foe goes up in a blaze
     if(f.state==='windup' && !(playerGuard===f.swingDir && (f.wind-f.t)<=PARRY.punish)){ dmg=Math.round(dmg*0.5); lbl='Hurried'; col='#d8b0a0'; }   // cast into his swing: half
     const DEF=foeDef(f)||{}, guarding=!DEF.unguarded && !['recover','stagger','windup','down'].includes(f.state) && playerGuard===f.guardDir;
     if(guarding && !S.pierce){                     // aim at the side he covers (a bone spear goes through anyway) and he can still answer it: a ward, a shield, or a quick step aside
@@ -22637,7 +22638,7 @@ const SCHOOL=()=> NECRO_HAND(player.opts&&player.opts.equip.weapon) ? 'necro' : 
 let DOPP=null;
 const SPELL_DEF={ fire:SPELLS.left, frost:SPELLS.up, arcane:SPELLS.right, raise:HEX_SPELLS.left, drain:HEX_SPELLS.up, wither:HEX_SPELLS.right,
   iceward:{ name:'Ice Ward', col:'#bfe6ff', rgb:'190,230,255', cost:40, dmg:0, self:true, fx:()=>{ player.ward={kind:'ice', t:8}; floatText(tileOf(player),'Ice Ward','#bfe6ff'); } },
-  kindle:{ name:'Kindle', col:'#ffa040', rgb:'255,160,64', cost:22, dmg:2, fx:f=>{ addStatus(f,'kindle',6.5,1); const s=(f.st||[]).find(x=>x.kind==='kindle'); if(s){ s.grow=Math.max(3,Math.round(3*SPM())); s.t=Math.max(s.t,6.5); } } },
+  kindle:{ name:'Kindle', col:'#ffa040', rgb:'255,160,64', cost:22, dmg:2, fx:f=>{ addStatus(f,'kindle',6.5,1); try{ addStatus(f,'burn',6.5,Math.max(1,Math.round(1.5*SPM()))); }catch(e){}   /* it really does set them alight */ const s=(f.st||[]).find(x=>x.kind==='kindle'); if(s){ s.grow=Math.max(3,Math.round(3*SPM())); s.t=Math.max(s.t,6.5); } } },
   doppel:{ name:'Doppelganger', col:'#bfe0ff', rgb:'190,225,255', cost:50, dmg:0, self:true, summon:()=>!!(DOPP && !DOPP.fade), fx:f=>summonDopp(f) },
   spear:{ name:'Bone Spear', col:'#efe6cc', rgb:'235,225,200', cost:30, dmg:10, pierce:true, fx:null },
   grasp:{ name:'Grave Grasp', col:'#b8a478', rgb:'170,150,110', cost:24, dmg:2, fx:f=>{ const w=f.state==='windup'; f.state='stagger'; f.t=w?1.6:1.0; floatText(tileOf(f),'Held!','#d8c8a0'); } } };
@@ -32304,14 +32305,21 @@ bookPanel.addEventListener('click',e=>{ const t=e.target.closest('button'); if(!
 { const prev=impact; impact=function(f){ try{ if(f && f.type==='golem') SND.fx(f.swingDir==='up'?'gclank':'gscrape'); }catch(e){} return prev.apply(this,arguments); }; }
 
 // ════════ SIGNATURE LESSONS: what the golem is to a grave-speaker, these are to the others.
-//   The Stilled Hour (Orvell, after his three lessons): an hourglass filled with three sands, each taken at its own hour; once a fight, your foe's swings crawl for a while.
+//   The Stilled Hour (Orvell, after his three lessons): an hourglass filled with three sands, each taken at its own hour; once a fight, you turn it over: your wounds of the last few breaths are undone, your ailments fall away, and your foe's swing unwinds.
 //   Blade Dance (Brann, once you know two sword techniques): beat the echoes at three marks an old duellist cut along the roads; then three blows blocked in a row, and your next cut is three ════════
 // ── the Stilled Hour ──
 let HOUR_USED=false, HOUR_UNTIL=0;
 { const _s=startCombat; startCombat=function(){ if(!combat.active){ HOUR_USED=false; HOUR_UNTIL=0; BD_CHAIN=0; BD_READY=false; } return _s.apply(this,arguments); }; }
-function foeTimeScale(f){ return clock<HOUR_UNTIL ? 0.5 : 1; }
-SPELL_DEF.hour={ id:'hour', name:'Stilled Hour', col:'#c8b8f8', rgb:'200,184,248', cost:40, dmg:0, self:true, fx:()=>{ HOUR_USED=true; HOUR_UNTIL=clock+7; floatText(tileOf(player),'Stilled Hour','#d8c8ff',true);
-  logMsg('You turn the word over like an hourglass. Around your foe the air thickens: every move he makes comes slow, as if through honey.','#c8b8f8'); try{ SND.fx('cast'); }catch(e){} slowmo.scale=0.35; slowmo.t=0.25; } };
+function foeTimeScale(f){ return 1; }   // (the Hour no longer slows: Frost does that)
+const HOUR_BACK=6, HOUR_HIST=[];   // what your health was, these last breaths of the fight
+{ const _u=update; update=function(dt){ const r=_u.apply(this,arguments); try{ if(combat.active && player){ const L=HOUR_HIST[HOUR_HIST.length-1]; if(!L || clock-L.t>=0.2) HOUR_HIST.push({t:clock, hp:player.hp}); while(HOUR_HIST.length && clock-HOUR_HIST[0].t>HOUR_BACK+1) HOUR_HIST.shift(); } else if(HOUR_HIST.length) HOUR_HIST.length=0; }catch(e){} return r; }; }
+SPELL_DEF.hour={ id:'hour', name:'Stilled Hour', col:'#c8b8f8', rgb:'200,184,248', cost:40, dmg:0, self:true, fx:f=>{ HOUR_USED=true; HOUR_UNTIL=clock+1.6;   // turn the hourglass over: the last breaths of the fight run backwards
+    const past=HOUR_HIST.find(h=>clock-h.t<=HOUR_BACK) , then=past?Math.max(...HOUR_HIST.filter(h=>clock-h.t<=HOUR_BACK).map(h=>h.hp)):player.hp, back=Math.max(0,Math.round(then-player.hp));
+    if(back>0){ player.hp=Math.min(hpCap(),player.hp+back); }
+    const cleared=(player.st||[]).length; player.st=[];
+    if(f && !f.dead && ['windup','attack','strike'].includes(f.state)){ f.state='stagger'; f.t=0.9; floatText(tileOf(f),'Unwound','#d8c8ff'); }
+    floatText(tileOf(player),back>0?'+'+back+' Hour turned back':'Hour turned back','#d8c8ff',true);
+    logMsg('You turn the hourglass over. For a breath everything runs backwards: '+(back>0?'your wounds close the way they opened':'the moment rewinds')+(cleared?', what ailed you lets go':'')+', and your foe\'s arm comes back the way it went.','#c8b8f8'); try{ SND.fx('cast'); }catch(e){} try{ updateHud(); }catch(e){} slowmo.scale=0.3; slowmo.t=0.35; } };
 { const _c=castSpell; castSpell=function(){ try{ const W=WEAPONS[player.opts.equip.weapon]||{}; if(W.magic && combat.foe){ const SP=spellsFor(), S=SP[playerGuard]||SP.right;
       if(S && S.id==='hour' && HOUR_USED){ floatText(tileOf(player),'Time bends once a fight','#c8b8f8'); return true; } } }catch(e){} return _c.apply(this,arguments); }; }
 { const _bi=bookItems; bookItems=function(items){ _bi.apply(this,arguments); const f=combat.foe; if(!f || f.dead || clock>=HOUR_UNTIL) return;
@@ -32346,11 +32354,11 @@ onUse(['hourspot'],o=>{ const S=HOUR_SITES[o.k];
         {label:'“Three sands, three hours.”', fn:()=>{ giveQuestItem('orvell_glass',true); remember('hourQ','asked',"Orvell gave you his master's empty hourglass. Fill it at three places, each at its hour: the Singing Dunes at dawn, the Salt Pan at noon, the middle of the Old Boundary Stones (by the Dunhollow graveyard) at midnight."); closeDialog(); }}, back]); return; }
     const n=hourSands().length;
     if(n<3){ say(O,[`“${n} of three. `+Object.entries(HOUR_SITES).filter(([k])=>!hourSands().includes(k)).map(([k,S])=>`${S.name[0].toUpperCase()+S.name.slice(1)}, ${S.when}`).join('; ')+".” <i>He taps the glass.</i> “Time is very punctual. Be punctual back.”"],[back]); return; }
-    say(O,["“Full. Look: three colours, and the sand is not falling. It is waiting.”","“Turn it. …Feel that? The candle flame has stopped leaning. Your heartbeat is a drum in a big room. That is <b>the Stilled Hour</b>. Speak it in a fight and for a few breaths everything he does comes slow. Once a fight: time is patient, not generous.”"],[
-      {label:'Learn the Stilled Hour.', fn:()=>{ const k=player.inv.indexOf('orvell_glass'); if(k>=0) player.inv[k]=null; CHOICE.hourQ='done'; updateHud(); logMsg('You learned the Stilled Hour. Open your spellbook (B) to give it a direction. Once a fight, your foe moves at half speed for a few breaths.','#c8b8f8'); try{ SND.fx('quest'); autosaveSoon(300); }catch(e){}
+    say(O,["“Full. Look: three colours, and the sand is not falling. It is waiting.”","“Turn it. …Feel that? The candle flame has stopped leaning. Your heartbeat is a drum in a big room. That is <b>the Stilled Hour</b>. Speak it in a fight and the last few breaths run backwards: the wounds you took close, what ails you lets go, his swing unwinds. Once a fight: time is patient, not generous.”"],[
+      {label:'Learn the Stilled Hour.', fn:()=>{ const k=player.inv.indexOf('orvell_glass'); if(k>=0) player.inv[k]=null; CHOICE.hourQ='done'; updateHud(); logMsg('You learned the Stilled Hour. Open your spellbook (B) to give it a direction. Once a fight, the last few breaths run backwards: your recent wounds close, your ailments lift, your foe\'s swing unwinds.','#c8b8f8'); try{ SND.fx('quest'); autosaveSoon(300); }catch(e){}
         say(O,"“Keep the glass. No, I mean it: I have never once been on time, and I am too old to start.”",[back]); }}]); }; }
 { const prev=npcHasNews; npcHasNews=function(n){ try{ if(n && n.id==='orvell' && CHOICE.appr!=='taken' && (CHOICE.mageKnown||[]).length>=3 && !CHOICE.mageQ){ if(!hourQ()) return '!'; if(hourQ()==='asked' && hourSands().length>=3) return '?'; } }catch(e){} return prev(n); }; }
-JOURNAL.push(["The Stilled Hour", ()=> !hourQ() ? null : hourQ()==='done' ? ['done',"Orvell's hourglass, filled at three hours, taught you the Stilled Hour: once a fight, your foe moves at half speed for a few breaths."]
+JOURNAL.push(["The Stilled Hour", ()=> !hourQ() ? null : hourQ()==='done' ? ['done',"Orvell's hourglass, filled at three hours, taught you the Stilled Hour: once a fight, the last few breaths run backwards. Your recent wounds close, your ailments lift, your foe's swing unwinds."]
   : ['active', hourSands().length>=3 ? "The hourglass is full. Take it back to Orvell." : "Fill Orvell's hourglass: "+Object.entries(HOUR_SITES).map(([k,S])=>`${S.what} from ${S.name} ${S.when}`+(hourSands().includes(k)?' ✓':'')).join('; ')+". ("+hourSands().length+"/3)"]]);
 // ── Blade Dance ──
 let BD_CHAIN=0, BD_READY=false;

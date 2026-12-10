@@ -29618,18 +29618,50 @@ BEASTS.unshift({ k:'gnawer', is:f=>f.type==='gnawer', name:'Rotgnawers', kind:'M
 { const prev=impact; impact=function(f){ const hp0=player.hp; const r=prev(f); try{ const hurt=player.hp<hp0 && player.hp>0 && !combat.practice;
       if(hurt && f.type==='gnawer' && Math.random()<0.45){ addStatus(player,'venom',6,2); }
       if(hurt && f.type==='husk' && Math.random()<0.45){ addStatus(player,'weak',4,0); } }catch(e){} return r; }; }
-function drawGnawer(x,B,e,pose){ const fade=e.dead?Math.max(0,1-(e.fallT||0)/0.8):1; if(fade<=0) return;
-  const k=pose&&pose.kind==='raise'?Math.min(1,pose.t):0, lu=pose&&pose.kind==='strike'?Math.min(1,pose.t):0, fl=(e.dir===5||e.dir===6||e.dir===7)?-1:1, t=gt*6+(e.id||0), mv=e.moving?Math.sin(gt*14):0;
-  g.save(); g.globalAlpha*=fade; if(fl<0){ g.translate(x,0); g.scale(-1,1); g.translate(-x,0); }
-  g.fillStyle='rgba(10,4,14,0.45)'; g.beginPath(); g.ellipse(x,B+2,30,9,0,0,Math.PI*2); g.fill();
-  const bx=x-4+lu*10, by=B-26-k*4;
-  [[-14,1],[-6,-1],[8,1],[16,-1]].forEach(([lx,ph],q)=>{ g.strokeStyle='#22161c'; g.lineWidth=4; g.lineCap='round'; g.beginPath(); g.moveTo(bx+lx,by+6); g.quadraticCurveTo(bx+lx+3*ph+mv*3*ph,by+16,bx+lx+6*ph+mv*4*ph,B); g.stroke(); });   // root-legs
-  g.fillStyle='#1c1220'; g.beginPath(); g.ellipse(bx,by,24,12,-0.1-k*0.2,0,Math.PI*2); g.fill(); g.strokeStyle='rgba(150,90,200,0.4)'; g.lineWidth=1.2; g.stroke();
-  g.strokeStyle='#3a2a1e'; g.lineWidth=2; for(let q=0;q<5;q++){ g.beginPath(); g.moveTo(bx-14+q*6,by-8); g.lineTo(bx-17+q*6,by-18-(q%2)*5); g.stroke(); }   // thorns on its back
-  const hx=bx+22+lu*8, hy=by-4-k*10; g.fillStyle='#24161e'; g.beginPath(); g.ellipse(hx,hy,11,8,0.2,0,Math.PI*2); g.fill();
-  g.fillStyle='#0a0408'; g.beginPath(); g.moveTo(hx+4,hy+1); g.lineTo(hx+16+lu*4,hy-2-k*6); g.lineTo(hx+15+lu*4,hy+6+k*6); g.closePath(); g.fill();          // the maw, opening as it winds up
-  g.fillStyle='#d8d0c0'; for(let q=0;q<3;q++){ g.beginPath(); g.moveTo(hx+7+q*3,hy-0.5); g.lineTo(hx+8+q*3,hy+2.5); g.lineTo(hx+9+q*3,hy-0.5); g.fill(); }
-  g.save(); g.globalCompositeOperation='lighter'; glow(hx-1,hy-3,7,5,'190,255,170',0.8); g.restore(); g.fillStyle='#e8ffd8'; g.beginPath(); g.arc(hx-1,hy-3,1.6,0,Math.PI*2); g.fill();
+// ── a hound's frame, shared by the Rotgnawers and the Briarlings: four jointed legs that trot in diagonal pairs, a hinged jaw ──
+const houndLeg=(c,px,py,front,ph,mv,col,w,claw)=>{ const sw=mv*Math.sin(ph)*7, lift=mv*Math.max(0,Math.cos(ph))*5, foot=[px+sw+(front?3:-1),-lift];
+  const pts=front ? [[px,py],[px-3+sw*0.3,py*0.5-lift*0.4],[px+sw*0.8,-6-lift*0.7],foot] : [[px,py],[px+7+sw*0.3,py*0.55-lift*0.3],[px-3+sw*0.6,-9-lift*0.6],foot];   // hind legs bend forward at the knee and back at the hock
+  c.strokeStyle=col; c.lineCap='round'; c.lineJoin='round'; for(let s=0;s<3;s++){ c.lineWidth=w*(1-s*0.28); c.beginPath(); c.moveTo(pts[s][0],pts[s][1]); c.lineTo(pts[s+1][0],pts[s+1][1]); c.stroke(); }
+  c.strokeStyle=claw; c.lineWidth=1.1; for(let q=-1;q<=1;q++){ c.beginPath(); c.moveTo(foot[0],foot[1]); c.lineTo(foot[0]+4+q*0.6,foot[1]+0.5+q*0.9); c.stroke(); }
+  return pts; };
+function drawGnawer(x,B,e,pose){ const fade=e.dead?Math.max(0,1-(e.fallT||0)/0.8):1; if(fade<=0) return;   // a Rotgnawer: a starved hound of rot, violet hide split over root, ribs and spine showing, a long jaw of needles
+  const k=pose&&pose.kind==='raise'?Math.min(1,pose.t):0, lu=pose&&pose.kind==='strike'?Math.min(1,pose.t):0, fl=(e.dir===5||e.dir===6||e.dir===7)?-1:1, t=gt*6+(e.id||0), mv=e.moving?1:0.12, ph=gt*(e.moving?12:2)+(e.id||0), S=(e.opts&&e.opts.big)?1.35:1;
+  g.save(); g.globalAlpha*=fade; g.translate(x,B); g.scale(S*fl,S);
+  g.fillStyle='rgba(10,4,14,0.45)'; g.beginPath(); g.ellipse(0,2,32,9,0,0,Math.PI*2); g.fill();
+  const ox=lu*10, oy=-k*3, br=Math.sin(t*0.5)*0.8;   // the whole beast lunges forward on the strike, gathers itself on the wind-up
+  g.translate(ox,oy);
+  houndLeg(g,10,-30,true,ph+Math.PI,mv,'#140a16',4.2,'#8a8070'); houndLeg(g,-18,-30,false,ph,mv,'#140a16',5,'#8a8070');   // the far legs, in shadow
+  g.strokeStyle='#1e1222'; g.lineWidth=2.2; g.lineCap='round'; g.beginPath(); g.moveTo(-26,-33); g.bezierCurveTo(-38,-36,-42,-24+Math.sin(t*0.7)*3,-46,-16+Math.sin(t*0.7)*4); g.stroke();   // a bare root of a tail
+  g.strokeStyle='#3a2a1e'; g.lineWidth=1; [-34,-40].forEach((tx,n)=>{ g.beginPath(); g.moveTo(tx,-30+n*7); g.lineTo(tx-3,-34+n*7); g.stroke(); });
+  const hide=()=>{ g.beginPath(); g.moveTo(-27,-34); g.bezierCurveTo(-20,-41,-6,-37-br,4,-40); g.bezierCurveTo(10,-42,16,-42,22,-44); g.lineTo(26,-38); g.bezierCurveTo(24,-30,20,-22,12,-19); g.bezierCurveTo(4,-17,-2,-25,-8,-25); g.bezierCurveTo(-14,-25,-18,-19,-22,-20); g.bezierCurveTo(-28,-22,-30,-29,-27,-34); g.closePath(); };
+  hide(); const hg=g.createLinearGradient(0,-44,0,-18); hg.addColorStop(0,'#3a2440'); hg.addColorStop(0.5,'#22142a'); hg.addColorStop(1,'#0e0812'); g.fillStyle=hg; g.fill();
+  g.save(); hide(); g.clip();
+  g.strokeStyle='rgba(8,4,10,0.75)'; g.lineWidth=1.4; for(let r=0;r<6;r++){ const rx=-6+r*3.4; g.beginPath(); g.moveTo(rx,-38); g.quadraticCurveTo(rx+3,-30,rx+1,-20); g.stroke(); }   // the ribs, the hide sunk between them
+  g.strokeStyle='rgba(160,110,200,0.28)'; g.lineWidth=0.9; for(let r=0;r<6;r++){ const rx=-5+r*3.4; g.beginPath(); g.moveTo(rx,-37); g.quadraticCurveTo(rx+3,-30,rx+1,-21); g.stroke(); }
+  [[-17,-30,6,4],[6,-26,4,3]].forEach(([a,b,rx,ry],n)=>{ g.fillStyle='#3a2616'; g.beginPath(); g.ellipse(a,b,rx,ry,0.3,0,Math.PI*2); g.fill(); g.strokeStyle='rgba(20,12,6,0.8)'; g.lineWidth=0.7; for(let q=-1;q<=1;q++){ g.beginPath(); g.moveTo(a-rx+1,b+q*1.4); g.lineTo(a+rx-1,b+q*1.4-0.6); g.stroke(); } g.strokeStyle='#120a14'; g.lineWidth=1.2; g.beginPath(); g.ellipse(a,b,rx,ry,0.3,0,Math.PI*2); g.stroke(); });   // where the hide has split: root underneath
+  g.save(); g.globalCompositeOperation='lighter'; g.strokeStyle='rgba(170,100,230,0.35)'; g.lineWidth=0.8; [[-24,-28,-10,-33,2,-29],[-4,-23,6,-30,16,-26]].forEach(([a,b,c2,d,e2,f])=>{ g.beginPath(); g.moveTo(a,b); g.quadraticCurveTo(c2,d,e2,f); g.stroke(); }); g.restore();   // rot-light in its veins
+  g.restore();
+  g.strokeStyle='rgba(170,120,220,0.35)'; g.lineWidth=1; g.beginPath(); g.moveTo(-26,-35); g.bezierCurveTo(-20,-41,-6,-37-br,4,-40); g.bezierCurveTo(10,-42,16,-42,22,-44); g.stroke();   // rim of violet light along its back
+  g.fillStyle='#2a1a2e'; for(let q=0;q<7;q++){ const sx=-22+q*6, sy=-38-Math.sin(q*0.9)*2.5; g.beginPath(); g.arc(sx,sy,1.4,0,Math.PI*2); g.fill(); }   // knobs of the spine
+  g.strokeStyle='#2e2016'; g.lineCap='round'; [[-18,-38,-24,-50],[-11,-39,-14,-54],[-4,-39,-4,-50],[4,-41,7,-53]].forEach(([a,b,c2,d],n)=>{ g.lineWidth=2.6-n*0.3; g.beginPath(); g.moveTo(a,b); g.quadraticCurveTo(a-2,(b+d)/2,c2+Math.sin(t*0.4+n)*0.8,d); g.stroke(); g.lineWidth=0.9; g.beginPath(); g.moveTo((a+c2)/2,(b+d)/2); g.lineTo((a+c2)/2-3,(b+d)/2-2); g.stroke(); });   // thorned roots growing out of its back
+  houndLeg(g,14,-28,true,ph,mv,'#22142a',4.6,'#a89c88'); houndLeg(g,-14,-28,false,ph+Math.PI,mv,'#22142a',5.6,'#a89c88');   // the near legs
+  g.strokeStyle='rgba(170,120,220,0.25)'; g.lineWidth=0.8; g.beginPath(); g.moveTo(-14,-28); g.lineTo(-7,-15); g.stroke();
+  const jaw=0.15+k*0.55+lu*0.35, hx=30+lu*6, hy=-44-k*6+lu*3;   // the head: a long narrow skull, the hide gone from the snout, the jaw dropping open as it winds up
+  g.fillStyle='#22142a'; g.beginPath(); g.moveTo(20,-44); g.quadraticCurveTo(24,-40,22,-34); g.lineTo(hx-2,hy+5); g.lineTo(hx-4,hy-5); g.closePath(); g.fill();   // the neck
+  g.save(); g.translate(hx,hy);
+  g.save(); g.rotate(jaw); g.fillStyle='#1a0e1e'; g.beginPath(); g.moveTo(-2,2); g.lineTo(18,3); g.lineTo(17,6); g.quadraticCurveTo(6,8,-2,6); g.closePath(); g.fill();   // the lower jaw
+  g.fillStyle='#d8d0bc'; for(let q=0;q<6;q++){ g.beginPath(); g.moveTo(3+q*2.4,3); g.lineTo(4+q*2.4,-0.6); g.lineTo(5+q*2.4,3); g.closePath(); g.fill(); } g.restore();
+  g.fillStyle='#0a0408'; g.beginPath(); g.moveTo(2,1); g.lineTo(18,1.6); g.lineTo(17*Math.cos(jaw),17*Math.sin(jaw)+3); g.closePath(); g.fill();   // the throat, dark
+  const sk=g.createLinearGradient(0,-8,0,4); sk.addColorStop(0,'#3a2440'); sk.addColorStop(1,'#140a18'); g.fillStyle=sk; g.beginPath(); g.ellipse(0,-2,8,6.5,0,0,Math.PI*2); g.fill();   // the skull
+  g.fillStyle='#b8ac94'; g.beginPath(); g.moveTo(4,-5); g.quadraticCurveTo(14,-5,20,-1); g.lineTo(19,2); g.lineTo(3,2); g.closePath(); g.fill();   // the bare bone of the snout
+  g.strokeStyle='rgba(60,40,30,0.6)'; g.lineWidth=0.6; g.beginPath(); g.moveTo(6,-3); g.lineTo(17,-1); g.stroke();
+  g.fillStyle='#1a0e1e'; g.beginPath(); g.moveTo(3,-6); g.quadraticCurveTo(8,-5,10,-3); g.lineTo(4,-2); g.closePath(); g.fill();   // rags of hide still on it
+  g.fillStyle='#d8d0bc'; for(let q=0;q<6;q++){ g.beginPath(); g.moveTo(4+q*2.5,2); g.lineTo(5+q*2.5,5.2); g.lineTo(6+q*2.5,2); g.closePath(); g.fill(); }   // needle teeth
+  g.fillStyle='#22142a'; g.beginPath(); g.moveTo(-5,-6); g.lineTo(-9,-15); g.lineTo(-6,-13); g.lineTo(-4,-17); g.lineTo(-1,-7); g.closePath(); g.fill();   // a torn ear laid back
+  g.fillStyle='#050205'; g.beginPath(); g.ellipse(2,-4,2.6,2,0.2,0,Math.PI*2); g.fill();
+  g.save(); g.globalCompositeOperation='lighter'; glow(2,-4,7,5,'190,255,170',0.75); g.restore(); g.fillStyle='#e8ffd8'; g.beginPath(); g.arc(2.3,-4,1.2,0,Math.PI*2); g.fill();
+  if(k>0.2 || lu>0){ g.strokeStyle='rgba(200,220,160,0.45)'; g.lineWidth=0.8; const L=4+((gt*0.8)%1)*7; g.beginPath(); g.moveTo(12,4); g.lineTo(12,4+L); g.stroke(); }   // a string of slaver
+  g.restore();
   g.restore(); }
 function drawShadeUnder(x,B,e){ if(e.dead) return; const th=e.type==='thornwitch', col=th?'140,220,110':'170,100,230', t=gt+(e.id||0);   // a spirit's own light, and the smoke or thorns it trails
   g.save(); g.globalCompositeOperation='lighter'; glow(x,B-56,46,80,col,0.32+Math.sin(t*2)*0.06); g.restore();
@@ -31479,20 +31511,38 @@ function drawCapbrute(x,B,e,pose){ const fade=e.dead?Math.max(0,1-(e.fallT||0)/1
     g.globalCompositeOperation='lighter'; [[-9,cy+14,2.4],[8,cy+13,2],[0,cy+19,1.4],[15,cy+17,1.2]].forEach(([dx,yy,r])=>{ g.fillStyle='rgba(220,230,120,0.95)'; g.beginPath(); g.arc(dx+fl*3,yy,r*0.55,0,Math.PI*2); g.fill(); glow(dx+fl*3,yy,6,4,'200,220,110',0.4); }); g.restore(); }
   g.save(); g.globalCompositeOperation='lighter'; for(let q=0;q<6;q++){ const ph=(t*0.3+q/6)%1; g.fillStyle=`rgba(200,190,110,${0.45*Math.sin(ph*Math.PI)})`; g.beginPath(); g.arc(Math.sin(t+q*2)*34,cy+12+ph*54,1.5,0,Math.PI*2); g.fill(); } g.restore();   // spores sifting down from the gills
   g.restore(); }
-function drawBriarling(x,B,e,pose){ const fade=e.dead?Math.max(0,1-(e.fallT||0)/0.8):1; if(fade<=0) return; const S=(e.opts&&e.opts.big)?1.4:1;
-  const k=pose&&pose.kind==='raise'?Math.min(1,pose.t):0, lu=pose&&pose.kind==='strike'?Math.min(1,pose.t):0, fl=(e.dir===5||e.dir===6||e.dir===7)?-1:1, t=gt*6+(e.id||0), mv=e.moving?Math.sin(gt*14):0;
+function drawBriarling(x,B,e,pose){ const fade=e.dead?Math.max(0,1-(e.fallT||0)/0.8):1; if(fade<=0) return; const S=(e.opts&&e.opts.big)?1.4:1;   // a Briarling: a hound woven of bramble, hollow between the strands, thorns all over it, a skull of knotted root
+  const k=pose&&pose.kind==='raise'?Math.min(1,pose.t):0, lu=pose&&pose.kind==='strike'?Math.min(1,pose.t):0, fl=(e.dir===5||e.dir===6||e.dir===7)?-1:1, t=gt*6+(e.id||0), mv=e.moving?1:0.12, ph=gt*(e.moving?12:2)+(e.id||0), sd0=(e.id||0)%5;
   g.save(); g.globalAlpha*=fade; g.translate(x,B); g.scale(S*fl,S);
-  g.fillStyle='rgba(10,6,4,0.4)'; g.beginPath(); g.ellipse(0,2,30,8,0,0,Math.PI*2); g.fill();
-  const bx=-4+lu*12, by=-28-k*6;
-  [[-14,1],[-6,-1],[8,1],[16,-1]].forEach(([lx,ph])=>{ g.strokeStyle='#2e2416'; g.lineWidth=3.6; g.lineCap='round'; g.beginPath(); g.moveTo(bx+lx,by+6); g.quadraticCurveTo(bx+lx+3*ph+mv*3*ph,by+16,bx+lx+6*ph+mv*4*ph,0); g.stroke(); });   // vine legs
-  for(let s2=0;s2<6;s2++){ const yy=by-4+s2*2.4, w=24-s2*2; g.strokeStyle=s2%2?'#3e3020':'#4e3e26'; g.lineWidth=3.2; g.beginPath(); g.moveTo(bx-w,yy+Math.sin(t*0.5+s2)*1.5); g.bezierCurveTo(bx-w*0.3,yy-6,bx+w*0.3,yy+6,bx+w,yy-Math.sin(t*0.5+s2)*1.5); g.stroke(); }   // a body of twisted vines
-  g.fillStyle='#d8c8a0'; for(let q=0;q<14;q++){ const px=bx-22+q*3.4, py=by-6+((q*7)%5)-2; g.beginPath(); g.moveTo(px,py); g.lineTo(px+1.4,py-5-((q*3)%3)); g.lineTo(px+2.4,py); g.closePath(); g.fill(); }   // thorns along its back
-  g.strokeStyle='#3e3020'; g.lineWidth=2.4; g.beginPath(); g.moveTo(bx-22,by-2); g.quadraticCurveTo(bx-34,by-12+Math.sin(t*0.7)*4,bx-38,by-22); g.stroke();   // a whip of a tail
-  const hx=bx+26, hy=by-6-k*3; g.fillStyle='#4a3a26'; g.beginPath(); g.ellipse(hx,hy,10,8,0.2,0,Math.PI*2); g.fill();   // the skull: a knot of root
-  g.strokeStyle='#2a1e12'; g.lineWidth=1; g.beginPath(); g.ellipse(hx,hy,10,8,0.2,0,Math.PI*2); g.stroke(); g.beginPath(); g.moveTo(hx-6,hy-3); g.quadraticCurveTo(hx,hy-6,hx+6,hy-2); g.stroke();
-  g.fillStyle='#e8dcb8'; for(let q=0;q<4;q++){ g.beginPath(); g.moveTo(hx+3+q*2.2,hy+4); g.lineTo(hx+4+q*2.2,hy+8+lu*2); g.lineTo(hx+5+q*2.2,hy+4); g.closePath(); g.fill(); }   // thorn teeth
-  [[-6,-14],[0,-16],[6,-13]].forEach(([dx,dy])=>{ g.strokeStyle='#3e3020'; g.lineWidth=1.8; g.beginPath(); g.moveTo(hx+dx*0.6,hy-5); g.lineTo(hx+dx,hy+dy); g.stroke(); });   // horns of thorn
-  g.save(); g.globalCompositeOperation='lighter'; g.fillStyle='rgba(200,240,100,0.95)'; g.beginPath(); g.arc(hx+4,hy-1,1.7,0,Math.PI*2); g.fill(); glow(hx+4,hy-1,6,5,'190,230,90',0.5); g.restore();
+  g.fillStyle='rgba(10,6,4,0.4)'; g.beginPath(); g.ellipse(0,2,32,8,0,0,Math.PI*2); g.fill();
+  g.translate(lu*12,-k*4);
+  const vineLeg=(px,py,front,p,col)=>{ const pts=houndLeg(g,px,py,front,p,mv,col,4.4,'#d8c8a0'); g.strokeStyle=tone(col,0.15); g.lineWidth=1.2; g.beginPath(); pts.forEach((q,n)=>n?g.lineTo(q[0]+1,q[1]):g.moveTo(q[0]+1,q[1])); g.stroke();   // each leg a twist of two vines, thorned
+    g.fillStyle='#c8b890'; for(let s=0;s<3;s++){ const [a,b]=pts[s], [c2,d]=pts[s+1], mx=(a+c2)/2, my=(b+d)/2; g.beginPath(); g.moveTo(mx,my); g.lineTo(mx-3,my-1.5); g.lineTo(mx,my+1); g.closePath(); g.fill(); } };
+  vineLeg(10,-30,true,ph+Math.PI,'#241a10'); vineLeg(-18,-30,false,ph,'#241a10');
+  g.strokeStyle='#3e3020'; g.lineWidth=2.6; g.lineCap='round'; g.beginPath(); g.moveTo(-26,-34); g.bezierCurveTo(-36,-40,-40,-52+Math.sin(t*0.7)*4,-36,-60+Math.sin(t*0.7)*5); g.stroke();   // a whip of a tail, curled up
+  g.fillStyle='#d8c8a0'; for(let q=0;q<4;q++){ const a=q/4, tx=-26-a*12, ty=-34-a*22+Math.sin(t*0.7)*4*a; g.beginPath(); g.moveTo(tx,ty); g.lineTo(tx-3,ty-1); g.lineTo(tx,ty+1.5); g.closePath(); g.fill(); }
+  g.fillStyle='rgba(16,10,6,0.55)'; g.beginPath(); g.moveTo(-26,-34); g.bezierCurveTo(-18,-40,4,-40,22,-42); g.bezierCurveTo(24,-30,16,-20,8,-20); g.bezierCurveTo(-6,-24,-20,-20,-26,-34); g.closePath(); g.fill();   // the dark inside it, seen between the strands
+  for(let s2=0;s2<11;s2++){ const a=s2/10, y0=-34+Math.sin(s2*2.3+sd0)*4, y1=-42+a*20, cy1=-46+a*24+Math.sin(t*0.4+s2)*1.2, cy2=-38+a*18;   // the strands of bramble, crossing and twisting
+    g.strokeStyle=s2%3===0?'#2a2014':s2%3===1?'#4a3a24':'#3a2c1a'; g.lineWidth=2.8-Math.abs(a-0.5)*1.2; g.beginPath(); g.moveTo(-27+Math.sin(s2)*2,y0); g.bezierCurveTo(-12,cy1,6,cy2+((s2%2)?-6:6),22,y1*0.92-2); g.stroke();
+    if(s2%3===1){ g.strokeStyle='rgba(200,170,120,0.25)'; g.lineWidth=0.8; g.stroke(); } }
+  for(let q=0;q<22;q++){ if(q%5===3) continue; g.fillStyle=q%3?'#8a7450':'#b8a27a'; const a=q/21, px=-26+a*46, top=-41-Math.sin(a*Math.PI)*3, py=(q%2)? top+((q*7)%5)-1 : -22-((q*5)%6)+Math.sin(a*Math.PI)*-4, up=(q%2)?-1:1;   // thorns, along the back and under the belly
+    g.beginPath(); g.moveTo(px,py); g.lineTo(px+1.6,py+up*(-2.5-((q*3)%4)*1.1)); g.lineTo(px+2.4,py); g.closePath(); g.fill(); }
+  [[-10,-40,0.4],[6,-41,-0.5],[-18,-24,2.6]].forEach(([lx,ly,r])=>{ g.fillStyle='#5a5a2a'; g.beginPath(); g.ellipse(lx,ly,3.6,1.6,r,0,Math.PI*2); g.fill(); g.strokeStyle='#2a2414'; g.lineWidth=0.5; g.beginPath(); g.moveTo(lx-3*Math.cos(r),ly-3*Math.sin(r)); g.lineTo(lx+3*Math.cos(r),ly+3*Math.sin(r)); g.stroke(); });   // a few withered leaves
+  [[-4,-30],[12,-28]].forEach(([bx,by])=>{ g.fillStyle='#4a1414'; g.beginPath(); g.arc(bx,by,1.8,0,Math.PI*2); g.fill(); g.fillStyle='rgba(255,200,200,0.3)'; g.beginPath(); g.arc(bx-0.6,by-0.6,0.6,0,Math.PI*2); g.fill(); });   // black-red berries, like clotted blood
+  vineLeg(14,-28,true,ph,'#3a2c1a'); vineLeg(-14,-28,false,ph+Math.PI,'#3a2c1a');
+  const jaw=0.12+k*0.55+lu*0.35, hx=28+lu*6, hy=-42-k*6+lu*3;
+  g.strokeStyle='#3a2c1a'; g.lineWidth=3; [[18,-42],[20,-36],[18,-30]].forEach(([a,b])=>{ g.beginPath(); g.moveTo(a,b); g.quadraticCurveTo((a+hx)/2,b-2,hx-3,hy+2); g.stroke(); });   // a neck of twisted vine
+  g.save(); g.translate(hx,hy);
+  g.save(); g.rotate(jaw); g.strokeStyle='#2a1e12'; g.lineWidth=3; g.beginPath(); g.moveTo(-1,3); g.quadraticCurveTo(8,6,16,4); g.stroke(); g.fillStyle='#e0d0a8'; for(let q=0;q<5;q++){ g.beginPath(); g.moveTo(3+q*2.6,3.5); g.lineTo(4+q*2.6,-0.5); g.lineTo(5+q*2.6,3.5); g.closePath(); g.fill(); } g.restore();   // the lower jaw, a bent root set with thorns
+  g.fillStyle='#0a0604'; g.beginPath(); g.moveTo(2,1); g.lineTo(16,1.5); g.lineTo(15*Math.cos(jaw),15*Math.sin(jaw)+3); g.closePath(); g.fill();
+  const kg=g.createRadialGradient(-2,-6,1,0,-2,10); kg.addColorStop(0,'#6a5034'); kg.addColorStop(1,'#2a1e12'); g.fillStyle=kg; g.beginPath(); g.ellipse(0,-2,9,7,0.15,0,Math.PI*2); g.fill();   // the skull: a knot of root
+  g.beginPath(); g.moveTo(4,-6); g.quadraticCurveTo(14,-5,18,0); g.lineTo(16,2.5); g.lineTo(3,2); g.closePath(); g.fill();   // a muzzle of root
+  g.strokeStyle='#1a120a'; g.lineWidth=0.8; g.beginPath(); g.ellipse(0,-2,9,7,0.15,0,Math.PI*2); g.stroke(); [[-6,-5,4,-7],[-4,1,6,-1],[6,-4,15,-1]].forEach(([a,b,c2,d])=>{ g.beginPath(); g.moveTo(a,b); g.quadraticCurveTo((a+c2)/2,(b+d)/2-2,c2,d); g.stroke(); });   // the grain knotting round it
+  g.fillStyle='#e0d0a8'; for(let q=0;q<5;q++){ g.beginPath(); g.moveTo(4+q*2.6,2); g.lineTo(5+q*2.6,5.6); g.lineTo(6+q*2.6,2); g.closePath(); g.fill(); }   // thorn teeth
+  g.strokeStyle='#2a1e12'; g.lineCap='round'; [[-6,-14,1.8],[-1,-16,2],[4,-13,1.6]].forEach(([dx,dy,w])=>{ g.lineWidth=w; g.beginPath(); g.moveTo(dx*0.5,-7); g.quadraticCurveTo(dx*0.8,dy*0.7,dx-2,dy); g.stroke(); });   // horns of thorn swept back
+  g.fillStyle='#050302'; g.beginPath(); g.ellipse(3,-4,2.4,1.8,0.2,0,Math.PI*2); g.fill();
+  g.save(); g.globalCompositeOperation='lighter'; g.fillStyle='rgba(200,240,100,0.95)'; g.beginPath(); g.arc(3.3,-4,1.3,0,Math.PI*2); g.fill(); glow(3.3,-4,7,5,'190,230,90',0.55); g.restore();
+  g.restore();
   g.restore(); }
 // ── replace the gnawers and husks in the Rootdeep ──
 RC_FOLK.rc_nw=[ ()=>({name:'Cap-Brute', type:'capbrute', opts:CAPBRUTE()}), ()=>({name:'Sporeling', type:'sporeling', opts:SPORELING(0)}), ()=>({name:'Corrupted Nymph', type:'rotnymph', opts:NYMPHO()}) ];

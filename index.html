@@ -17759,6 +17759,7 @@ function testGobTalk(slot){
       ...Object.keys(SL).map(k=>({label:SL[k]+' ('+Object.keys(ITEMS).filter(id=>ITEMS[id].slot===k && !/^[tw]_/.test(id)).length+')', fn:()=>testGobTalk(k)})),
       {label:'Mounts ('+(Object.values(MOUNT_TOK).length+Object.values(BARD_ITEM).length)+')', fn:()=>{ const ids=[...Object.values(MOUNT_TOK),...Object.values(BARD_ITEM)].filter(id=>ITEMS[id]); ids.key='gratis'; shopFrom('Gratis the Goblin',ids,0,"“Beasts! Gratis keeps a whole stable in the sack. Take the rope, the beast comes with it. 0g 0s 0c.”",()=>testGobTalk()); }},
       {label:'Give me 500 copper too.', fn:()=>{ player.purse+=500; updateHud(); testGobTalk(); }},
+      {label:'Castle Vellmoor: mark every boss beaten.', fn:()=>{ try{ vellMarkAll(); logMsg('Gratis scribbles in a little book. As far as Castle Vellmoor is concerned, every one of its guardians has fallen to you.','#c8a0ff'); }catch(e){} testGobTalk(); }},
       {label:'Take me somewhere.', off:typeof combat!=='undefined'&&combat.active, fn:()=>say('Gratis the Goblin',["“Gratis knows short ways. Close your eyes, hold your nose. Where to?”"],[
         ...[['Hollowmere · the Market Ward','market','fromGate'],['Varrowdeep · the Great Hall','varrowhall','fromGate'],['Sylvhaven','sylvhaven','fromGate'],['Dunhollow','village','fromCrossroads'],['Castle Vellmoor · the Outer Bailey','vellbailey','fromGate']]
           .filter(([,id,e])=>AREAS[id] && AREAS[id].entries && AREAS[id].entries[e]).map(([nm,id,e])=>({label:nm+(areaId===id?' (here)':''), off:areaId===id, fn:()=>{ closeDialog(); try{ CHOICE.riding=false; }catch(err){} switchArea(id,e); logMsg('Gratis pulls you sideways through a smell like old socks, and you are in '+nm.replace(' · the ',', the ')+'.','#c8e0a0'); try{ autosaveSoon(300); }catch(err){} }})),
@@ -38107,6 +38108,13 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
   // Brother Anselm, the castle's alchemist: stone to the knee, but awake again since the Warden fell
   OBJ_DRAW.vk_anselm_legs=()=>{};
   const ANS_O=COURT({gender:'m',skin:1,hair:0,hairColor:7,beard:7,face:2,equip:{head:null,torso:'shirt',armor:'smith_apron',hands:'gloves',legs:'trousers',feet:'boots'}});
+  // the bosses' fall is also written in what they left you (vellParts): if the one record is ever missing, the other puts it back
+  { const MAP={vellwarden:'warden',velltwins:'twins',vellbell:'bell',vellwraith:'wraith',vellorsolde:'orsolde'};
+    const NAMES={warden:/:The Gate Warden$/, twins:/:The (White|Black) Knight$/, bell:/:The Bell-Ringer$/, wraith:/:The Book-Wraith$/, orsolde:/:Orsolde$/};   // the defeated list is kept apart from the rest, so it outlives a lost record
+    const heal=()=>{ try{ const P=CHOICE.vellParts||{}; let ch=false; for(const f in MAP) if(P[f] && !VB()[MAP[f]]){ VB()[MAP[f]]=true; ch=true; }
+      const D=[...defeatedMobs]; for(const k in NAMES) if(!VB()[k] && D.some(x=>NAMES[k].test(x))){ VB()[k]=true; ch=true; } if(VB().orsolde && !CHOICE.vellDone){ CHOICE.vellDone=true; ch=true; } if(ch) autosaveSoon(400); }catch(e){} };
+    const _sa=switchArea; switchArea=function(id,...a){ if(/^vell/.test(id||'')) heal(); return _sa.call(this,id,...a); };
+    window.vellMarkAll=()=>{ Object.values(MAP).forEach(k=>VB()[k]=true); CHOICE.vellDone=true; CHOICE.vellParts=CHOICE.vellParts||{}; Object.keys(MAP).forEach(f=>CHOICE.vellParts[f]=1); autosaveSoon(300); }; }
   wrap('vellguard','npcs',l=>VB().warden?[...l,{ id:'anselm', name:'Brother Anselm', i:0, j:4, dir:dirFromDelta(1,-1), opts:ANS_O }]:l);
   { const _dn=drawNPC; drawNPC=function(n){ const r=_dn.apply(this,arguments); try{ if(n && n.id==='anselm'){ const q=P((n.x??n.i+0.5),(n.y??n.j+0.5)); g.save(); const sg=g.createLinearGradient(q.x-12,0,q.x+12,0); sg.addColorStop(0,'#aaa498'); sg.addColorStop(1,'#6e6a62'); g.fillStyle=sg; g.strokeStyle='#4a4640'; g.lineWidth=1;
         g.beginPath(); g.moveTo(q.x-12,q.y+2); g.lineTo(q.x-10,q.y-26); g.quadraticCurveTo(q.x,q.y-31,q.x+10,q.y-25); g.lineTo(q.x+13,q.y+2); g.quadraticCurveTo(q.x,q.y+7,q.x-12,q.y+2); g.closePath(); g.fill(); g.stroke();   // stone to the knee

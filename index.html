@@ -14374,7 +14374,6 @@ setTimeout(()=>{ wrap('fenpath','npcs',l=>CHOICE.hobb==='done' && FEN_OPEN()?[..
   AREAS.fenpath.entries.fromCart={i:3,j:6}; },0);   // the causeway is defined further down
 wrap('citygate','npcs',l=>CHOICE.hobb==='done'?[...l,CART_LAD('carter_c','Bryn the Carter',9,17,{skin:3,hair:2,hairColor:1,beard:3,equip:{head:'straw_hat',torso:'smock'}})]:l);
 
-
 // ── Hobb's Wheel: the carter only drives once his cart has four wheels again ──
 Object.assign(ITEMS,{ trapnote:{ name:"A Trapper's Tally", slot:'misc', read:true, title:'A greasy tally, folded small',
     body:["A list in a clumsy hand: <i>elf-silver, 3 bracelets · 1 blade, fine · 2 ears of the moon-folk (cloaks) ·</i> and beside each line a price.","At the bottom: <i>Paid in full at the Keep. O.</i> The O is written with a flourish, the way a steward signs his accounts."] },
@@ -35843,6 +35842,28 @@ try{ const NOTE={ ember:"Fire feeds it and heals it. Frost quenches it, at doubl
 // people carry buttons: a fight with folk (not beasts) now and then leaves a handful
 { const _v=victory; victory=function(faction){ const r=_v.apply(this,arguments); try{ const folk=mobs.filter(m=>m.dead && (!faction || m.faction===faction) && m.opts && ['bandit','brute','mage','goblin'].includes(m.type||'bandit') && !m.opts.vkGhost && !m.opts.stoneKnight);
     if(folk.length && Math.random()<Math.min(0.35,0.14*folk.length) && typeof giveQuestItem==='function' && ITEMS.brass_buttons){ if(giveQuestItem('brass_buttons')!==false) logMsg('Cut off a coat in the scuffle: a handful of brass buttons.','#d8c080'); } }catch(e){} return r; }; }
+// ── Wolves on the Pass Road: the carters would run to the Varrow Pass, but a pack in the foothills takes their horses. Clear it and a new stop opens by Varrowdeep's gate ──
+const CW=()=>CHOICE.cartWolves||null;   // null → 'asked' → 'cleared' → 'done'
+wrap('foothills','mobs',l=> CW()==='asked' ? [...l,
+    { name:'Pack-Leader Greyjaw', type:'wolf', i:5, j:24, faction:'cartwolves', hpMul:1.8, coat:'#4a4642' }, { name:'Foothill Wolf', type:'wolf', i:4, j:26, faction:'cartwolves', coat:'#7a7268' },
+    { name:'Foothill Wolf ', type:'wolf', i:7, j:25, faction:'cartwolves', coat:'#6a6258' }, { name:'Foothill Wolf  ', type:'wolf', i:6, j:27, faction:'cartwolves', coat:'#5e5850' } ] : l);
+{ const _v=victory; victory=function(faction){ const r=_v.apply(this,arguments); try{ if(faction==='cartwolves' && CW()==='asked'){ CHOICE.cartWolves='cleared'; autosaveSoon(200); logMsg("Greyjaw's pack is broken. The pass road is clear. Hobb's carters will want to hear it.",'#e8d8a8'); banner('The pass road is clear','#e8d8a8',2000); } }catch(e){} return r; }; }
+{ const _ct=carterTalk; carterTalk=function(){ if(CHOICE.hobb!=='done') return _ct.apply(this,arguments);
+    const who=(NPCS.find(n=>n.id===(TALK_NPC&&TALK_NPC.id))||{}).name||'Hobb the Carter';
+    if(!CW()) return withExtraOpt(()=>_ct.apply(this,arguments), {label:'“Do you ever go north, to the mountain?”', fn:()=>say(who,["“To Varrowdeep? We would. Dwarves pay in silver and they're always short of something: lamp-oil, flour, cloth. But we've lost two horses on the foothill road this month.”","“A pack's come down off the heights. Big grey brute leading it, Greyjaw the goatherds call him. Waits in the scrub halfway up and goes for the horses' legs.”","“Break that pack and I'll run a cart right up to the dwarves' gate. You can ride it too, for the same three coppers.”"],[
+        {label:'“I will clear the pass road.”', fn:()=>{ CHOICE.cartWolves='asked'; remember('cartWolves','asked',"Hobb's carters would run to Varrowdeep, but a wolf pack led by Greyjaw waits halfway up the Foothills road. Break the pack."); logMsg('New quest: Wolves on the Pass Road.','#e8c060'); closeDialog(); autosaveSoon(200); }}, {label:'“Not now.”', fn:closeDialog}])});
+    if(CW()==='cleared') return withExtraOpt(()=>_ct.apply(this,arguments), {label:'“The pass road is clear. Greyjaw is dead.”', fn:()=>{ CHOICE.cartWolves='done'; player.purse+=60; updateHud(); try{ giveXp(120,'cartwolves'); }catch(e){} autosaveSoon(200);
+        say(who,["<i>He lets out a long breath.</i> “Greyjaw? Ha! The goatherds will drink to you.”","“Then that's it settled: the cart goes up to Varrowdeep's gate from now on. Ride it whenever you like. And here, sixty copper, from all of us.”"],[bye]); }});
+    return _ct.apply(this,arguments); };
+  TALKERS.carter=carterTalk; TALKERS.carter_v=()=>carterTalk(); TALKERS.carter_c=()=>carterTalk(); TALKERS.carter_f=()=>carterTalk(); TALKERS.carter_p=()=>carterTalk(); }
+CARTER_STOPS.push(['varrowpass','fromGate',"the Varrow Pass, by Varrowdeep's gate"]);
+{ const _ct=carterTalk; carterTalk=function(){ if(CW()!=='done'){ const i=CARTER_STOPS.findIndex(s=>s[0]==='varrowpass'), keep=CARTER_STOPS.splice(i,1)[0]; try{ return _ct.apply(this,arguments); } finally{ CARTER_STOPS.splice(i,0,keep); } } return _ct.apply(this,arguments); };   // the pass stop only once the road is safe
+  TALKERS.carter=carterTalk; TALKERS.carter_v=()=>carterTalk(); TALKERS.carter_c=()=>carterTalk(); TALKERS.carter_f=()=>carterTalk(); TALKERS.carter_p=()=>carterTalk(); }
+setTimeout(()=>{ wrap('varrowpass','npcs',l=>CW()==='done'?[...l,CART_LAD('carter_p','Tam, the Carter\'s Lad',7,3,{skin:4,hair:1,hairColor:0})]:l); wrap('varrowpass','objects',l=>CW()==='done'?[...l,{type:'cart', i:8, j:5}]:l); },0);
+{ const prev=npcHasNews; npcHasNews=function(n){ try{ if(n && /^carter/.test(n.id) && CHOICE.hobb==='done'){ if(!CW()) return '!'; if(CW()==='cleared') return '?'; } }catch(e){} return prev(n); }; }
+JOURNAL.push(['Wolves on the Pass Road', ()=> !CW() ? null : CW()==='done' ? ['done',"You broke Greyjaw's pack on the Foothills road. Hobb's carts now run up to Varrowdeep's gate."] : CW()==='cleared' ? ['active',"Greyjaw's pack is broken. Tell Hobb or one of his carters."] : ['active',"A wolf pack led by Greyjaw waits halfway up the Foothills road, north of the North Road, and takes the carters' horses. Break it."]]);
+if(typeof QUEST_AT!=='undefined') QUEST_AT['Wolves on the Pass Road']='foothills';
+
 window.__withCtx=(c,fn)=>{ const o=g; g=c; try{ return fn(); } finally{ g=o; } };   // for test sheets: draw onto a canvas of your own
 MOUNT_PASSIVE.spider={ ico:'🕷', name:'Silkfoot', rows:[['Agility','+2'],['Venom','cannot touch you']], tip:'Your spider\'s venom is in your blood now, a little. Bites that would poison you only sting.', st:{agi:2} };
 { const _as=addStatus; addStatus=function(t,kind){ if(t===player && kind==='venom' && mountPassive()===MOUNT_PASSIVE.spider) return; return _as.apply(this,arguments); }; }

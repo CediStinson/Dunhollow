@@ -17281,55 +17281,65 @@ function drawStaff(c,hx,hy,ang,id,s){            // a mage's staff: a shaft, two
       glowAt(e+7,0,9,0.45); cr(e+2,-1.2,8,1.3,-0.35); cr(e+2,1.2,8,1.3,0.35); cr(e+1.5,0,12,1.9,0); }
     c.lineCap='butt'; c.restore(); };
   WIZ.forEach(w=>{ WEAPON_ART[w]=wizStaff; }); }
-// the Kingroot Staff: one gnarled living root, its top splitting into claws that grip the Hollow King's own skull, his circlet still on the brow, roots growing out through the sockets and an antler-crown of branching roots above. It comes to you rotten (black bone, verdigris, sick green light, dead antlers hung with moss) and heals with every spell cast toward bone-white, gold, and leaf and blossom.
+// the Kingroot Staff, the Waking Stag: a slim living root holding up the Hollow King's sceptre, a long crystal set between metal antlers. It comes to you rotten (verdigris, a cracked black crystal, shelf fungus, the antlers folded shut round the crystal like a bud) and with every spell cast it heals: gold, green-gold light, leaf and blossom, and the antlers slowly open into a stag's crown.
 const KR_FULL=150, krGrowth=()=>Math.max(0,Math.min(1,((typeof CHOICE!=='undefined'&&CHOICE.krUses)||0)/KR_FULL));
-WEAPON_ART.staff_kingroot=function(c,hx,hy,ang,id,s=1){ const tt=(typeof FIG_FREEZE!=='undefined'&&FIG_FREEZE)?0:((typeof gt!=='undefined'&&gt)?gt:Date.now()/1000), G=(typeof krGrowth==='function')?krGrowth():1;   // the Hollow King's skull, grown through by the root: rotten at first, healing with use
-  const mix=(a,b,t)=>{ const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), A=p(a), B=p(b); return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join(''); };
-  const mixR=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',');
+{ // ── its drawing, all local ──
+const mix=(a,b,t)=>{ const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), A=p(a), B=p(b); return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join(''); };
+const mixR=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',');
+const leafD=(c,x,y,a,L,green)=>{ c.save(); c.translate(x,y); c.rotate(a); c.fillStyle=green?'#5aa03a':'#2a2016'; c.beginPath(); c.moveTo(0,0); c.quadraticCurveTo(L*0.5,-L*(green?0.45:0.2),L*(green?1:0.8),0); c.quadraticCurveTo(L*0.5,L*(green?0.45:0.2),0,0); c.fill(); if(green){ c.strokeStyle='rgba(190,230,140,0.7)'; c.lineWidth=0.25; c.beginPath(); c.moveTo(0,0); c.lineTo(L*0.85,0); c.stroke(); } c.restore(); };
+const bloom=(c,x,y,a)=>{ c.fillStyle='#fff6ee'; [0,1.25,2.5,3.75,5].forEach(b=>{ c.beginPath(); c.arc(x+Math.cos(a+b)*0.8,y+Math.sin(a+b)*0.8,0.55,0,Math.PI*2); c.fill(); }); c.fillStyle='#f0c040'; c.beginPath(); c.arc(x,y,0.4,0,Math.PI*2); c.fill(); };
+const glow=(c,x,y,r,rgb,a)=>{ c.save(); c.globalCompositeOperation='lighter'; const g=c.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,`rgba(${rgb},${a})`); g.addColorStop(1,'rgba(0,0,0,0)'); c.fillStyle=g; c.beginPath(); c.arc(x,y,r,0,Math.PI*2); c.fill(); c.restore(); };
+const strand=(c,pts,w,col)=>{ c.strokeStyle=col; c.lineWidth=w; c.beginPath(); c.moveTo(pts[0][0],pts[0][1]); for(let k=1;k<pts.length;k+=3) c.bezierCurveTo(...pts[k],...pts[k+1],...pts[k+2]); c.stroke(); };
+const shelf=(c,x,y,sd,r,a)=>{ c.fillStyle=`rgba(196,176,136,${a})`; c.beginPath(); c.ellipse(x+sd*r*0.6,y,r,r*0.45,0,Math.PI,0,sd<0); c.fill(); c.strokeStyle=`rgba(90,70,40,${a})`; c.lineWidth=0.25; c.beginPath(); c.moveTo(x,y); c.lineTo(x+sd*r*1.6,y); c.stroke(); };
+const metal=G=>({ M1:mix('#3e6a56','#f6d886',G), M2:mix('#1c3a2c','#8a5e18',G), M3:mix('#5a8a72','#fff0b0',G) });
+const metG=(c,G,w=4)=>{ const m=metal(G), g=c.createLinearGradient(-w,0,w,0); g.addColorStop(0,m.M2); g.addColorStop(0.35,m.M3); g.addColorStop(0.6,m.M1); g.addColorStop(1,m.M2); return g; };
+const verd=(c,G,pts)=>{ if(G>=0.85) return; c.fillStyle=`rgba(120,190,160,${0.55*(1-G)})`; pts.forEach(([x,y])=>{ c.beginPath(); c.ellipse(x,y,0.65,0.42,0.4,0,Math.PI*2); c.fill(); }); };
+const leaves=(c,G,tt,T,every=3)=>{ const nG=Math.round(G*T.length), sw=Math.sin(tt*1.3)*0.12; T.forEach(([x,y,a],n)=>{ const g=n<nG; leafD(c,x,y,a+(n%2?sw:-sw),g?2.6:1.8,g); if(g&&G>0.6&&n%every===0) bloom(c,x,y,a); }); };
+const collar=(c,G)=>{ c.fillStyle=metG(c,G,2.6); c.beginPath(); c.roundRect(-2.6,-2.2,5.2,1.8,0.6); c.fill(); c.strokeStyle='rgba(0,0,0,0.45)'; c.lineWidth=0.3; c.stroke(); };
+const antlers=(c,G,o,base)=>{ const by=base;
+  const ant=sd=>{ c.save(); c.translate(sd*1.4,by); c.rotate(-sd*(1-o)*0.95); c.scale(0.8+0.2*o,1); c.beginPath(); c.moveTo(0,0); c.bezierCurveTo(sd*3.1,-0.6,sd*5.6,-3.6,sd*5,-10.1); c.moveTo(sd*3.2,-1.8); c.quadraticCurveTo(sd*6.2,-1.6,sd*7.6,-4.2); c.moveTo(sd*5,-5.2); c.quadraticCurveTo(sd*7.2,-6.2,sd*8,-9); c.moveTo(sd*5.2,-8); c.quadraticCurveTo(sd*3.6,-9.6,sd*3.2,-12.2); c.stroke(); c.restore(); };
+  const m=metal(G); [[m.M2,1.5],[m.M1,0.9],[m.M3,0.3]].forEach(([col,w])=>{ c.strokeStyle=col; c.lineWidth=w; [-1,1].forEach(ant); }); };
+const crystal=(c,G,tt,EYE,y0,L,bright)=>{ const pul=0.7+0.3*Math.sin(tt*1.8); glow(c,0,y0-L*0.5,10,EYE,(0.38*pul*(0.4+0.6*G)+0.07)*bright);
+  const cg=c.createLinearGradient(-1.6,0,1.6,0); cg.addColorStop(0,mix('#0c0a10','#1a7a40',G)); cg.addColorStop(0.45,mix('#3a3444','#dcffd0',G)); cg.addColorStop(1,mix('#141018','#2aa85a',G)); c.fillStyle=cg;
+  c.beginPath(); c.moveTo(0,y0); c.lineTo(1.7,y0-L*0.2); c.lineTo(1.2,y0-L*0.8); c.lineTo(0,y0-L); c.lineTo(-1.2,y0-L*0.8); c.lineTo(-1.7,y0-L*0.2); c.closePath(); c.fill(); c.strokeStyle='rgba(0,0,0,0.5)'; c.lineWidth=0.3; c.stroke();
+  c.strokeStyle='rgba(255,255,255,0.35)'; c.beginPath(); c.moveTo(0,y0-0.2); c.lineTo(0,y0-L+0.4); c.stroke();
+  if(G<0.5){ c.strokeStyle=`rgba(${EYE},0.75)`; c.lineWidth=0.25; c.beginPath(); c.moveTo(-1.4,y0-L*0.3); c.lineTo(0.4,y0-L*0.5); c.lineTo(-0.4,y0-L*0.65); c.lineTo(1,y0-L*0.8); c.stroke(); } };
+function shaft(c,r0,rl,G,tt,WOOD,WOOD2,HI){
+  const N=26, W=q=>0.66*(2.1+0.7*Math.sin(q*0.9)+0.5*(1-q/N));
+  const top=[], bot=[]; for(let q=0;q<=N;q++){ const x=r0+rl*q/N, y=Math.sin(q*0.55)*0.5, w=W(q); top.push([x,y-w]); bot.push([x,y+w*0.9]); }
+  const gr=c.createLinearGradient(0,-3,0,3); gr.addColorStop(0,WOOD2); gr.addColorStop(0.5,WOOD); gr.addColorStop(1,mix('#0e0a08','#2a1c10',G)); c.fillStyle=gr;
+  c.beginPath(); top.forEach(([x,y],n)=>n?c.lineTo(x,y):c.moveTo(x,y)); bot.reverse().forEach(([x,y])=>c.lineTo(x,y)); c.closePath(); c.fill();
+  c.strokeStyle='rgba(0,0,0,0.4)'; c.lineWidth=0.4; for(let k=0;k<9;k++){ const x0=r0+rl*(k+0.3)/9; c.beginPath(); c.moveTo(x0,-1.6); c.quadraticCurveTo(x0+1.5,0,x0+0.4,1.5); c.stroke(); }
+  c.strokeStyle=HI; c.lineWidth=0.5; c.beginPath(); top.forEach(([x,y],n)=>n?c.lineTo(x,y+0.6):c.moveTo(x,y+0.6)); c.stroke();
+  c.strokeStyle=WOOD; c.lineWidth=0.9; c.beginPath(); [[2.6,-4,2],[1.8,-3.5,-2.6],[2.4,-5,0.4]].forEach(([a,b,d])=>{ c.moveTo(r0+1,d*0.3); c.quadraticCurveTo(r0+b*0.4,d,r0+b,d*1.2+(a-2)); }); c.stroke();
+  if(G<0.98){ const rot=1-G; c.strokeStyle=`rgba(${mixR([60,70,40],[90,100,60],G)},${0.75*rot})`; c.lineWidth=0.5;
+    [[0.42,3],[0.55,4.5],[0.8,3.5]].forEach(([u,L],n)=>{ const x=r0+rl*u, l=L*(0.5+0.5*rot)+Math.sin(tt*1.2+n)*0.4; c.beginPath(); c.moveTo(x,1.4); c.quadraticCurveTo(x+0.6,1.4+l*0.5,x-0.3,1.4+l); c.moveTo(x+0.8,1.4); c.lineTo(x+0.9,1.4+l*0.7); c.stroke(); });
+    [0.3,0.66].forEach((u,n)=>shelf(c,r0+rl*u,-1.5,n?1:-1,1.3,0.9*rot)); }
+}
+function headL(c,G,tt,WOOD,WOOD2,HI,EYE){
+  const o=0.05+0.71*G, hot=Math.max(0,(G-0.5)/0.5), pul=0.8+0.2*Math.sin(tt*1.6);
+  strand(c,[[2,0],[5,-3],[-5,-7],[-3,-10]],1.3,WOOD);
+  collar(c,G); c.fillStyle=metG(c,G,2.4); c.beginPath(); c.ellipse(0,-4.4,2.4,2,0,0,Math.PI*2); c.fill(); c.strokeStyle='rgba(0,0,0,0.45)'; c.lineWidth=0.3; c.stroke();
+  if(hot>0){ glow(c,0,-13,20,EYE,0.32*hot*pul); glow(c,0,-13,9,'255,250,220',0.3*hot*pul); }   // healed, the whole crown burns with light
+  crystal(c,G,tt,EYE,-8.4,9+3.6*o,0.4+0.6*o+0.8*hot);
+  if(hot>0){ c.save(); c.globalCompositeOperation='lighter'; c.globalAlpha=0.45*hot*pul; c.filter='blur(1px)'; antlers(c,G,o,-7.4); c.restore(); }   // a haze of light along the tines
+  antlers(c,G,o,-7.4);
+  if(hot>0){ const cg=c.createRadialGradient(0,-13.5,0,0,-13.5,3); cg.addColorStop(0,`rgba(255,255,240,${0.85*hot*pul})`); cg.addColorStop(1,'rgba(0,0,0,0)'); c.save(); c.globalCompositeOperation='lighter'; c.fillStyle=cg; c.beginPath(); c.arc(0,-13.5,3,0,Math.PI*2); c.fill();
+    for(let q=0;q<4;q++){ const a=tt*(0.6+q*0.17)+q*1.6, x=Math.cos(a)*(5+q*0.8), y=-12+Math.sin(a)*4; const mg=c.createRadialGradient(x,y,0,x,y,1.4); mg.addColorStop(0,`rgba(${EYE},${0.8*hot})`); mg.addColorStop(1,'rgba(0,0,0,0)'); c.fillStyle=mg; c.beginPath(); c.arc(x,y,1.4,0,Math.PI*2); c.fill(); } c.restore(); }   // and motes of it drift round the antlers
+  c.fillStyle=metG(c,G,2.2); c.beginPath(); c.moveTo(-2.2,-6.4); c.lineTo(2.2,-6.4); c.lineTo(1.6,-8.6); c.lineTo(-1.6,-8.6); c.closePath(); c.fill(); c.strokeStyle='rgba(0,0,0,0.45)'; c.stroke();
+  if(o<0.4) glow(c,0,-14,4,EYE,0.5);   // light leaking between the shut tines
+  verd(c,G,[[0.8,-4],[-1.6,-7.6],[1.8,-2]]);
+  const fr=[[-2,0],[-5.5,-3],[3.6,-5.2],[3.4,-7.8]]; strand(c,fr,1.2,WOOD2); strand(c,fr,0.35,HI);
+  leaves(c,G,tt,[[3.4,-7.8,-0.5],[-4.4,-4.6,2.8],[4.4,-3,0.3],[-5,-1,2.6]],2);
+  if(G<0.7){ const r=1-G; shelf(c,3.6,-6.4,1,1.3,0.9*r); shelf(c,-5,-3,-1,1.1,0.9*r); }
+}
+WEAPON_ART.staff_kingroot=function(c,hx,hy,ang,id,s=1){ const tt=(typeof FIG_FREEZE!=='undefined'&&FIG_FREEZE)?0:((typeof gt!=='undefined'&&gt)?gt:Date.now()/1000), G=krGrowth();
   c.save(); c.translate(hx,hy); c.rotate(ang); c.scale(s,s); if(STAFF_REST) c.translate(14,0);
-  const r0=STAFF_REST?-48:-9, rl=STAFF_REST?68:30, e=r0+rl, WOOD=mix('#211a14','#4a3220',G), WOOD2=mix('#33281e','#6e4c2c',G), HI=`rgba(${mixR([140,150,120],[220,190,140],G)},0.45)`, EYE=mixR([130,220,80],[255,210,110],G);
+  const r0=STAFF_REST?-48:-9, rl=STAFF_REST?68:30, e=r0+rl, WOOD=mix('#211a14','#4a3220',G), WOOD2=mix('#33281e','#6e4c2c',G), HI=`rgba(${mixR([140,150,120],[220,190,140],G)},0.45)`, EYE=mixR([130,220,80],[200,255,170],G);
   c.lineCap='round'; c.lineJoin='round';
-  { const N=26, W=q=>2.1+0.7*Math.sin(q*0.9)+0.5*(1-q/N);   // one thick gnarled root, twisting, knuckled
-    const top=[], bot=[]; for(let q=0;q<=N;q++){ const x=r0+rl*q/N, y=Math.sin(q*0.55)*0.5, w=W(q); top.push([x,y-w]); bot.push([x,y+w*0.9]); }
-    const gr=c.createLinearGradient(0,-3,0,3); gr.addColorStop(0,WOOD2); gr.addColorStop(0.5,WOOD); gr.addColorStop(1,mix('#0e0a08','#2a1c10',G)); c.fillStyle=gr;
-    c.beginPath(); top.forEach(([x,y],n)=>n?c.lineTo(x,y):c.moveTo(x,y)); bot.reverse().forEach(([x,y])=>c.lineTo(x,y)); c.closePath(); c.fill();
-    c.strokeStyle='rgba(0,0,0,0.4)'; c.lineWidth=0.4; for(let k=0;k<9;k++){ const x0=r0+rl*(k+0.3)/9; c.beginPath(); c.moveTo(x0,-2.4); c.quadraticCurveTo(x0+2.2,0,x0+0.6,2.3); c.stroke(); }   // the spiral of the grain
-    c.strokeStyle=HI; c.lineWidth=0.5; c.beginPath(); top.forEach(([x,y],n)=>n?c.lineTo(x,y+0.6):c.moveTo(x,y+0.6)); c.stroke();
-    [[0.3,0.5],[0.62,-0.6]].forEach(([u,y])=>{ const x=r0+rl*u; c.fillStyle=mix('#140e0a','#3a2414',G); c.beginPath(); c.ellipse(x,y,1.7,1.3,0,0,Math.PI*2); c.fill(); c.strokeStyle=WOOD2; c.lineWidth=0.4; c.beginPath(); c.ellipse(x,y,1.7,1.3,0,0,Math.PI*2); c.stroke(); });   // knots
-    c.strokeStyle=WOOD; c.lineWidth=0.9; c.beginPath(); [[2.6,-4,2],[1.8,-3.5,-2.6],[2.4,-5,0.4]].forEach(([a,b,d])=>{ c.moveTo(r0+1,d*0.3); c.quadraticCurveTo(r0+b*0.4,d,r0+b,d*1.2+(a-2)); }); c.stroke(); }   // the foot, still rooting
-  if(G<0.98){ const rot=1-G; c.strokeStyle=`rgba(${mixR([60,70,40],[90,100,60],G)},${0.75*rot})`; c.lineWidth=0.5;   // moss hanging off the rotten wood, and sap
-    [[0.42,3],[0.55,4.5],[0.8,3.5]].forEach(([u,L],n)=>{ const x=r0+rl*u, l=L*(0.5+0.5*rot)+Math.sin(tt*1.2+n)*0.4; c.beginPath(); c.moveTo(x,2); c.quadraticCurveTo(x+0.6,2+l*0.5,x-0.3,2+l); c.moveTo(x+0.8,2); c.lineTo(x+0.9,2+l*0.7); c.stroke(); });
-    c.fillStyle=`rgba(16,8,16,${0.8*rot})`; [0.36,0.7].forEach((u,n)=>{ const x=r0+rl*u, L=1.2+((tt*0.4+n*0.5)%1)*2.4; c.beginPath(); c.ellipse(x,2.6+L,0.45,0.8,0,0,Math.PI*2); c.fill(); }); }
-  // ── the head, in its own frame: up along the staff ──
-  c.save(); c.translate(e+1,0); c.rotate(Math.PI/2); c.scale(1.25,1.25);
-  const glowA=(0.55+0.25*G)*(0.85+0.15*Math.sin(tt*2));
-  c.save(); c.globalCompositeOperation='lighter'; const hg=c.createRadialGradient(0,-9,0,0,-9,16); hg.addColorStop(0,`rgba(${EYE},${0.28*glowA})`); hg.addColorStop(1,'rgba(0,0,0,0)'); c.fillStyle=hg; c.beginPath(); c.arc(0,-9,16,0,Math.PI*2); c.fill(); c.restore();   // a halo of the light inside the skull
-  const antler=(sd,col,w)=>{ c.strokeStyle=col; c.lineWidth=w; c.beginPath(); c.moveTo(sd*2.2,-11.5); c.bezierCurveTo(sd*4,-15,sd*7.5,-16.5,sd*8.5,-22); c.stroke();   // the antler-crown: roots branching up out of the skull like a stag's tines
-    [[0.35,sd*4.6,-14.6,sd*7.8,-14.2],[0.6,sd*6.6,-17.4,sd*5.8,-21.5],[0.85,sd*8.1,-20.2,sd*11,-22.8]].forEach(([,x0,y0,x1,y1])=>{ c.lineWidth=w*0.6; c.beginPath(); c.moveTo(x0,y0); c.quadraticCurveTo((x0+x1)/2+sd*0.4,(y0+y1)/2-1,x1,y1); c.stroke(); }); };
-  [-1,1].forEach(sd=>{ antler(sd,WOOD,1.9); antler(sd,HI,0.45); });
-  c.strokeStyle=WOOD2; c.lineWidth=1.5; c.beginPath(); c.moveTo(0,-12); c.quadraticCurveTo(0.6,-17,0,-24); c.stroke(); c.lineWidth=0.9; c.beginPath(); c.moveTo(0.3,-18); c.quadraticCurveTo(2.2,-20,2.6,-22.5); c.moveTo(-0.2,-20.5); c.quadraticCurveTo(-1.8,-22.5,-2,-24.6); c.stroke();   // a leader up the middle
-  [[-1,1],[1,-1],[-0.45,1],[0.45,-1]].forEach(([k,f],n)=>{ const ww=n<2?1.6:1.1; c.strokeStyle=n%2?WOOD2:WOOD; c.lineWidth=ww; c.beginPath(); c.moveTo(k*1.2,1); c.bezierCurveTo(k*4.5,-0.5,k*5.8,-4,k*(n<2?4.6:2.6),-8.5); c.stroke(); });   // root-claws gripping the skull from below
-  const BONE=mix('#3a342a','#e6dcc2',G), BONE2=mix('#1e1a14','#a89a7a',G);
-  const sk=c.createRadialGradient(-1.4,-8.6,0.4,0,-7,6); sk.addColorStop(0,mix('#4a4436','#fbf4e0',G)); sk.addColorStop(0.6,BONE); sk.addColorStop(1,BONE2); c.fillStyle=sk;   // the skull of the Hollow King
-  c.beginPath(); c.moveTo(-4.3,-6.5); c.bezierCurveTo(-4.6,-11.4,4.6,-11.4,4.3,-6.5); c.quadraticCurveTo(4.2,-4.2,2.8,-3.4); c.lineTo(2.6,-1.4); c.quadraticCurveTo(0,-0.2,-2.6,-1.4); c.lineTo(-2.8,-3.4); c.quadraticCurveTo(-4.2,-4.2,-4.3,-6.5); c.closePath(); c.fill();
-  c.strokeStyle='rgba(0,0,0,0.5)'; c.lineWidth=0.35; c.stroke();
-  c.strokeStyle='rgba(0,0,0,0.35)'; c.lineWidth=0.3; c.beginPath(); c.moveTo(-1,-10.6); c.lineTo(-0.4,-9); c.lineTo(-1.2,-8.2); c.stroke();   // a crack in the crown of the skull
-  [-1,1].forEach(sd=>{ c.fillStyle='#050403'; c.beginPath(); c.ellipse(sd*1.65,-6.4,1.25,1.05,sd*0.2,0,Math.PI*2); c.fill(); });   // the sockets, the light living in them
-  c.save(); c.globalCompositeOperation='lighter'; [-1,1].forEach(sd=>{ const eg=c.createRadialGradient(sd*1.65,-6.4,0,sd*1.65,-6.4,2.6); eg.addColorStop(0,`rgba(255,255,230,${0.9*glowA})`); eg.addColorStop(0.3,`rgba(${EYE},${0.85*glowA})`); eg.addColorStop(1,'rgba(0,0,0,0)'); c.fillStyle=eg; c.beginPath(); c.arc(sd*1.65,-6.4,2.6,0,Math.PI*2); c.fill(); }); c.restore();
-  c.fillStyle='#0a0806'; c.beginPath(); c.moveTo(0,-5.2); c.lineTo(-0.55,-3.9); c.lineTo(0.55,-3.9); c.closePath(); c.fill();   // the nose
-  c.fillStyle=mix('#4a4434','#efe6cc',G); for(let k=-2;k<=2;k++){ c.fillRect(k*0.9-0.35,-3.2,0.7,1.1); } c.strokeStyle='rgba(0,0,0,0.6)'; c.lineWidth=0.25; c.beginPath(); c.moveTo(-2.2,-2.6); c.lineTo(2.2,-2.6); c.stroke();   // teeth
-  c.strokeStyle=WOOD2; c.lineWidth=0.6; [[-1.65,-6.4,-3.6,-5],[1.65,-6.4,3.9,-4.4],[0.3,-2.2,1.2,0.6]].forEach(([x0,y0,x1,y1],n)=>{ c.beginPath(); c.moveTo(x0,y0); c.quadraticCurveTo((x0+x1)/2,(y0+y1)/2+(n?0.8:-0.8),x1,y1); c.stroke(); });   // roots grown out through the sockets and the jaw
-  const CR=c.createLinearGradient(0,-10.8,0,-8.2); CR.addColorStop(0,mix('#8ab89a','#f6d886',G)); CR.addColorStop(1,mix('#2e5a40','#9a6e20',G)); c.fillStyle=CR;   // his circlet, still on the brow: verdigris at first, gold once it heals
-  c.beginPath(); c.moveTo(-4.3,-8.4); c.lineTo(-4.3,-9.6); [-3,-1.5,0,1.5,3].forEach((x,k)=>{ c.lineTo(x-0.7,-9.9); c.lineTo(x,-9.9-(k%2?1.2:2)); c.lineTo(x+0.7,-9.9); }); c.lineTo(4.3,-9.6); c.lineTo(4.3,-8.4); c.quadraticCurveTo(0,-7.8,-4.3,-8.4); c.closePath(); c.fill();
-  c.strokeStyle='rgba(20,14,4,0.6)'; c.lineWidth=0.3; c.stroke(); c.fillStyle=mix('#1e4a30','#3aa86a',G); c.beginPath(); c.arc(0,-8.9,0.55,0,Math.PI*2); c.fill();
-  const leaf=(x,y,a,L,green)=>{ c.save(); c.translate(x,y); c.rotate(a); c.fillStyle=green?'#5aa03a':'#2a2016'; c.beginPath(); c.moveTo(0,0); c.quadraticCurveTo(L*0.5,-L*(green?0.45:0.2),L*(green?1:0.8),0); c.quadraticCurveTo(L*0.5,L*(green?0.45:0.2),0,0); c.fill(); if(green){ c.strokeStyle='rgba(190,230,140,0.7)'; c.lineWidth=0.25; c.beginPath(); c.moveTo(0,0); c.lineTo(L*0.85,0); c.stroke(); } c.restore(); };
-  const TIPS=[[-8.5,-22,-2.4],[8.5,-22,-0.7],[-7.8,-14.2,-2.9],[7.8,-14.2,-0.2],[-5.8,-21.5,-2],[5.8,-21.5,-1.1],[-11,-22.8,-2.6],[11,-22.8,-0.5],[0,-24,-1.57],[2.6,-22.5,-0.9],[-2,-24.6,-2.2]];
-  const nG=Math.round(G*TIPS.length), sw=Math.sin(tt*1.3)*0.12;
-  TIPS.forEach(([x,y,a],n)=>{ const green=n<nG; leaf(x,y,a+(n%2?sw:-sw),green?2.8:2,green); if(green && G>0.6 && n%3===0){ c.fillStyle='#fff6ee'; [0,1.25,2.5,3.75,5].forEach(b=>{ c.beginPath(); c.arc(x+Math.cos(a+b)*0.8,y+Math.sin(a+b)*0.8,0.55,0,Math.PI*2); c.fill(); }); c.fillStyle='#f0c040'; c.beginPath(); c.arc(x,y,0.4,0,Math.PI*2); c.fill(); } });   // leaves open, and blossom, as it heals; dead stubs until then
-  if(G<0.6){ c.strokeStyle=`rgba(80,90,50,${0.7*(1-G)})`; c.lineWidth=0.45; [[-8,-17],[6,-19],[-4,-21]].forEach(([x,y],n)=>{ const L=3+n+Math.sin(tt+n)*0.5; c.beginPath(); c.moveTo(x,y); c.quadraticCurveTo(x+0.6,y+L*0.5,x,y+L); c.stroke(); }); }   // grey moss hung in the dead antlers
-  c.save(); c.globalCompositeOperation='lighter'; for(let q=0;q<2+Math.round(G*3);q++){ const a=tt*(0.7+q*0.15)+q*1.7, x=Math.cos(a)*(7+q), y=-14+Math.sin(a)*5; const mg=c.createRadialGradient(x,y,0,x,y,1.6); mg.addColorStop(0,`rgba(${EYE},0.7)`); mg.addColorStop(1,'rgba(0,0,0,0)'); c.fillStyle=mg; c.beginPath(); c.arc(x,y,1.6,0,Math.PI*2); c.fill(); } c.restore();   // motes drifting through the antlers: spores at first, gold light healed
-  c.restore();
-  c.lineCap='butt'; c.restore(); };
+  shaft(c,r0,rl,G,tt,WOOD,WOOD2,HI);
+  c.save(); c.translate(e+1,0); c.rotate(Math.PI/2); c.scale(1.25,1.25); headL(c,G,tt,WOOD,WOOD2,HI,EYE); c.restore();
+  c.lineCap='butt'; c.restore(); }; }
 // every spell cast through it heals it a little
 { const _cs=castSpell; castSpell=function(){ const r=_cs.apply(this,arguments); try{ if(r && player.opts.equip.weapon==='staff_kingroot'){ const was=Math.floor(krGrowth()*10); CHOICE.krUses=(CHOICE.krUses||0)+1; const now=Math.floor(krGrowth()*10); if(now!==was){ delete player.opts._ck; if(krGrowth()>=1) logMsg('The Kingroot Staff is whole again: green to the tips, gold in the crown.','#e8d890'); else if(now%3===0) logMsg('The Kingroot Staff stirs in your hand. A little more of it is alive.','#c8d890'); } } }catch(e){} return r; }; }
 if(typeof itemStatLines==='function'){ const _isl2=itemStatLines; itemStatLines=function(id){ const L=_isl2.apply(this,arguments); try{ if(id==='staff_kingroot'){ const n=Math.min(KR_FULL,(CHOICE.krUses||0)); L.push(['Renewal', n>=KR_FULL?'whole again':n+' / '+KR_FULL+' spells cast']); } }catch(e){} return L; }; }
@@ -35798,11 +35808,11 @@ function drawSpider3D(X,Y,phi,ph,moving,o){ o=o||{}; const S=o.S||1, cf=Math.cos
     const crest=[]; for(let k=0;k<7;k++){ const x=10-k*6.5, top=k<2?pr(x,22.8+bob,0):pr(x,topAt(x,0)+0.6,0); crest.push(top); }   // flame running along the crest
     parts.push({d:pr(-12,40,0).d+20, f:()=>{ g.save(); g.globalCompositeOperation='lighter'; crest.forEach((q,k)=>{ const h=(5+3*Math.sin(t*7+k*1.7))*S*0.7; const gr=g.createLinearGradient(q.x,q.y,q.x,q.y-h); gr.addColorStop(0,'rgba(255,200,90,0.9)'); gr.addColorStop(1,'rgba(255,80,20,0)'); g.fillStyle=gr; g.beginPath(); g.moveTo(q.x-1.6*S,q.y); g.quadraticCurveTo(q.x+Math.sin(t*9+k)*1.5,q.y-h*0.6,q.x+Math.sin(t*6+k)*1.2,q.y-h); g.quadraticCurveTo(q.x+1*S,q.y-h*0.4,q.x+1.6*S,q.y); g.closePath(); g.fill(); }); g.restore(); }}); }
   // the saddle: a blanket draped over the waist in the rider's colour, a shaped leather seat with a raised pommel and cantle, girths that wrap round the carapace and the abdomen, and silk guy-lines down to the legs
-  if(o.saddle!==false){ const GR=o.gear||{}, mix=(a,b,t)=>{ const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), A=p(a), B=p(b); return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join(''); }, BL0=GR.blanket||'#6a2a34', LE0=GR.leather||'#5a3a1e', BL=mix(BL0,'#8a8070',0.5), LE=mix(LE0,'#7a7060',0.35), SILK='rgba(184,174,152,0.8)', UP=pr(-17.5,20,0).d>pr(-3,20,0).d+1.5?0.3:30;   // seen from behind, the great abdomen is nearer than the saddle and hides most of it
-    const topY=(x,z)=>{ const dz=z/11; return 26.4+bob-dz*dz*6.5-Math.max(0,(x+3)*(x+3)/90); };   // the waist, rounded across and a little along
+  if(o.saddle!==false){ const GR=o.gear||{}, mix=(a,b,t)=>{ const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), A=p(a), B=p(b); return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join(''); }, BL0=GR.blanket||'#6a2a34', LE0=GR.leather||'#5a3a1e', BL=mix(BL0,'#8a8070',0.5), LE=mix(LE0,'#7a7060',0.35), SILK='rgba(184,174,152,0.8)', SX=6, prS=(x,y,z)=>pr(x+SX,y,z), UP=pr(-17.5,20,0).d>prS(-3,20,0).d+1.5?0.3:30, DC=pr(6,16.5+bob,0).d;   // seen from behind, the great abdomen is nearer than the saddle and hides most of it
+    const topY=(x,z)=>{ const u=(x+SX-6)/12.5, v=z/10.5; return 16.9+bob+6.8*Math.sqrt(Math.max(0.05,1-u*u-v*v)); };   // the carapace's dome: the saddle sits forward on it, not over the waist
     { const N=14, rim=[]; for(let k=0;k<N;k++){ const t=k/N*Math.PI*2; rim.push([-3+Math.cos(t)*9.8, Math.sin(t)*10.8]); }   // a riding-web: silk netting spun over the waist, its hem hung with tassels dyed in the rider's colour
-      const at=(f,k)=>{ const t=k/N*Math.PI*2; return [-3+Math.cos(t)*9.8*f, Math.sin(t)*10.8*f]; }, P=([x,z],up=0.25)=>pr(x,topY(x,z)+up,z);
-      parts.push({d:pr(-3,20,0).d+UP-0.5, f:()=>{ g.lineCap='round';
+      const at=(f,k)=>{ const t=k/N*Math.PI*2; return [-3+Math.cos(t)*9.8*f, Math.sin(t)*10.8*f]; }, P=([x,z],up=0.25)=>prS(x,topY(x,z)+up,z);
+      parts.push({d:DC+0.6+(UP>1?30:0), f:()=>{ g.lineCap='round';
         g.fillStyle='rgba(170,160,140,0.16)'; g.beginPath(); rim.forEach((r,n)=>{ const q=P(r); n?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y); }); g.closePath(); g.fill();   // a faint sheen of silk between the strands
         g.strokeStyle='rgba(176,168,148,0.62)'; g.lineWidth=0.45*S; g.beginPath(); for(let k=0;k<N;k++){ const q0=P([-3,0]), q1=P(rim[k]); g.moveTo(q0.x,q0.y); g.lineTo(q1.x,q1.y); } g.stroke();   // the spokes
         [0.42,0.68,0.92].forEach((f,i)=>{ g.lineWidth=(i===2?0.7:0.42)*S; g.beginPath(); for(let k=0;k<=N;k++){ const q=P(at(f,k)); if(!k){ g.moveTo(q.x,q.y); continue; } const pq=P(at(f,k-1)), m=P(at(f*0.93,k-0.5)); g.quadraticCurveTo(m.x,m.y,q.x,q.y); } g.stroke(); });   // the spiral, sagging between spokes
@@ -35813,26 +35823,26 @@ function drawSpider3D(X,Y,phi,ph,moving,o){ o=o||{}; const S=o.S||1, cf=Math.cos
       const mid=ps[6]; parts.push({d:pr(cx,cy,sd*rz).d+0.8, f:()=>{ g.lineCap='round'; [-0.32,0,0.32].forEach((o,i)=>{ g.strokeStyle=i===1?'rgba(196,186,164,0.9)':'rgba(150,140,120,0.85)'; g.lineWidth=0.62*S; g.beginPath(); ps.forEach((q,n)=>{ const y=q.y+o*w*S+Math.sin(n*1.7+i)*0.15*S; n?g.lineTo(q.x,y):g.moveTo(q.x,y); }); g.stroke(); });
         const kg=g.createRadialGradient(mid.x-0.5*S,mid.y-0.6*S,0,mid.x,mid.y,1.7*S); kg.addColorStop(0,'#cfc4aa'); kg.addColorStop(1,'#7e7462'); g.fillStyle=kg; g.beginPath(); g.ellipse(mid.x,mid.y,1.5*S,1.2*S,0.4,0,Math.PI*2); g.fill();
         g.strokeStyle='rgba(120,110,95,0.6)'; g.lineWidth=0.3*S; g.beginPath(); g.moveTo(mid.x-1.1*S,mid.y-0.4*S); g.quadraticCurveTo(mid.x,mid.y+0.6*S,mid.x+1.1*S,mid.y-0.2*S); g.stroke(); }}); });
-    girth(1.5,17+bob,7.6,10.8,2.3); girth(-8.5,20.5+bob+breathe,11.8,12.8,2.5);
-    [[-1,9,-1],[1,9,-1],[-1,-5,1],[1,-5,1],[-1,3,0],[1,3,0]].forEach(([sd,x0,fb])=>{ const ax=-3+fb*-5.5, a=pr(ax,topY(ax,sd*9.5)-0.6,sd*9.8), b2=pr(x0,24+bob,sd*19);   // silk guy-lines from the saddle's corners down to where the legs join
+    girth(9.5,16.6+bob,6.6,10,2.1); girth(-0.5,16.6+bob,6.2,9.6,2.1);
+    [[-1,9,-1],[1,9,-1],[-1,-5,1],[1,-5,1],[-1,3,0],[1,3,0]].forEach(([sd,x0,fb])=>{ const ax=-3+fb*-5.5, a=prS(ax,topY(ax,sd*9.5)-0.6,sd*9.8), b2=pr(x0,24+bob,sd*19);   // silk guy-lines from the saddle's corners down to where the legs join
       parts.push({d:pr(x0,22,sd*15).d+0.6, f:()=>{ g.strokeStyle=SILK; g.lineWidth=0.9*S; g.beginPath(); g.moveTo(a.x,a.y); g.quadraticCurveTo((a.x+b2.x)/2,(a.y+b2.y)/2+2*S,b2.x,b2.y); g.stroke(); g.strokeStyle='rgba(184,174,152,0.3)'; g.lineWidth=0.4*S; g.beginPath(); g.moveTo(a.x,a.y); g.quadraticCurveTo((a.x+b2.x)/2+1*S,(a.y+b2.y)/2+3.5*S,b2.x,b2.y); g.stroke();
         g.fillStyle=SILK; g.beginPath(); g.ellipse(b2.x,b2.y,1.2*S,0.8*S,0,0,Math.PI*2); g.fill(); }}); });   // a knot of silk where each one is tied off
-    { const a=pr(5,topY(5,0)+1,0), b2=pr(13,22.6+bob,0); parts.push({d:pr(9,22,0).d+(UP>1?28:0.3), f:()=>{ g.strokeStyle=SILK; g.lineWidth=0.8*S; g.beginPath(); g.moveTo(a.x,a.y); g.quadraticCurveTo((a.x+b2.x)/2,(a.y+b2.y)/2+1.5*S,b2.x,b2.y); g.stroke(); g.fillStyle=tone(LE,0.1); g.beginPath(); g.arc(b2.x,b2.y,1.1*S,0,Math.PI*2); g.fill(); }}); }   // a breast-cord forward over the carapace to a leather toggle
+    { const a=prS(5,topY(5,0)+1,0), b2=pr(16.5,20+bob,0); parts.push({d:pr(13,22,0).d+(UP>1?28:0.3), f:()=>{ g.strokeStyle=SILK; g.lineWidth=0.8*S; g.beginPath(); g.moveTo(a.x,a.y); g.quadraticCurveTo((a.x+b2.x)/2,(a.y+b2.y)/2+1.5*S,b2.x,b2.y); g.stroke(); g.fillStyle=tone(LE,0.1); g.beginPath(); g.arc(b2.x,b2.y,1.1*S,0,Math.PI*2); g.fill(); }}); }   // a breast-cord forward over the carapace to a leather toggle
     const seatPts=[]; for(let k=0;k<=16;k++){ const t=k/16*Math.PI*2, x=-3+Math.cos(t)*(Math.cos(t)>0?7.2:6.2), z=Math.sin(t)*6.6*(1-0.25*Math.max(0,Math.cos(t))); seatPts.push([x,z]); }
-    parts.push({d:pr(-3,20,0).d+UP+0.5, f:()=>{ const P1=seatPts.map(([x,z])=>pr(x,topY(x,z)+1.4,z)), c0=pr(-3,topY(-3,0)+1.6,0), CH=tone(LE,-0.25);   // the seat: a shell of shed chitin, lacquered in the rider's colour, ridged, its rim bound in silk
+    parts.push({d:DC+0.7+(UP>1?30:0), f:()=>{ const P1=seatPts.map(([x,z])=>prS(x,topY(x,z)+1.4,z)), c0=prS(-3,topY(-3,0)+1.6,0), CH=tone(LE,-0.25);   // the seat: a shell of shed chitin, lacquered in the rider's colour, ridged, its rim bound in silk
         const gr=g.createRadialGradient(c0.x-2.4*S,c0.y-2*S,0,c0.x,c0.y,7.5*S); gr.addColorStop(0,tone(CH,0.3)); gr.addColorStop(0.3,tone(CH,0.1)); gr.addColorStop(0.75,CH); gr.addColorStop(1,tone(CH,-0.5)); g.fillStyle=gr; g.beginPath(); P1.forEach((q,n)=>n?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)); g.closePath(); g.fill(); g.strokeStyle=tone(CH,-0.6); g.lineWidth=0.7*S; g.stroke();
-        [-6.4,-3.6,-0.8,2].forEach((x,i)=>{ const zw=6.2*(1-0.18*Math.max(0,(x+3)/6)); const pts=[-1,-0.5,0,0.5,1].map(u=>pr(x+Math.abs(u)*0.9,topY(x,u*zw)+1.55,u*zw)); g.strokeStyle=tone(CH,-0.55); g.lineWidth=0.55*S; g.beginPath(); pts.forEach((q,n)=>n?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)); g.stroke(); g.strokeStyle=`rgba(255,255,255,${0.28-i*0.04})`; g.lineWidth=0.35*S; g.beginPath(); pts.forEach((q,n)=>n?g.lineTo(q.x,q.y-0.5*S):g.moveTo(q.x,q.y-0.5*S)); g.stroke(); });   // the ridges of the old segments
-        g.strokeStyle='rgba(220,210,190,0.22)'; g.lineWidth=0.6*S; g.beginPath(); const h0=pr(-6,topY(-6,-2.6)+1.7,-2.6), h1=pr(-1,topY(-1,-3.6)+1.7,-3.6); g.moveTo(h0.x,h0.y); g.quadraticCurveTo((h0.x+h1.x)/2,(h0.y+h1.y)/2-1*S,h1.x,h1.y); g.stroke();   // the gloss
+        [-6.4,-3.6,-0.8,2].forEach((x,i)=>{ const zw=6.2*(1-0.18*Math.max(0,(x+3)/6)); const pts=[-1,-0.5,0,0.5,1].map(u=>prS(x+Math.abs(u)*0.9,topY(x,u*zw)+1.55,u*zw)); g.strokeStyle=tone(CH,-0.55); g.lineWidth=0.55*S; g.beginPath(); pts.forEach((q,n)=>n?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)); g.stroke(); g.strokeStyle=`rgba(255,255,255,${0.28-i*0.04})`; g.lineWidth=0.35*S; g.beginPath(); pts.forEach((q,n)=>n?g.lineTo(q.x,q.y-0.5*S):g.moveTo(q.x,q.y-0.5*S)); g.stroke(); });   // the ridges of the old segments
+        g.strokeStyle='rgba(220,210,190,0.22)'; g.lineWidth=0.6*S; g.beginPath(); const h0=prS(-6,topY(-6,-2.6)+1.7,-2.6), h1=prS(-1,topY(-1,-3.6)+1.7,-3.6); g.moveTo(h0.x,h0.y); g.quadraticCurveTo((h0.x+h1.x)/2,(h0.y+h1.y)/2-1*S,h1.x,h1.y); g.stroke();   // the gloss
         { const dg=g.createLinearGradient(c0.x,c0.y-4*S,c0.x,c0.y+4*S); dg.addColorStop(0,'rgba(170,158,130,0.32)'); dg.addColorStop(1,'rgba(170,158,130,0.08)'); g.fillStyle=dg; g.beginPath(); P1.forEach((q,n)=>n?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)); g.closePath(); g.fill(); }   // a film of dust over the shell
         g.strokeStyle='rgba(176,166,144,0.75)'; g.lineWidth=0.45*S; g.beginPath(); P1.forEach((q,n)=>{ if(n%1) return; g.moveTo(q.x-0.5*S,q.y-0.6*S); g.lineTo(q.x+0.5*S,q.y+0.5*S); }); g.stroke();   // silk lashing round the rim
-        const fang=sd=>{ const a=pr(2.8,topY(2.8,sd*2.4)+1.4,sd*2.4), m=pr(5.6,topY(3,sd*2.6)+5.4,sd*2.8), t=pr(4.6,topY(3,sd*1.2)+7.6,sd*1.0); const gg=g.createLinearGradient(a.x,a.y,t.x,t.y); gg.addColorStop(0,'#c4b8a0'); gg.addColorStop(0.7,'#968a70'); gg.addColorStop(1,'#1e1418'); g.fillStyle=gg;   // a pair of grips rising in front, curved like fangs
+        const fang=sd=>{ const a=prS(2.8,topY(2.8,sd*2.4)+1.4,sd*2.4), m=prS(5.6,topY(3,sd*2.6)+5.4,sd*2.8), t=prS(4.6,topY(3,sd*1.2)+7.6,sd*1.0); const gg=g.createLinearGradient(a.x,a.y,t.x,t.y); gg.addColorStop(0,'#c4b8a0'); gg.addColorStop(0.7,'#968a70'); gg.addColorStop(1,'#1e1418'); g.fillStyle=gg;   // a pair of grips rising in front, curved like fangs
           g.beginPath(); g.moveTo(a.x-1.1*S,a.y); g.quadraticCurveTo(m.x-0.9*S,m.y,t.x,t.y); g.quadraticCurveTo(m.x+0.7*S,m.y+0.6*S,a.x+1.1*S,a.y); g.closePath(); g.fill(); g.strokeStyle='rgba(40,30,25,0.6)'; g.lineWidth=0.35*S; g.stroke();
           g.strokeStyle='rgba(176,166,144,0.8)'; g.lineWidth=0.4*S; for(let k=0;k<3;k++){ const y=a.y-(0.8+k*0.9)*S, x=a.x+(m.x-a.x)*(0.15+k*0.12); g.beginPath(); g.moveTo(x-0.9*S,y+0.3*S); g.lineTo(x+0.9*S,y-0.3*S); g.stroke(); } };   // silk-wrapped for the hand
-        const fs=[-1,1].sort((p,q)=>pr(3,24,p*2).d-pr(3,24,q*2).d); fs.forEach(fang);
-        [-4,-2,0,2,4].map(z=>({z,d:pr(-8.4,24,z).d})).sort((p,q)=>p.d-q.d).forEach(({z})=>{ const h=4.4-Math.abs(z)*0.45, a=pr(-8,topY(-8,z)+1.3,z), t=pr(-10.2,topY(-8,z)+1.3+h,z*1.25), w=0.75*S;   // a fan of chitin spines rising behind, in place of a cantle
+        const fs=[-1,1].sort((p,q)=>prS(3,24,p*2).d-prS(3,24,q*2).d); fs.forEach(fang);
+        [-4,-2,0,2,4].map(z=>({z,d:prS(-8.4,24,z).d})).sort((p,q)=>p.d-q.d).forEach(({z})=>{ const h=4.4-Math.abs(z)*0.45, a=prS(-8,topY(-8,z)+1.3,z), t=prS(-10.2,topY(-8,z)+1.3+h,z*1.25), w=0.75*S;   // a fan of chitin spines rising behind, in place of a cantle
           const gg=g.createLinearGradient(a.x,a.y,t.x,t.y); gg.addColorStop(0,tone(CH,-0.2)); gg.addColorStop(1,tone(CH,0.35)); g.fillStyle=gg; g.beginPath(); g.moveTo(a.x-w,a.y); g.quadraticCurveTo((a.x+t.x)/2-w*0.6,(a.y+t.y)/2,t.x,t.y); g.quadraticCurveTo((a.x+t.x)/2+w*0.6,(a.y+t.y)/2,a.x+w,a.y); g.closePath(); g.fill(); g.strokeStyle=tone(CH,-0.6); g.lineWidth=0.3*S; g.stroke(); });
       }}); }
-  const seat=pr(-3,28.5+bob,0); drawSpider3D.seat={x:seat.x,y:seat.y};
+  const seat=pr(3,25.8+bob,0); drawSpider3D.seat={x:seat.x,y:seat.y};
   parts.sort((a,b)=>a.d-b.d).forEach(p=>p.f()); }
 // once the Rot-Mother is dead the roots she held clenched let go: a hollow root climbs straight from the Heartroot to the Root Hollow, and back down
 { const HEART=Object.values(RCR).find(r=>r.cavern && r.q==='rc_se'), HOLLOW=RCR[rcId(0,0)];

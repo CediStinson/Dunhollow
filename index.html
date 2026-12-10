@@ -15453,7 +15453,7 @@ function resetMobs(){
     const s=MOB_SPAWNS[k]; if(s && s.chop){ m.chop=true; m.chopPh=s.chopPh||0; }
     if(m.dead && corpseGone(areaId,m)) m.gone=true; });
   const t0=tierOf(areaId);                              // further from home, tougher kin
-  mobs.forEach(m=>{ if(m.type==='dummy') return; const t=Math.max(t0,m.tier||0); m.tier=t; const hp=Math.round(m.maxHp*(1+(m.type==='barrowking'?0.2:TIER_HP)*(t-1)+(m.type==='barrowking'?0:LATE_HP*lateStep(t)))); m.maxHp=hp; if(!m.dead) m.hp=hp; });
+  mobs.forEach(m=>{ if(m.type==='dummy') return; const t=Math.max(t0,m.tier||0); m.tier=t; const hp=Math.round(m.maxHp*(1+(m.type==='barrowking'?0.2:TIER_HP)*(t-1)+(m.type==='barrowking'?0:LATE_HP*lateStep(t)))*(1+0.035*(typeof foeLift==='function'?foeLift(m):0))); m.maxHp=hp; if(!m.dead) m.hp=hp; });
   if(!(A.mobsGone && A.mobsGone())){                   // some foes come back after a while (an old corpse is marked gone; that is fine)
     const D=CHOICE.deadAt||{};
     mobs.forEach(m=>{ if(!m.dead || !RESPAWNS.has(m.name)) return; const k=areaId+':'+m.key, at=D[k];
@@ -17797,7 +17797,7 @@ function testGobTalk(slot){
           .filter(([,id,e])=>AREAS[id] && AREAS[id].entries && AREAS[id].entries[e]).map(([nm,id,e])=>({label:nm+(areaId===id?' (here)':''), off:areaId===id, fn:()=>{ closeDialog(); try{ CHOICE.riding=false; }catch(err){} switchArea(id,e); logMsg('Gratis pulls you sideways through a smell like old socks, and you are in '+nm.replace(' · the ',', the ')+'.','#c8e0a0'); try{ autosaveSoon(300); }catch(err){} }})),
         {label:'Never mind.', fn:()=>testGobTalk()}])},
       {label:'Make me a different level. (now '+playerLevel()+')', fn:()=>say('Gratis the Goblin',["“Levels! Gratis has levels in the sack too. How big do you want to be?”"],[
-        ...[1,10,20,30].map(L=>({label:'Level '+L+(L===playerLevel()?' (now)':''), off:L===playerLevel(), fn:()=>{ closeDialog(); xpMigrate(); CHOICE.xp=XP_AT[L]||0;
+        ...[1,10,20,30,40,50].map(L=>({label:'Level '+L+(L===playerLevel()?' (now)':''), off:L===playerLevel(), fn:()=>{ closeDialog(); xpMigrate(); CHOICE.xp=XP_AT[L]||0;
           const keep=Math.floor(L/5); if(perkList().length>keep) CHOICE.perks=perkList().slice(0,keep);   // going down takes back the perks you no longer have the levels for
           refreshPlayerHp(false); player.hp=player.maxHp; updateHud(); banner('Level '+L+'!','#f0dc80',1600); logMsg('Gratis rummages in his sack and hands you a level. You are level '+L+' now: '+player.maxHp+' health.'+(perksOwed()>0?' Pick your perks.':''),'#f0dc80'); autosaveSoon(200);
           if(perksOwed()>0) setTimeout(()=>{ try{ perkOffer(); }catch(e){} },900); }})),
@@ -19128,7 +19128,7 @@ const tierOf=area=>AREA_TIER[area]||(AREAS[area]&&AREAS[area].tier)||2;
 const TIER_HP=0.3, TIER_DMG=0.18;
 var LATE_HP=1.2, LATE_DMG=0.6, LATE_FROM=3;   // beyond danger level LATE_FROM, each level adds this much more again: the far places should frighten a geared hero too
 const lateStep=t=>((t||1)>LATE_FROM && areaId!=='barrow') ? 1 : 0;   // one step for the far places (the barrow's fight is built by hand)
-const tierDmg=f=> 1+(f&&f.type==='barrowking'?0.12:TIER_DMG)*(((f&&f.tier)||1)-1)+(f&&f.type==='barrowking'?0:LATE_DMG*lateStep(f&&f.tier));
+const tierDmg=f=> (1+(f&&f.type==='barrowking'?0.12:TIER_DMG)*(((f&&f.tier)||1)-1)+(f&&f.type==='barrowking'?0:LATE_DMG*lateStep(f&&f.tier)))*(1+0.025*(typeof foeLift==='function'?foeLift(f):0));
 
 // ════════════════════════════════════════════════════════════
 //  CINDER PASS and THE SUNKEN FORGE: west of the goblin warren, a volcanic valley
@@ -24788,16 +24788,27 @@ JOURNAL.push(['Beyond Your Level', ()=> !CHOICE.daring ? null : CHOICE.daring>=5
 // Levels go to 30. The journey (and the experience it pays) is the same as when they went to 14; it is only cut finer: LV_K converts a level now to the old scale.
 //   about level 7 when the valley is done, 12-14 after the danger-3 lands, 19 after the swamp, 23 after the Undercity, 28-30 only deep in the desert
 const LV_OLD=[0,0,120,400,850,1500,2400,3400,4600,6000,7600,9400,11500,14000,17000], LV_K=13/29, oldLv=n=>1+(n-1)*LV_K, newLv=o=>Math.round(1+(o-1)/LV_K);
-const LV_MAX=30, XP_AT=[0,0]; for(let n=2;n<=LV_MAX;n++){ const o=oldLv(n), k=Math.min(13,Math.floor(o)), f=o-k; XP_AT[n]=Math.round((LV_OLD[k]+(LV_OLD[k+1]-LV_OLD[k])*f)/10)*10; }
-const XP_AT_V1=XP_AT.slice(); for(let n=16;n<=LV_MAX;n++) XP_AT[n]=Math.round((XP_AT_V1[15]+(XP_AT_V1[n]-XP_AT_V1[15])*1.3)/10)*10;   // past 15 every level asks 30% more: the late regions carry you to 30 near the end, not halfway
+const LV_MAX=50, LV_OLDMAX=30, XP_AT=[0,0]; for(let n=2;n<=LV_OLDMAX;n++){ const o=oldLv(n), k=Math.min(13,Math.floor(o)), f=o-k; XP_AT[n]=Math.round((LV_OLD[k]+(LV_OLD[k+1]-LV_OLD[k])*f)/10)*10; }
+const XP_AT_V1=XP_AT.slice(); for(let n=16;n<=LV_OLDMAX;n++) XP_AT[n]=Math.round((XP_AT_V1[15]+(XP_AT_V1[n]-XP_AT_V1[15])*1.3)/10)*10;
+{ const st=XP_AT[LV_OLDMAX]-XP_AT[LV_OLDMAX-1]; for(let n=LV_OLDMAX+1;n<=LV_MAX;n++){ XP_AT[n]=Math.round((XP_AT[n-1]+st*Math.pow(1.03,n-LV_OLDMAX))/10)*10; XP_AT_V1[n]=XP_AT[n]; } }   // past 30 the road goes on to 50: each level a little dearer than the one before   // past 15 every level asks 30% more: the late regions carry you to 30 near the end, not halfway
 // a save from before the longer curve keeps its level (and how far into it it was): once, its experience is topped up to match
-function xpMigrate(){ if(CHOICE.xpCurve===2) return; const x=CHOICE.xp||0; let L=1; for(let k=2;k<=LV_MAX;k++) if(x>=XP_AT_V1[k]) L=k;
-  if(L>15){ const into=L<LV_MAX?(x-XP_AT_V1[L])/(XP_AT_V1[L+1]-XP_AT_V1[L]):0; CHOICE.xp=Math.round(XP_AT[L]+(L<LV_MAX?into*(XP_AT[L+1]-XP_AT[L]):0)); } CHOICE.xpCurve=2; }
+function xpMigrate(){ if(CHOICE.xpCurve===2) return; const x=CHOICE.xp||0; let L=1; for(let k=2;k<=LV_OLDMAX;k++) if(x>=XP_AT_V1[k]) L=k;
+  if(L>15){ const into=L<LV_OLDMAX?(x-XP_AT_V1[L])/(XP_AT_V1[L+1]-XP_AT_V1[L]):0; CHOICE.xp=Math.round(XP_AT[L]+(L<LV_OLDMAX?into*(XP_AT[L+1]-XP_AT[L]):0)); } CHOICE.xpCurve=2; }
 const playerLevel=()=>{ if(CHOICE.xpCurve!==2) xpMigrate(); const x=CHOICE.xp||0; let L=1; for(let k=2;k<=LV_MAX;k++) if(x>=XP_AT[k]) L=k; return L; };
 const xpInto=()=>{ const L=playerLevel(); return (CHOICE.xp||0)-XP_AT[L]; }, xpNeed=()=>{ const L=playerLevel(); return L>=LV_MAX?0:XP_AT[L+1]-XP_AT[L]; };
 const levelHp=()=>(playerLevel()-1)*3+(typeof perkHp==='function'?perkHp():0), levelDmgMult=()=>1+0.02*(playerLevel()-1);
 const tierBase=t=> t===2 ? 3 : 2*t;   /* the valley's second ring sits nearer the first: Lv 5, not 8, so the step out of Dunhollow is not a wall (kills there still pay what they did) */
-const foeLevel=f=>{ if(!f) return 1; const t=f.tier||tierOf(areaId)||1; return newLv(Math.min(15, tierBase(t) + ((f.boss||(f.opts&&f.opts.big)||['barrowking','sunqueen','brute','sandworm'].includes(f.type))?1:0) + (/^(Old |Greater |The )/.test(f.name||'')?1:0))); };
+// ── the world stretched to 50: every region keeps its own band of levels, so nothing late sits on the same level as something early. A foe lifted N levels above where its tier puts it
+//    is that much stronger (+3.5% health, +2.5% damage a level) and worth that much more experience
+const LV_BAND={ 'The Elvenwood':[5,10], 'Hollowmere':[12,12], 'The Scrublands':[13,13], 'The Foothills':[14,18], 'The Fen':[19,19], 'The Rootdeep':[20,24], 'Varrowdeep':[25,25], '~oldworkings':[28,28], 'The Undercity':[30,34], '~silkhollow':[34,34], '~rime':[30,30], 'The Desert':[35,40], 'The Wrack Coast':[41,41], 'Castle Vellmoor':[44,50] };
+const lvRegion=id=>{ if(!id) return null; if(/^ow_/.test(id)) return '~oldworkings'; if(/^sk_/.test(id)) return '~silkhollow'; if(/^fd_/.test(id)) return '~rime'; if(/^temple/.test(id)) return 'The Desert'; if(/^hollow(stair|roots|heart)$/.test(id)) return 'The Rootdeep'; if(/^ember(pass|forge)$/.test(id)) return 'The Undercity'; if(id==='barrow') return 'The Fen'; return (typeof regionOf==='function'?regionOf(id):REGION_OF[id])||null; };
+const LV_OLD_RANGE={};
+function lvOldRange(R){ if(R in LV_OLD_RANGE) return LV_OLD_RANGE[R]; let lo=1e9, hi=-1e9; for(const id of Object.keys(AREAS)){ if(lvRegion(id)!==R) continue; let foes=false; try{ const A=AREAS[id]; foes=!!(A.mobs && A.mobs().some(m=>m && m.hostile!==false && m.type!=='dummy')); }catch(e){} if(!foes) continue; const L=areaLv0(id); lo=Math.min(lo,L); hi=Math.max(hi,L); } return LV_OLD_RANGE[R]= lo<=hi ? [lo,hi] : null; }
+function lvRemap(id,L0){ try{ const R=lvRegion(id), B=R&&LV_BAND[R]; if(!B) return L0; const O=lvOldRange(R); if(!O) return L0; const [a,b]=O, [A,Bh]=B;
+    if(b>a){ const k=(Bh-A)/(b-a); return Math.round(Math.min(Bh+3, A+(L0-a)*k)); }
+    return Math.round(Math.min(Bh+3, (A+Bh)/2+Math.max(0,L0-a))); }catch(e){ return L0; } }
+const foeLevel=f=>lvRemap(areaId,foeLevel0(f)), foeLift=f=>{ try{ return f ? Math.max(0,foeLevel(f)-foeLevel0(f)) : 0; }catch(e){ return 0; } };
+const foeLevel0=f=>{ if(!f) return 1; const t=f.tier||tierOf(areaId)||1; return newLv(Math.min(15, tierBase(t) + ((f.boss||(f.opts&&f.opts.big)||['barrowking','sunqueen','brute','sandworm'].includes(f.type))?1:0) + (/^(Old |Greater |The )/.test(f.name||'')?1:0))); };
 // what each piece is worth
 const HEAVY=/mail|plate|scale|lamellar|chitin|cuirass|hauberk|helm|kettle|coif|bevor|gauntlet|keffiyeh|crown|obsidian/;
 function armourOf(id){ if(!id || !ITEMS[id]) return 0; const it=ITEMS[id], base=(typeof unWoven==='function'?unWoven(id):id), b=it.base||base, lvl=itemLevel(id), heavy=HEAVY.test(base)||HEAVY.test(b);
@@ -24815,7 +24826,7 @@ function armourOf(id){ if(!id || !ITEMS[id]) return 0; const it=ITEMS[id], base=
 const armourTotal=()=>{ const E=(player.opts&&player.opts.equip)||{}; return ['armor','head','hands','feet','offhand'].reduce((a,k)=>a+armourOf(E[k]),0); };
 const armourCut=()=>{ const a=armourTotal(); return a/(a+40); };
 // ── the level a piece is made for: its rarity sets the band, its strength (against the other pieces of that place and rarity) where in the band it sits ──
-const WEAR_BAND={1:[1,8],2:[5,14],3:[11,20],4:[18,27],5:[25,30]};
+const WEAR_BAND={1:[1,10],2:[5,18],3:[12,30],4:[22,44],5:[34,50]};   // stretched with the world to 50
 let WEAR_LV=null, WEAR_N=0;
 function wearPower(id){ const it=ITEMS[id]; if(!it) return 0; const st=ITEM_STATS[id]||{}, W=WEAPONS[id];
   let p=(armourOf(id)||0) + (GEAR_HP[id]||st.hp||0) + 2*(st.ap||0) + 2*(st.magic||0) + 2*(st.agi||0);
@@ -24830,7 +24841,7 @@ function wearLevel(id){ if(!id || !ITEMS[id]) return 0; const b=(typeof unWoven=
     for(const g in groups){ const L=groups[g].sort((x,y)=>x[1]-y[1]), [lo,hi]=WEAR_BAND[+g.split(':')[1]]||[1,30];
       L.forEach(([k,pw],n)=>{ let rank=n; while(rank>0 && L[rank-1][1]===pw) rank--;   // equal strength, equal level
         WEAR_LV[k]=L.length<2 ? Math.round((lo+hi)/2) : Math.round(lo+(hi-lo)*rank/(L.length-1)); }); } }
-  const v=WEAR_LV[b]; if(!v) return 0; return Math.min(30, v+(b!==id?2:0)); }   // a piece Gorm has re-worked sits a little higher
+  const v=WEAR_LV[b]; if(!v) return 0; return Math.min(LV_MAX, v+(b!==id?2:0)); }   // a piece Gorm has re-worked sits a little higher
 function weaponDmg(id){ const W=WEAPONS[id]||WEAPONS.fists||{dmg:4}; if(!id || (ITEMS[id] && /staff/.test(id))) return W.dmg; return Math.round(W.dmg*(1+0.12*(itemLevel(id)-1))); }
 // what you deal, and what you take
 // ── the order of the lands: the valley and the city first (danger 1-3), then the swamp (4), then the Undercity under Hollowmere (5),
@@ -33381,7 +33392,7 @@ const QUEST_AT={ 'Bandits at the Farm':'farm', 'The Sealed Letter':'road', 'Wolv
   'The Lost Shift':'ow_7_6', 'The Rot Below':'rc_4_4', 'The Stitched Man':'graveyard', 'Blade Dance':'clearing', "The Rat King's Ledger":'uc_1_2', 'The Deepest Seam':'vm_low',
   "The Mother's Seed":'rc_4_4', 'The Cinderveil':'scrubland', 'A Strider of Your Own':16, 'The Packling':16, 'The Hushling':'crater' };
 const QUEST_NOLV=new Set(['The Bard\'s Song','Barnabas on the Roof','A Flower for Maren','Nim','Matters of the Heart','Sword Techniques','Beyond Your Level',"Vesna's Tallies",'Board Work','A Wolf of Your Own','Buried Things','The Favour of Sylvhaven','Nitch\'s Shears','Ink for Bulga']);
-const areaLv=id=>newLv(tierBase(tierOf(id)||1));
+const areaLv0=id=>newLv(tierBase(tierOf(id)||1)), areaLv=id=>lvRemap(id,areaLv0(id));
 // how much stronger than one foe you should be: a crowd, a camp or a boss asks for more
 const QUEST_PLUS={ "Hobb's Wheel":3, "Mara Blackthorn's Camp":1, 'Wolves in the Wolfwood':1, "Snagtooth's Warren":4, 'Old Brumm':4, 'The Drowned Barrow':3, 'The Rat King':3, "The Buried King's Vault":5,
   'The Hunger in the Heartwood':4, 'The Temple of the Hollow Sun':4, 'The Valley Seal':4, 'The Deepest Seam':3, 'The Rot Below':3, "The Mother's Seed":3, 'The Sunken Forge':3, 'The Heart of the Cave':2, 'The Last Lamplighter':3,

@@ -31318,42 +31318,94 @@ BEASTS.unshift({ k:'sporeling', is:f=>f.type==='sporeling', name:'Sporelings', k
   { k:'capbrute', is:f=>f.type==='capbrute', name:'Cap-Brutes', kind:'Mushroom men · the Rootdeep', how:'Slow, heavy swings of a fungus fist; one feints high.', res:'Thick and soft: blows sink in.', aff:'Every hit a cloud of spores: often poisons, sometimes weakens.' },
   { k:'briarling', is:f=>f.type==='briarling', name:'Briarlings', kind:'Hounds of thorn-vine · the Rootdeep', how:'Quick snaps from either side and a leap from above.', res:'Vine and thorn: nothing to bleed.', aff:'Their thorns open wounds that keep bleeding.' });
 ['Sporeling','Sporeling ','Cap-Brute','Cap-Brute ','Briarling','Briarling '].forEach(n=>RESPAWNS.add(n));
-const SPORE_CAPS=[['#8a5a3a','#d8b090'],['#6a4a7a','#c8a8e0'],['#4a7a6a','#a8e0d0']];
+const SPORE_CAPS=[['#5e3e28','#2a1c14','170,200,90'],['#4a3450','#22182a','190,140,220'],['#34483e','#18241e','140,210,170']];
+// a torn, drooping cap: a domed top and a ragged rim, sagging lower at the edges, notched where it has split
+function rotCap(c,cx,cy,w,h,seed,sag){ const N=22, pts=[]; for(let q=0;q<=N;q++){ const a=q/N, xx=cx-w+a*2*w, edge=Math.abs(a-0.5)*2, rnd=Math.sin(seed*13.7+q*5.3)*0.5+Math.sin(seed*3.1+q*11.9)*0.5, notch=(Math.sin(seed*7+q*2.7)>0.72)?h*0.22:0;
+    pts.push([xx, cy+edge*edge*sag+rnd*h*0.08-notch]); }
+  c.beginPath(); c.moveTo(pts[0][0],pts[0][1]); c.bezierCurveTo(cx-w*1.02,cy-h*0.7,cx-w*0.55,cy-h*1.02,cx,cy-h); c.bezierCurveTo(cx+w*0.55,cy-h*1.02,cx+w*1.02,cy-h*0.7,pts[N][0],pts[N][1]);
+  for(let q=N-1;q>=0;q--) c.lineTo(pts[q][0],pts[q][1]); c.closePath(); return pts; }
+const fungusDots=(c,cx,cy,w,h,seed,n,col)=>{ for(let q=0;q<n;q++){ const a=((Math.sin(seed*9.1+q*4.7)+1)/2)*1.6-0.8, b=(Math.sin(seed*2.3+q*7.9)+1)/2, px=cx+a*w*0.9, py=cy-h*(0.25+b*0.65)*(1-Math.abs(a)*0.45), r=1+((q*7+seed)%3)*0.7;   // pustules: a wet bead with a dark pore
+    if(q%3===2){ c.strokeStyle=col; c.lineWidth=0.7; c.beginPath(); c.ellipse(px,py,r*1.3,r*0.8,0.3,0,Math.PI*2); c.stroke(); continue; }   /* one burst open, a crusted ring */
+    c.fillStyle='rgba(0,0,0,0.25)'; c.beginPath(); c.ellipse(px,py+r*0.4,r*1.2,r*0.7,0,0,Math.PI*2); c.fill(); c.fillStyle=col; c.beginPath(); c.ellipse(px,py,r*1.1,r*0.75,0.3,0,Math.PI*2); c.fill(); c.fillStyle='rgba(255,250,220,0.35)'; c.beginPath(); c.arc(px-r*0.35,py-r*0.25,r*0.3,0,Math.PI*2); c.fill(); } };
+const bracket=(c,x,y,r,col,flip)=>{ c.fillStyle=col; c.beginPath(); c.moveTo(x,y); c.quadraticCurveTo(x+flip*r*1.4,y-r*0.5,x+flip*r*1.6,y+r*0.15); c.quadraticCurveTo(x+flip*r*0.8,y+r*0.45,x,y+r*0.35); c.closePath(); c.fill();
+  c.strokeStyle='rgba(0,0,0,0.3)'; c.lineWidth=0.6; c.beginPath(); c.moveTo(x,y+r*0.12); c.quadraticCurveTo(x+flip*r*0.9,y-r*0.05,x+flip*r*1.35,y+r*0.12); c.stroke(); };   // a shelf fungus growing out of it
 const sporeDormant=e=>!e.dead && !(combat.active && (combat.foe===e || cheb(tileOf(e),tileOf(player))<=3)) && cheb(tileOf(e),tileOf(player))>2;
-function drawSporeling(x,B,e,pose){ const fade=e.dead?Math.max(0,1-(e.fallT||0)/0.7):1; if(fade<=0) return; const v=(e.opts&&e.opts.v)||0, C=SPORE_CAPS[v%3], t=gt*5+(e.id||0);
+function drawSporeling(x,B,e,pose){ const fade=e.dead?Math.max(0,1-(e.fallT||0)/0.7):1; if(fade<=0) return; const v=(e.opts&&e.opts.v)||0, C=SPORE_CAPS[v%3], t=gt*5+(e.id||0), sd0=(e.id||0)%7+v*3;
   g.save(); g.globalAlpha*=fade;
-  if(sporeDormant(e)){ const q=x, y=B; g.fillStyle='rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(q,y+1,12,4,0,0,Math.PI*2); g.fill();   // asleep: a squat cap on the floor, like any other
-    g.fillStyle='#d8d0bc'; g.fillRect(q-3,y-10,6,10); const cg=g.createRadialGradient(q-4,y-14,1,q,y-11,13); cg.addColorStop(0,tone(C[0],0.35)); cg.addColorStop(1,tone(C[0],-0.25)); g.fillStyle=cg; g.beginPath(); g.ellipse(q,y-11,13,7,0,Math.PI,0); g.quadraticCurveTo(q,y-8,q-13,y-11); g.fill();
-    g.fillStyle='rgba(255,250,235,0.5)'; [[-5,-14],[3,-15],[7,-12]].forEach(([dx,dy])=>{ g.beginPath(); g.arc(q+dx,y+dy,1.2,0,Math.PI*2); g.fill(); }); g.restore(); return; }
-  const k=pose&&pose.kind==='raise'?Math.min(1,pose.t):0, sk=pose&&pose.kind==='strike'?Math.min(1,pose.t):0, hop=e.moving?Math.abs(Math.sin(t*2))*4:0, fl=(e.dir===5||e.dir===6||e.dir===7)?-1:1, y=B-hop;
-  g.fillStyle='rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(x,B+1,16,5,0,0,Math.PI*2); g.fill();
-  g.strokeStyle='#bcb29a'; g.lineWidth=3.4; g.lineCap='round'; [-1,1].forEach(sd=>{ g.beginPath(); g.moveTo(x+sd*4,y-12); g.lineTo(x+sd*6,y); g.stroke(); });   // stubby legs
-  const bg=g.createLinearGradient(x-8,0,x+8,0); bg.addColorStop(0,'#ece4d0'); bg.addColorStop(1,'#a8a08a'); g.fillStyle=bg; g.beginPath(); g.moveTo(x-8,y-10); g.quadraticCurveTo(x-10,y-26,x-6,y-36); g.lineTo(x+6,y-36); g.quadraticCurveTo(x+10,y-26,x+8,y-10); g.closePath(); g.fill();   // the stalk body
-  g.strokeStyle='#cfc6ae'; g.lineWidth=3; [-1,1].forEach(sd=>{ const reach=(sd===fl)?sk*10:0, up=k*8; g.beginPath(); g.moveTo(x+sd*7,y-28); g.quadraticCurveTo(x+sd*13,y-24-up,x+sd*(12+reach),y-16-up); g.stroke(); });   // little arms
-  const cy=y-38-k*3, cg=g.createRadialGradient(x-6,cy-8,1,x,cy-3,22); cg.addColorStop(0,tone(C[0],0.4)); cg.addColorStop(1,tone(C[0],-0.3)); g.fillStyle=cg;
-  g.beginPath(); g.moveTo(x-20,cy); g.quadraticCurveTo(x-18,cy-18,x,cy-20); g.quadraticCurveTo(x+18,cy-18,x+20,cy); g.quadraticCurveTo(x,cy+5,x-20,cy); g.closePath(); g.fill();   // the cap
-  g.fillStyle=C[1]; g.beginPath(); g.ellipse(x,cy+1,16,3.4,0,0,Math.PI*2); g.fill();   // gills under it
-  g.fillStyle='rgba(255,250,235,0.55)'; [[-9,-9],[2,-14],[10,-8],[-2,-6]].forEach(([dx,dy])=>{ g.beginPath(); g.arc(x+dx,cy+dy,1.8,0,Math.PI*2); g.fill(); });
-  if(e.dir!==3 && e.dir!==4 && e.dir!==5){ g.save(); g.globalCompositeOperation='lighter'; [[-3.6],[3.6]].forEach(([dx])=>{ g.fillStyle='rgba(220,240,140,0.9)'; g.beginPath(); g.arc(x+dx+fl*1.5,cy+5,1.4,0,Math.PI*2); g.fill(); glow(x+dx+fl*1.5,cy+5,4,3,'200,230,120',0.4); }); g.restore(); }   // eyes in the shade of the cap
+  if(sporeDormant(e)){ const q=x, y=B; g.fillStyle='rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(q,y+1,13,4,0,0,Math.PI*2); g.fill();   // asleep: a squat, rotten cap on the floor, like any other
+    g.strokeStyle='rgba(200,190,160,0.35)'; g.lineWidth=0.7; [-1,1].forEach(s=>{ g.beginPath(); g.moveTo(q+s*2,y-1); g.quadraticCurveTo(q+s*8,y+1,q+s*13,y); g.stroke(); });
+    const sg=g.createLinearGradient(q-3,0,q+3,0); sg.addColorStop(0,'#a89e84'); sg.addColorStop(1,'#5e5644'); g.fillStyle=sg; g.beginPath(); g.moveTo(q-3.5,y); g.quadraticCurveTo(q-4.5,y-6,q-2.5,y-11); g.lineTo(q+3,y-11); g.quadraticCurveTo(q+4,y-5,q+4,y); g.closePath(); g.fill();
+    const cg=g.createRadialGradient(q-4,y-15,1,q,y-11,14); cg.addColorStop(0,tone(C[0],0.25)); cg.addColorStop(1,tone(C[0],-0.4)); g.fillStyle=cg; rotCap(g,q,y-9,13,8,sd0,3); g.fill();
+    fungusDots(g,q,y-9,13,8,sd0,4,'rgba(150,120,90,0.7)'); g.restore(); return; }
+  const k=pose&&pose.kind==='raise'?Math.min(1,pose.t):0, sk=pose&&pose.kind==='strike'?Math.min(1,pose.t):0, hop=e.moving?Math.abs(Math.sin(t*2))*3:0, fl=(e.dir===5||e.dir===6||e.dir===7)?-1:1, y=B-hop, back=(e.dir===3||e.dir===4||e.dir===5), lean=Math.sin(t*0.4)*1.2;
+  g.fillStyle='rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(x,B+1,17,5,0,0,Math.PI*2); g.fill();
+  g.strokeStyle='rgba(190,180,150,0.3)'; g.lineWidth=0.8; for(let q=0;q<5;q++){ const a=(q/4-0.5)*2.6; g.beginPath(); g.moveTo(x+Math.sin(a)*4,B); g.quadraticCurveTo(x+Math.sin(a)*12,B+2,x+Math.sin(a)*18,B+Math.cos(a)*2); g.stroke(); }   // mycelium threads it trails
+  [-1,1].forEach(s=>{ g.strokeStyle='#857a62'; g.lineWidth=3.4; g.lineCap='round'; const fx=x+s*7+(e.moving?Math.sin(t*2+s)*2:0); g.beginPath(); g.moveTo(x+s*4,y-12); g.quadraticCurveTo(x+s*7,y-6,fx,y); g.stroke();   // bowed root legs, toes splayed like claws
+    g.lineWidth=1.3; g.strokeStyle='#6a604c'; [-1,0,1].forEach(o=>{ g.beginPath(); g.moveTo(fx,y); g.lineTo(fx+s*3+o*2.4,y+1.4); g.stroke(); }); });
+  const bx=x+lean, bg=g.createLinearGradient(bx-9,0,bx+9,0); bg.addColorStop(0,'#c4b89c'); bg.addColorStop(0.55,'#968a70'); bg.addColorStop(1,'#5a5040'); g.fillStyle=bg;   // a hunched stalk of grey flesh
+  g.beginPath(); g.moveTo(bx-8,y-10); g.bezierCurveTo(bx-12,y-20,bx-9,y-30,bx-7,y-36); g.lineTo(bx+6,y-36); g.bezierCurveTo(bx+11,y-28,bx+11,y-18,bx+8,y-10); g.quadraticCurveTo(bx,y-7,bx-8,y-10); g.closePath(); g.fill();
+  g.strokeStyle='rgba(60,48,36,0.45)'; g.lineWidth=0.7; for(let q=-2;q<=2;q++){ g.beginPath(); g.moveTo(bx+q*3,y-11); g.bezierCurveTo(bx+q*3.6+Math.sin(q)*2,y-20,bx+q*2.4,y-28,bx+q*2.6,y-35); g.stroke(); }   // stringy fibres
+  g.fillStyle='rgba(70,90,40,0.45)'; g.beginPath(); g.ellipse(bx-4,y-16,3.5,2.4,0.4,0,Math.PI*2); g.fill(); g.fillStyle='rgba(40,30,22,0.5)'; g.beginPath(); g.ellipse(bx+5,y-24,2.2,3,0,0,Math.PI*2); g.fill();   // mould and a rotten bruise
+  bracket(g,bx+(back?-7:8),y-20,4.5,tone(C[0],-0.1),back?-1:1);
+  if(!back){ const mo=1.5+sk*3+k*1.5;   // the face is a split down the stalk, ragged teeth either side, a string of slime hanging out
+    g.fillStyle='#140a06'; g.beginPath(); g.moveTo(bx+fl*1.2,y-31); g.quadraticCurveTo(bx+fl*1.2-mo,y-24,bx+fl*1.2,y-15); g.quadraticCurveTo(bx+fl*1.2+mo,y-24,bx+fl*1.2,y-31); g.closePath(); g.fill();
+    g.fillStyle='#d8ccaa'; for(let q=0;q<5;q++){ const yy=y-29+q*3; [-1,1].forEach(s=>{ g.beginPath(); g.moveTo(bx+fl*1.2+s*mo*0.8,yy); g.lineTo(bx+fl*1.2+s*(mo*0.8-1.6),yy+1); g.lineTo(bx+fl*1.2+s*mo*0.8,yy+2); g.closePath(); g.fill(); }); }
+    g.strokeStyle='rgba(200,210,140,0.45)'; g.lineWidth=0.8; const dr=4+((t*0.6)%1)*5; g.beginPath(); g.moveTo(bx+fl*1.2,y-15); g.lineTo(bx+fl*1.2,y-15+dr); g.stroke(); }
+  [-1,1].forEach(s=>{ const reach=(s===fl)?sk*13:0, up=k*10, ax=bx+s*7, ex=bx+s*(13+reach), ey=y-14-up+Math.sin(t*0.7+s)*1.2;   // long thin arms, three hooked fingers of fungus
+    g.strokeStyle='#9a8e74'; g.lineWidth=2.6; g.lineCap='round'; g.beginPath(); g.moveTo(ax,y-28); g.quadraticCurveTo(bx+s*15,y-26-up,ex,ey); g.stroke();
+    g.strokeStyle='#7a6e58'; g.lineWidth=1.2; [-1,0,1].forEach(o=>{ g.beginPath(); g.moveTo(ex,ey); g.quadraticCurveTo(ex+s*2.5,ey+2+o,ex+s*(2+o*0.6),ey+5+o*1.2); g.stroke(); }); });
+  const cy=y-37-k*3, cg=g.createRadialGradient(bx-7,cy-12,1,bx,cy-4,24); cg.addColorStop(0,tone(C[0],0.22)); cg.addColorStop(0.6,C[0]); cg.addColorStop(1,tone(C[0],-0.45)); g.fillStyle=cg;
+  const rim=rotCap(g,bx,cy,21,19,sd0,6); g.fill(); g.strokeStyle='rgba(15,8,5,0.5)'; g.lineWidth=0.8; g.stroke();
+  g.strokeStyle='rgba(20,12,8,0.35)'; g.lineWidth=0.9; for(let q=0;q<3;q++){ const a=-0.7+q*0.7; g.beginPath(); g.moveTo(bx+a*6,cy-16); g.quadraticCurveTo(bx+a*12,cy-9,bx+a*17,cy-1); g.stroke(); }   // splits in the skin of the cap
+  g.fillStyle='rgba(225,215,170,0.15)'; g.beginPath(); g.ellipse(bx-7,cy-12,6,3,-0.4,0,Math.PI*2); g.fill();   // a wet sheen
+  fungusDots(g,bx,cy,21,19,sd0,6,'rgba(150,120,90,0.85)');
+  g.fillStyle=C[1]; g.beginPath(); g.moveTo(rim[2][0],rim[2][1]); g.quadraticCurveTo(bx,cy+6,rim[20][0],rim[20][1]); g.quadraticCurveTo(bx,cy+1,rim[2][0],rim[2][1]); g.fill();   // dark gills under the rim
+  g.strokeStyle='rgba(0,0,0,0.4)'; g.lineWidth=0.5; for(let q=-6;q<=6;q++){ g.beginPath(); g.moveTo(bx,cy+2); g.lineTo(bx+q*2.6,cy+3.5); g.stroke(); }
+  g.strokeStyle='rgba(205,195,160,0.4)'; g.lineWidth=0.7; [3,8,14,19].forEach((q,n)=>{ const [rx,ry]=rim[q], L=4+((n*5+sd0)%4)*2+Math.sin(t*0.5+n)*1.2; g.beginPath(); g.moveTo(rx,ry); g.quadraticCurveTo(rx+Math.sin(t*0.4+n)*1.5,ry+L*0.6,rx,ry+L); g.stroke(); });   // threads of slime hanging off the cap
+  if(!back){ g.save(); [[-5,cy+5,1.5],[4,cy+4,1.2],[0,cy+8,0.9]].forEach(([dx,yy,r])=>{ g.fillStyle='rgba(10,6,4,0.85)'; g.beginPath(); g.ellipse(bx+dx+fl*1.5,yy,r*2,r*1.6,0,0,Math.PI*2); g.fill(); });   // sunken eye pits under the cap, a mean pinprick in each
+    g.globalCompositeOperation='lighter'; [[-5,cy+5,1.5],[4,cy+4,1.2],[0,cy+8,0.9]].forEach(([dx,yy,r])=>{ g.fillStyle=`rgba(${C[2]},0.95)`; g.beginPath(); g.arc(bx+dx+fl*1.5,yy,r*0.6,0,Math.PI*2); g.fill(); glow(bx+dx+fl*1.5,yy,4,3,C[2],0.35); }); g.restore(); }
+  g.save(); g.globalCompositeOperation='lighter'; for(let q=0;q<3;q++){ const ph=(t*0.12+q/3)%1; g.fillStyle=`rgba(${C[2]},${0.4*Math.sin(ph*Math.PI)})`; g.beginPath(); g.arc(bx+Math.sin(t*0.3+q*2)*14,cy+4+ph*24,1.1,0,Math.PI*2); g.fill(); } g.restore();   // spores sifting down
   g.restore(); }
-function drawCapbrute(x,B,e,pose){ const fade=e.dead?Math.max(0,1-(e.fallT||0)/1.0):1; if(fade<=0) return; const S=(e.opts&&e.opts.big)?1.35:1, t=gt*2+(e.id||0);
-  const k=pose&&pose.kind==='raise'?Math.min(1,pose.t):0, sk=pose&&pose.kind==='strike'?Math.min(1,pose.t):0, sw=e.moving?Math.sin(gt*6):0, fl=(e.dir===5||e.dir===6||e.dir===7)?-1:1;
+function drawCapbrute(x,B,e,pose){ const fade=e.dead?Math.max(0,1-(e.fallT||0)/1.0):1; if(fade<=0) return; const S=(e.opts&&e.opts.big)?1.35:1, t=gt*2+(e.id||0), sd0=(e.id||0)%5+2;
+  const k=pose&&pose.kind==='raise'?Math.min(1,pose.t):0, sk=pose&&pose.kind==='strike'?Math.min(1,pose.t):0, sw=e.moving?Math.sin(gt*6):0, fl=(e.dir===5||e.dir===6||e.dir===7)?-1:1, back=(e.dir===3||e.dir===4||e.dir===5), heave=Math.sin(t*0.9)*1.5;
   g.save(); g.globalAlpha*=fade; g.translate(x,B); g.scale(S,S);
-  g.fillStyle='rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(0,2,34,10,0,0,Math.PI*2); g.fill();
-  g.fillStyle='#8a8070'; [-1,1].forEach(sd=>{ g.beginPath(); g.ellipse(sd*11+sd*sw*2,-10,8,12,0,0,Math.PI*2); g.fill(); });   // root-feet
-  const bg=g.createLinearGradient(-22,0,22,0); bg.addColorStop(0,'#e0d6be'); bg.addColorStop(0.6,'#b8ae96'); bg.addColorStop(1,'#7a7262'); g.fillStyle=bg;
-  g.beginPath(); g.moveTo(-18,-14); g.bezierCurveTo(-26,-50,-20,-80,-14,-96); g.lineTo(14,-96); g.bezierCurveTo(20,-80,26,-50,18,-14); g.quadraticCurveTo(0,-8,-18,-14); g.closePath(); g.fill();   // a thick stalk body
-  g.strokeStyle='rgba(90,80,64,0.45)'; g.lineWidth=1; for(let q=-2;q<=2;q++){ g.beginPath(); g.moveTo(q*6,-16); g.quadraticCurveTo(q*7,-56,q*5,-94); g.stroke(); }
-  g.fillStyle='rgba(120,150,70,0.5)'; [[-12,-40,5],[10,-60,4],[-6,-74,3]].forEach(([a,b,r])=>{ g.beginPath(); g.ellipse(a,b,r,r*0.7,0,0,Math.PI*2); g.fill(); });   // mould patches
-  [-1,1].forEach(sd=>{ const lash=(sd===fl)?sk*26:0, lift=k*30*(sd===fl?1:0.3);   // arms of knotted fungus, the striking one a club
-    g.strokeStyle='#c8bea6'; g.lineWidth=9; g.lineCap='round'; g.beginPath(); g.moveTo(sd*16,-78); g.quadraticCurveTo(sd*34,-66-lift,sd*(30+lash),-40-lift); g.stroke();
-    g.fillStyle='#b0a690'; g.beginPath(); g.ellipse(sd*(30+lash),-38-lift,9,11,0,0,Math.PI*2); g.fill(); g.strokeStyle='rgba(70,60,50,0.5)'; g.lineWidth=1; g.stroke(); });
-  const cy=-100-k*4; const cg=g.createRadialGradient(-14,cy-18,2,0,cy-8,52); cg.addColorStop(0,'#c86a48'); cg.addColorStop(0.6,'#8a3a2a'); cg.addColorStop(1,'#4a1e16'); g.fillStyle=cg;
-  g.beginPath(); g.moveTo(-50,cy+4); g.quadraticCurveTo(-46,cy-34,0,cy-40); g.quadraticCurveTo(46,cy-34,50,cy+4); g.quadraticCurveTo(0,cy+14,-50,cy+4); g.closePath(); g.fill();   // the great cap, red as a toadstool
-  g.fillStyle='#e8d4b0'; g.beginPath(); g.ellipse(0,cy+6,42,7,0,0,Math.PI*2); g.fill(); g.strokeStyle='rgba(120,90,60,0.4)'; g.lineWidth=0.8; for(let q=-7;q<=7;q++){ g.beginPath(); g.moveTo(0,cy+5); g.lineTo(q*5.6,cy+7+Math.abs(q)*0.4); g.stroke(); }
-  g.fillStyle='rgba(255,248,230,0.85)'; [[-26,-16,4],[-8,-28,5],[14,-24,4],[30,-10,3.5],[2,-12,3],[-36,-4,2.6]].forEach(([dx,dy,r])=>{ g.beginPath(); g.ellipse(dx,cy+dy,r,r*0.7,0,0,Math.PI*2); g.fill(); });
-  if(e.dir!==3 && e.dir!==4 && e.dir!==5){ g.save(); g.globalCompositeOperation='lighter'; [-7,7].forEach(dx=>{ g.fillStyle='rgba(230,240,150,0.95)'; g.beginPath(); g.arc(dx+fl*3,cy+16,2.2,0,Math.PI*2); g.fill(); glow(dx+fl*3,cy+16,7,5,'210,230,120',0.45); }); g.restore(); }
-  g.save(); g.globalCompositeOperation='lighter'; for(let q=0;q<5;q++){ const ph=(t*0.3+q/5)%1; g.fillStyle=`rgba(210,200,120,${0.5*Math.sin(ph*Math.PI)})`; g.beginPath(); g.arc(Math.sin(t+q*2)*30,cy+10+ph*50,1.6,0,Math.PI*2); g.fill(); } g.restore();   // spores sifting down from the gills
+  g.fillStyle='rgba(0,0,0,0.4)'; g.beginPath(); g.ellipse(0,2,36,10,0,0,Math.PI*2); g.fill();
+  g.strokeStyle='rgba(190,180,150,0.3)'; g.lineWidth=1; for(let q=0;q<9;q++){ const a=(q/8-0.5)*3; g.beginPath(); g.moveTo(Math.sin(a)*12,0); g.bezierCurveTo(Math.sin(a)*22,3,Math.sin(a)*30,-1,Math.sin(a)*40,2+Math.cos(a)*3); g.stroke(); }   // a mat of mycelium spreading where it stands
+  [-1,1].forEach(s=>{ const fx=s*12+s*sw*3; g.fillStyle='#6e6450'; g.beginPath(); g.moveTo(fx-8,-22); g.quadraticCurveTo(fx-10,-6,fx-6,0); g.lineTo(fx+7,0); g.quadraticCurveTo(fx+10,-8,fx+7,-22); g.closePath(); g.fill();   // root-stump legs with clawed toes of root
+    g.strokeStyle='#4e4636'; g.lineWidth=2.4; g.lineCap='round'; [-1,0,1].forEach(o=>{ g.beginPath(); g.moveTo(fx+o*4,-2); g.quadraticCurveTo(fx+o*7+s*2,0,fx+o*9+s*3,3); g.stroke(); }); });
+  const bg=g.createLinearGradient(-24,0,24,0); bg.addColorStop(0,'#bcb094'); bg.addColorStop(0.5,'#8e826a'); bg.addColorStop(1,'#4e4636'); g.fillStyle=bg;   // a thick, bloated stalk of rotting grey flesh
+  g.beginPath(); g.moveTo(-18,-18); g.bezierCurveTo(-30,-44-heave,-24,-78,-15,-96); g.lineTo(15,-96); g.bezierCurveTo(24,-78,30,-44-heave,18,-18); g.quadraticCurveTo(0,-12,-18,-18); g.closePath(); g.fill();
+  g.strokeStyle='rgba(50,40,30,0.4)'; g.lineWidth=1; for(let q=-3;q<=3;q++){ g.beginPath(); g.moveTo(q*5.5,-18); g.bezierCurveTo(q*7+Math.sin(q*2)*3,-46,q*6,-70,q*4.4,-94); g.stroke(); }
+  [[-14,-38,7,5],[12,-58,6,4],[-8,-80,4,3],[16,-30,3,4]].forEach(([a,b,rx,ry],n)=>{ g.fillStyle=n%2?'rgba(40,30,22,0.5)':'rgba(80,100,46,0.5)'; g.beginPath(); g.ellipse(a,b,rx,ry,n,0,Math.PI*2); g.fill(); });   // rot and mould
+  bracket(g,back?14:-16,-50,8,'#7a5a3a',back?1:-1); bracket(g,back?16:-14,-42,6,'#6a4a30',back?1:-1); bracket(g,back?-15:17,-72,6,'#7a5a3a',back?-1:1);
+  if(!back){   // a skull it has half grown over, sunk in its chest
+    const sx=-3*fl, sy=-46; g.fillStyle='#cfc4a4'; g.beginPath(); g.ellipse(sx,sy,8,9,0,0,Math.PI*2); g.fill(); g.fillStyle='#120a06'; [-3,3].forEach(o=>{ g.beginPath(); g.ellipse(sx+o,sy,2.2,2.6,0,0,Math.PI*2); g.fill(); }); g.beginPath(); g.moveTo(sx,sy+3); g.lineTo(sx-1,sy+5); g.lineTo(sx+1,sy+5); g.fill();
+    g.fillStyle=bg; g.beginPath(); g.moveTo(sx-10,sy+3); g.quadraticCurveTo(sx-4,sy+11,sx+3,sy+6); g.quadraticCurveTo(sx+8,sy+3,sx+11,sy+10); g.lineTo(sx+11,sy+14); g.lineTo(sx-10,sy+14); g.closePath(); g.fill();
+    g.strokeStyle='rgba(70,60,46,0.6)'; g.lineWidth=0.8; [[-7,-6],[6,-7],[8,2]].forEach(([a,b])=>{ g.beginPath(); g.moveTo(sx+a,sy+b); g.quadraticCurveTo(sx+a*1.5,sy+b*1.4,sx+a*1.9,sy+b*1.2+3); g.stroke(); });
+    const mo=3+sk*6+k*3, my=-80;   // a mouth torn across the stalk under the cap
+    g.fillStyle='#120804'; g.beginPath(); g.moveTo(-12,my); g.quadraticCurveTo(0,my-mo*0.5,12,my); g.quadraticCurveTo(0,my+mo*1.6,-12,my); g.closePath(); g.fill();
+    g.fillStyle='#d6caa6'; for(let q=0;q<7;q++){ const xx=-10+q*3.3; g.beginPath(); g.moveTo(xx,my-0.6); g.lineTo(xx+1.3,my+2.4); g.lineTo(xx+2.4,my-0.4); g.closePath(); g.fill(); g.beginPath(); g.moveTo(xx+0.6,my+mo*1.2); g.lineTo(xx+1.6,my+mo*1.2-2.6); g.lineTo(xx+2.6,my+mo*1.2); g.closePath(); g.fill(); }
+    g.strokeStyle='rgba(200,210,140,0.4)'; g.lineWidth=1; const dr=6+((t*0.4)%1)*10; g.beginPath(); g.moveTo(3,my+mo); g.lineTo(3.5,my+mo+dr); g.stroke(); }
+  [-1,1].forEach(s=>{ const lash=(s===fl)?sk*26:0, lift=k*30*(s===fl?1:0.3), hx=s*(30+lash), hy=-40-lift;   // arms of knotted fungus, the striking one a lumpen club grown over with shelves
+    g.strokeStyle='#a0947a'; g.lineWidth=9; g.lineCap='round'; g.beginPath(); g.moveTo(s*16,-78); g.quadraticCurveTo(s*34,-66-lift,hx,hy); g.stroke();
+    g.strokeStyle='rgba(60,50,38,0.5)'; g.lineWidth=1; g.beginPath(); g.moveTo(s*18,-76); g.quadraticCurveTo(s*32,-64-lift,hx,hy-2); g.stroke();
+    g.fillStyle='#857a62'; g.beginPath(); g.ellipse(hx,hy+2,10,12,0,0,Math.PI*2); g.fill(); g.fillStyle='#6e6450'; [[-5,-6,4],[6,-4,3.5],[-2,6,3],[5,7,2.6]].forEach(([a,b,r])=>{ g.beginPath(); g.arc(hx+a,hy+2+b,r,0,Math.PI*2); g.fill(); });
+    g.strokeStyle='rgba(30,22,16,0.6)'; g.lineWidth=1; g.beginPath(); g.ellipse(hx,hy+2,10,12,0,0,Math.PI*2); g.stroke();
+    g.strokeStyle='#5e5442'; g.lineWidth=2; [-5,-1,3,7].forEach((o,n)=>{ const L=7+n%2*3; g.beginPath(); g.moveTo(hx+o,hy+11); g.quadraticCurveTo(hx+o+s*2,hy+12+L*0.6,hx+o+s*(1+n%2),hy+12+L); g.stroke(); }); });   // root-fingers hanging from the fist
+  const cy=-100-k*4, cg=g.createRadialGradient(-14,cy-20,2,0,cy-8,54); cg.addColorStop(0,'#9a4a32'); cg.addColorStop(0.55,'#6a2a1e'); cg.addColorStop(1,'#2a100c'); g.fillStyle=cg;   // the great cap, the dull red of an old wound
+  const rim=rotCap(g,0,cy,52,40,sd0,14); g.fill(); g.strokeStyle='rgba(10,4,2,0.55)'; g.lineWidth=1.2; g.stroke();
+  g.strokeStyle='rgba(15,6,4,0.4)'; g.lineWidth=1.2; for(let q=0;q<5;q++){ const a=-1+q*0.5; g.beginPath(); g.moveTo(a*12,cy-34); g.bezierCurveTo(a*26,cy-26,a*36,cy-14,a*44,cy+2); g.stroke(); }
+  g.fillStyle='rgba(60,20,14,0.45)'; [[-22,-20,10,6],[18,-12,8,5],[4,-30,7,4]].forEach(([a,b,rx,ry])=>{ g.beginPath(); g.ellipse(a,cy+b,rx,ry,0.3,0,Math.PI*2); g.fill(); });   // dark rotten patches
+  g.fillStyle='rgba(235,200,170,0.13)'; g.beginPath(); g.ellipse(-18,cy-24,14,5,-0.35,0,Math.PI*2); g.fill();
+  fungusDots(g,0,cy,52,40,sd0,11,'rgba(150,96,70,0.9)');
+  g.fillStyle='#2e1e16'; g.beginPath(); g.moveTo(rim[2][0],rim[2][1]); g.quadraticCurveTo(0,cy+16,rim[20][0],rim[20][1]); g.quadraticCurveTo(0,cy+4,rim[2][0],rim[2][1]); g.fill();
+  g.strokeStyle='rgba(0,0,0,0.45)'; g.lineWidth=0.7; for(let q=-9;q<=9;q++){ g.beginPath(); g.moveTo(0,cy+6); g.lineTo(q*4.6,cy+9+Math.abs(q)*0.3); g.stroke(); }
+  g.fillStyle='rgba(205,195,165,0.28)'; g.strokeStyle='rgba(215,205,175,0.42)'; g.lineWidth=0.7;   // a torn lace veil hanging from under the cap, like a stinkhorn's
+  const VL=[-30,-20,-10,0,10,20,30]; VL.forEach((vx,n)=>{ const L=18+((n*7+sd0)%5)*4+Math.sin(t*0.6+n)*2; if(n%3===2 && n>0) return; g.beginPath(); g.moveTo(vx,cy+10); g.quadraticCurveTo(vx+Math.sin(t*0.5+n)*3,cy+10+L*0.5,vx+Math.sin(t*0.4+n)*2,cy+10+L); g.stroke(); });
+  for(let r2=0;r2<2;r2++){ g.beginPath(); for(let q=0;q<VL.length;q++){ const yy=cy+18+r2*10+Math.sin(q*1.7+r2)*2; q?g.lineTo(VL[q],yy):g.moveTo(VL[q],yy); } g.stroke(); }
+  if(!back){ g.save(); [[-9,cy+14,2.4],[8,cy+13,2],[0,cy+19,1.4],[15,cy+17,1.2]].forEach(([dx,yy,r])=>{ g.fillStyle='rgba(8,4,2,0.9)'; g.beginPath(); g.ellipse(dx+fl*3,yy,r*2,r*1.6,0,0,Math.PI*2); g.fill(); });   // four sunken eyes under the gills
+    g.globalCompositeOperation='lighter'; [[-9,cy+14,2.4],[8,cy+13,2],[0,cy+19,1.4],[15,cy+17,1.2]].forEach(([dx,yy,r])=>{ g.fillStyle='rgba(220,230,120,0.95)'; g.beginPath(); g.arc(dx+fl*3,yy,r*0.55,0,Math.PI*2); g.fill(); glow(dx+fl*3,yy,6,4,'200,220,110',0.4); }); g.restore(); }
+  g.save(); g.globalCompositeOperation='lighter'; for(let q=0;q<6;q++){ const ph=(t*0.3+q/6)%1; g.fillStyle=`rgba(200,190,110,${0.45*Math.sin(ph*Math.PI)})`; g.beginPath(); g.arc(Math.sin(t+q*2)*34,cy+12+ph*54,1.5,0,Math.PI*2); g.fill(); } g.restore();   // spores sifting down from the gills
   g.restore(); }
 function drawBriarling(x,B,e,pose){ const fade=e.dead?Math.max(0,1-(e.fallT||0)/0.8):1; if(fade<=0) return; const S=(e.opts&&e.opts.big)?1.4:1;
   const k=pose&&pose.kind==='raise'?Math.min(1,pose.t):0, lu=pose&&pose.kind==='strike'?Math.min(1,pose.t):0, fl=(e.dir===5||e.dir===6||e.dir===7)?-1:1, t=gt*6+(e.id||0), mv=e.moving?Math.sin(gt*14):0;
@@ -34880,9 +34932,11 @@ function tackMenu(){ const k=window.mountKind&&mountKind(); if(!k){ logMsg('You 
 Object.assign(HORSE_BLANKETS,{ pennant:['Racing pennant green','#2e6a3a'], crimson:["Winner's crimson",'#9a1e2a'], champion:["Champion's gold",'#c8a040'] });
 const RACE_SPECIAL=['pennant','crimson','champion'];
 { const PIP='Pip, the stable lad', HORSEY=['horse','destrier','ashen','skel'];
-  const TIERS=[ { name:'The Meadow Dash', fee:30, prize:120, blanket:'pennant', rivals:2, speed:[3.7,4.0] },
-                { name:'The Lantern Cup', fee:80, prize:260, blanket:'crimson', rivals:3, speed:[4.2,4.45] },
-                { name:"The Champion's Run", fee:150, prize:500, blanket:'champion', rivals:3, speed:[4.7,4.95] } ];
+  const TIERS=[ { name:'The Meadow Dash', fee:30, prize:120, blanket:'pennant', rivals:2, speed:[3.6,3.9], hay:3 },
+                { name:'The Lantern Cup', fee:80, prize:260, blanket:'crimson', rivals:3, speed:[4.05,4.3], hay:4 },
+                { name:"The Champion's Run", fee:150, prize:500, blanket:'champion', rivals:3, speed:[4.4,4.62], hay:6 } ];
+  // how a race is ridden now: the horse runs the course by itself; you urge it on the beat of its stride, mind its wind, and steer between three lanes round the hay bales and puddles. Every horse runs the same: it is the rider that wins.
+  const R_BASE=3.8, R_BEAT=0.7, R_WIN=0.16, R_BURST=1.65, R_BURST_T=0.55, R_LANES=[-1.25,0,1.25];
   const wins=()=>CHOICE.raceWins||(CHOICE.raceWins={});
   const MEAD=[[4.5,12.5],[6,8.5],[12,6.6],[20,7.4],[28,5.6],[36,6.8],[44,5],[50,3.2],[51.5,-0.5]];
   const lineY0=t=>{ for(let k=1;k<MEAD.length;k++){ const [x0,y0]=MEAD[k-1],[x1,y1]=MEAD[k]; if((t-x0)*(t-x1)<=0 && x0!==x1) return y0+(y1-y0)*(t-x0)/(x1-x0); } return MEAD[0][1]; };  /* the meadow is laid out mirrored (Hollowmere lies west), so the road runs x→56-x */
@@ -34894,8 +34948,20 @@ const RACE_SPECIAL=['pennant','crimson','champion'];
   const okMount=()=>window.horseRiding && horseRiding() && HORSEY.includes(mountKind());
   const startRace=(t)=>{ closeDialog(); const T=TIERS[t]; player.purse-=T.fee; updateHud();
     const pts=COURSE(), len=pts.length-1; player.x=48.5; player.y=lineY(48.5)+0.6; player.i=Math.floor(player.x); player.j=Math.floor(player.y); player.path=[]; player.dir=dirFromDelta(-1,0); centerCam();
-    RACE={ t, T, pts, len, phase:'count', clock:3.2, gate:0, start:gt, rivals:Array.from({length:T.rivals},(_,k)=>({ k, s:0, lane:[-0.9,1.7,-1.9][k], speed:T.speed[0]+Math.random()*(T.speed[1]-T.speed[0]), coat:(k*2+t)%6, opts:JOCK(k+t*3), done:false, dir:2 })), placeOrder:[] };
-    banner(T.name,'#e8d8a8',1600); logMsg('Ride through the five gates in order, then the finish. Pip drops the flag in three…','#e8d8a8'); };
+    const hay=[]; { const n=T.hay, span=(len-16)/n; for(let q=0;q<n;q++) hay.push({ s:10+span*q+Math.random()*span*0.6, lane:Math.floor(Math.random()*3), kind:Math.random()<0.6?'hay':'mud', hit:false }); }
+    RACE={ t, T, pts, len, phase:'count', clock:3.2, gate:0, start:gt, ps:0, lane:1, laneX:0, beat:0, wind:1, burst:0, slow:0, slowK:1, hay, hits:0, good:0, bad:0, rivals:Array.from({length:T.rivals},(_,k)=>({ k, s:0, lane:[-0.9,1.7,-1.9][k], speed:T.speed[0]+Math.random()*(T.speed[1]-T.speed[0]), coat:(k*2+t)%6, opts:JOCK(k+t*3), done:false, dir:2 })), placeOrder:[] };
+    banner(T.name,'#e8d8a8',1600); logMsg('Your horse runs by itself. Press Space (or click) as the ring closes to urge it on; pressing off the beat breaks its stride. Steer round the hay and mud with A / D or the arrow keys (on a phone, tap the left or right edge).','#e8d8a8'); };
+  const urge=()=>{ if(!RACE || RACE.phase!=='run') return; const ph=RACE.beat/R_BEAT, onBeat=ph<R_WIN/R_BEAT || ph>1-R_WIN/R_BEAT;
+    if(onBeat && RACE.wind>=0.07){ RACE.wind-=0.07; RACE.burst=R_BURST_T; RACE.good++; floatText(tileOf(player),'Hup!','#ffe080'); try{ SND.fx('step',0.6); }catch(e){} }
+    else if(onBeat){ floatText(tileOf(player),'Winded','#c8a070'); }
+    else { RACE.wind=Math.max(0,RACE.wind-0.16); RACE.slow=0.4; RACE.slowK=0.6; RACE.bad++; floatText(tileOf(player),'Broke stride!','#e08060'); } };
+  const steer=d=>{ if(!RACE || RACE.phase!=='run') return; RACE.lane=Math.max(0,Math.min(2,RACE.lane+d)); };
+  addEventListener('keydown',e=>{ if(!RACE || RACE.phase!=='run' || e.repeat) return; const k=e.key;
+    if(k===' '||k==='w'||k==='W'||k==='ArrowUp'||k==='Enter'){ e.preventDefault(); e.stopImmediatePropagation(); urge(); }
+    else if(k==='a'||k==='A'||k==='ArrowLeft'){ e.preventDefault(); e.stopImmediatePropagation(); steer(1); }
+    else if(k==='d'||k==='D'||k==='ArrowRight'){ e.preventDefault(); e.stopImmediatePropagation(); steer(-1); } },true);
+  gc.addEventListener('pointerdown',e=>{ if(!RACE || RACE.phase!=='run') return; e.preventDefault(); e.stopImmediatePropagation(); const fx=e.clientX/innerWidth; if(e.pointerType==='touch' && fx<0.22) steer(1); else if(e.pointerType==='touch' && fx>0.78) steer(-1); else urge(); },true);
+  ['click','mousedown','touchstart','touchend'].forEach(ev=>gc.addEventListener(ev,e=>{ if(RACE && RACE.phase==='run'){ if(ev!=='touchstart'&&ev!=='touchend') e.preventDefault(); e.stopImmediatePropagation(); } },{capture:true,passive:false}));
   const finish=(place)=>{ const T=RACE.T, t=RACE.t; RACE.phase='done';
     if(place===1){ const first=!wins()[t]; wins()[t]=true; player.purse+=T.prize; updateHud(); CHOICE.blanketsWon=[...new Set([...(CHOICE.blanketsWon||[]),T.blanket])]; autosaveSoon(200); banner('First!','#ffe080',2600); try{ SND.fx('quest'); }catch(e){}
       say(PIP,["<i>Pip is jumping up and down.</i> “You won! You actually won! Garrow owes me a copper!”","“Here: "+formatCoin(T.prize)+(first?", and these: "+HORSE_BLANKETS[T.blanket][0].toLowerCase()+" racing silks. Garrow can put them on your horse. Only winners get those.":".")+"”"],[bye]); }
@@ -34909,7 +34975,15 @@ const RACE_SPECIAL=['pennant','crimson','champion'];
       if(RACE.phase==='run'){ if(!okMount()){ abort('You climbed down mid-race. Pip throws his cap on the ground.'); return r; }
         RACE.rivals.forEach(q=>{ if(q.done) return; q.s+=q.speed*dt*2; if(q.s>=RACE.len){ q.s=RACE.len; q.done=true; RACE.placeOrder.push('r'+q.k); } });   /* the course points are half a tile apart */
         if(RACE.rivals.every(q=>q.done)){ RACE.late=(RACE.late||0)+dt; if(RACE.late>10){ RACE.placeOrder.push('you'); finish(RACE.placeOrder.length); return r; } }
-        const G0=GATES[RACE.gate]; if(G0 && Math.abs(player.x-G0.x)<1.2 && Math.abs(player.y-G0.y)<2.6){ RACE.gate++; try{ SND.fx('coin'); }catch(e){} if(RACE.gate<GATES.length) floatText([player.i,player.j],'Gate '+RACE.gate+'/5','#ffe080'); else { RACE.placeOrder.push('you'); finish(RACE.placeOrder.indexOf('you')+1); } } }
+        RACE.beat=(RACE.beat+dt)%R_BEAT; RACE.wind=Math.min(1,RACE.wind+dt*0.05); RACE.burst=Math.max(0,RACE.burst-dt); RACE.slow=Math.max(0,RACE.slow-dt);
+        const v=(R_BASE+(RACE.burst>0?R_BURST:0))*(RACE.slow>0?RACE.slowK:1), s0=RACE.ps; RACE.ps=Math.min(RACE.len,RACE.ps+v*dt*2);
+        RACE.hay.forEach(h=>{ if(!h.hit && s0<h.s && RACE.ps>=h.s && h.lane===RACE.lane){ h.hit=true; RACE.hits++; RACE.slow=0.85; RACE.slowK=0.4; RACE.burst=0; floatText(tileOf(player),h.kind==='hay'?'Into the hay!':'Stuck in the mud!','#e08060'); try{ SND.fx('thud',0.5); }catch(e){} } });
+        const want=R_LANES[RACE.lane]; RACE.laneX+=(want-RACE.laneX)*Math.min(1,dt*9);
+        const k=Math.min(RACE.len,Math.floor(RACE.ps)), f=RACE.ps-k, a=RACE.pts[k], b=RACE.pts[Math.min(RACE.len,k+1)], x=a[0]+(b[0]-a[0])*f+0.5, y=a[1]+(b[1]-a[1])*f+RACE.laneX;
+        player.path=[]; player.x=x; player.y=y; player.i=Math.floor(x); player.j=Math.floor(y); player.moving=true; player.dir=dirFromDelta(b[0]-a[0]||-1,b[1]-a[1]);
+        { const tx=-(x-y)*TW/2, ty=gc.height/2-ORIGIN_Y-(x+y)*TH/2-40, rr=Math.min(1,dt*5); cam.x+=(tx-cam.x)*rr; cam.y+=(ty-cam.y)*rr; }   /* the view rides along */
+        while(RACE.gate<GATES.length-1 && player.x<=GATES[RACE.gate].x+0.5){ RACE.gate++; try{ SND.fx('coin'); }catch(e){} floatText([player.i,player.j],'Gate '+RACE.gate+'/5','#ffe080'); }
+        if(RACE.ps>=RACE.len){ RACE.gate=GATES.length; player.moving=false; RACE.placeOrder.push('you'); finish(RACE.placeOrder.indexOf('you')+1); } }
     }catch(e){} return r; }; }
   const phiOf=d=>(90-d*45)*Math.PI/180;
   const drawJockey=q=>{ const [cx,cy]=RACE.pts[Math.min(RACE.len,Math.floor(q.s))], nx=RACE.pts[Math.min(RACE.len,Math.floor(q.s)+1)]; const x=cx+0.5, y=cy+q.lane, p=P(x,y), mv=RACE.phase==='run'&&!q.done, ph=mv?gt*10+q.k:0, d=dirFromDelta(nx[0]-cx,nx[1]-cy);
@@ -34920,11 +34994,21 @@ const RACE_SPECIAL=['pennant','crimson','champion'];
       if(last){ g.fillStyle='#1a1a1a'; for(let a=0;a<3;a++) for(let b=0;b<2;b++) if((a+b)%2) g.fillRect(p.x+a*4,p.y-44+b*4+fl*0.3,4,4); }
       if(cur){ g.globalCompositeOperation='lighter'; glow(p.x+6,p.y-40,16,12,'255,220,90',0.4+0.2*Math.sin(gt*5)); } g.restore(); }); };
   { const _pd=pupDrawItems; pupDrawItems=function(items){ _pd(items); try{ if(areaId!=='longmeadow') return; if(RACE || (CHOICE.raceShow!==false)) GATES.forEach((G0,k)=>items.push({d:G0.x+G0.y+0.1, ax:G0.x, ay:G0.y, fn:()=>drawGate(G0,k)}));
+      if(RACE) RACE.hay.forEach(h=>{ const k=Math.min(RACE.len,Math.floor(h.s)), [cx,cy]=RACE.pts[k], x=cx+0.5, y=cy+R_LANES[h.lane]; items.push({d:x+y, ax:x, ay:y, fn:()=>{ const p=P(x,y); g.save();
+          if(h.kind==='hay'){ g.fillStyle='#b8943e'; g.beginPath(); g.ellipse(p.x,p.y-9,15,10,0,0,Math.PI*2); g.fill(); g.fillStyle='#d8b456'; g.beginPath(); g.ellipse(p.x-3,p.y-13,10,6,0,0,Math.PI*2); g.fill(); g.strokeStyle='#7a5a1e'; g.lineWidth=1; g.beginPath(); g.moveTo(p.x-14,p.y-8); g.lineTo(p.x+14,p.y-10); g.stroke(); }
+          else { g.fillStyle='rgba(58,40,24,0.85)'; g.beginPath(); g.ellipse(p.x,p.y,24,9,0,0,Math.PI*2); g.fill(); g.fillStyle='rgba(120,100,80,0.4)'; g.beginPath(); g.ellipse(p.x-5,p.y-2,9,3,0,0,Math.PI*2); g.fill(); }
+          g.restore(); }}); });
+      if(RACE && RACE.phase==='run') items.push({d:player.x+player.y+2, ax:player.x, ay:player.y, fn:()=>{ const p=P(player.x,player.y), cx=p.x+64, cy=p.y-118, ph=RACE.beat/R_BEAT, close=ph<R_WIN/R_BEAT||ph>1-R_WIN/R_BEAT;   // the beat: a ring closing on the mark; press as it lands
+          g.save(); g.lineWidth=3; g.strokeStyle=close?'rgba(255,224,110,0.95)':'rgba(240,220,170,0.55)'; g.beginPath(); g.arc(cx,cy,12,0,Math.PI*2); g.stroke();
+          g.lineWidth=2; g.strokeStyle='rgba(255,240,200,0.8)'; g.beginPath(); g.arc(cx,cy,12+26*(1-ph),0,Math.PI*2); g.stroke();
+          if(RACE.burst>0){ g.fillStyle='rgba(255,224,110,0.8)'; g.beginPath(); g.arc(cx,cy,6,0,Math.PI*2); g.fill(); }
+          g.fillStyle='rgba(20,12,6,0.8)'; g.fillRect(cx-22,cy+20,44,6); g.fillStyle=RACE.wind>0.3?'#8ad07a':'#e0a050'; g.fillRect(cx-21,cy+21,42*RACE.wind,4);   /* its wind */
+          g.font='9px Georgia, serif'; g.textAlign='center'; g.fillStyle='rgba(240,220,170,0.85)'; g.fillText('wind',cx,cy+35); g.restore(); }});
       if(RACE) RACE.rivals.forEach(q=>{ const [cx,cy]=RACE.pts[Math.min(RACE.len,Math.floor(q.s))]; items.push({d:cx+cy+q.lane, ax:cx, ay:cy+q.lane, fn:()=>drawJockey(q)}); }); }catch(e){} }; }
   wrap('longmeadow','npcs',l=>[...l,{ id:'pip', name:PIP, i:47, j:10, dir:5, named:true, opts:{gender:'m',skin:1,hair:3,hairColor:7,beard:0,face:2,equip:{head:'straw_hat',torso:'tunic_green',armor:null,hands:null,legs:'breeches',feet:'riding_boots',weapon:null,offhand:null}} }]);
   TALKERS.pip=()=>{ const W=wins(), o=[];
     TIERS.forEach((T,t)=>{ const open=t===0||W[t-1]; if(!open) return; o.push({label:T.name+(W[t]?' <small>(won)</small>':'')+' · fee '+formatCoin(T.fee)+', prize '+formatCoin(T.prize), off:player.purse<T.fee || !okMount(), fn:()=>startRace(t)}); });
-    say(PIP,[!okMount()?"“A race? Get on a horse first! A proper horse. No bears, no mules. Bess bites the other horses.”":"“Five gates down the meadow road: through each in order, then the finish by the King's Road. Beat the others and the purse is yours.”", W[2]?"“You're the champion of the meadow. People talk about you at the Lantern.”":"“Win one and I'll let you into the next. They get faster.”"],[...o,bye]); };
+    say(PIP,[!okMount()?"“A race? Get on a horse first! A proper horse. No bears, no mules. Bess bites the other horses.”":"“Five gates down the meadow road to the finish by the King's Road. Your horse knows the way: you keep it going. Press Space, or click, just as the ring by your head closes and it'll find a burst of speed. Press out of time and it stumbles. Mind its wind, and steer round the hay and the mud with A and D. Any horse can win if the rider's good.”", W[2]?"“You're the champion of the meadow. People talk about you at the Lantern.”":"“Win one and I'll let you into the next. They get faster.”"],[...o,bye]); };
   { const _h=npcHasNews; npcHasNews=function(n){ if(n && n.id==='pip' && okMount() && !wins()[0]) return '!'; return _h.apply(this,arguments); }; }
   JOURNAL.push(['The Long Meadow Races', ()=>{ const W=CHOICE.raceWins; if(!W) return null; const n=[0,1,2].filter(t=>W[t]).length; return n>=3?['done',"You won all three races on the Long Meadow. Champion of the meadow."]:['active',"Pip runs horse races on the Long Meadow. You have won "+n+" of 3: "+TIERS.map((T,t)=>T.name+(W[t]?' ✓':'')).join(', ')+"."]; }]);
   window.RACE_STATE=()=>RACE;

@@ -24,6 +24,8 @@ M = {
  'fire_blade': "Dropped by the Flamesworn captain in the burning cave, once.",
  'grave_twig': "Starting weapon when you choose the Necromancer at character creation.",
  'staff_crystal': "Magister Orvell makes it from the Cracked Heart-Crystal (Mother Mogg's cave), once you have sung its crack shut: ring the Singing Crystals backwards (dusk, leaf, sea) while carrying it, then beat the two Shardlings that wake. 90 copper for the wood and silver.",
+ 'staff_broodweb': "Dropped by Vessk the Broodmother in the Silkhollow (about one kill in four; she comes back every few days).",
+ 'brinetooth': "From the Abyssal Claw under the Drowned Eye (Wrack Coast): its pincer, made a blade. If you broke the Claw before, it lies in the shallows of the vault. Cleans as you land blows (600).",
  'staff_kingroot': "Reward for The Hollow King's Root (choose the staff over the Bulwark).",
  'morningstar': "Common loot from tougher road foes; sometimes on the farm's bandits.",
  'staff_hex': "Vesna gives it for the Blackthorn Stave (necromancer path); the Wolfwood hedge-witch drops it 40% of the time.",

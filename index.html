@@ -12165,7 +12165,9 @@ function snapshot(slot){
 }
 
 function loadGame(id){ const list=readSaves(); if(!list) return; const sv=list.find(e=>e.id===id); if(sv) applySave(sv); }   // (used by tools/oldsave.js)
+let LAST_LOAD=null;   // which save was loaded, and when (a catch-up payment just after loading goes back into that same save)
 function applySave(sv){
+  LAST_LOAD={slot:sv&&sv.slot, t:Date.now()};
   fenMergeSave(sv);
   QUESTS_DONE=-1;
   const W=sv&&(sv.world||{}), D=(W.choices&&W.choices.deadAt)||{}, latest=Math.max(0,...Object.values(D).filter(v=>typeof v==='number'));
@@ -24659,8 +24661,9 @@ function tokenSpend(id,key,c){ const N=invN(); for(let k=0;k<player.inv.length &
   if(c>0) CHOICE[key]=Math.max(0,(CHOICE[key]||0)-c); try{ if(invOverlay.classList.contains('open')) refreshInventory(); }catch(e){} }
 const stowTokens=()=>{ tokenStow('silver_leaf','leaves'); tokenStow('grave_tally','tallies'); };
 setInterval(()=>{ try{ if(player.opts && running) stowTokens(); }catch(e){} },1500);
-function addLeaves(n,why){ CHOICE.leaves=(CHOICE.leaves||0)+n; stowTokens(); try{ autosaveSoon(300); }catch(e){}   /* saved at once, so a payment is never shown twice */ floatText(tileOf(player),'+'+n+' Silver Lea'+(n>1?'ves':'f'),'#cfe8d8',true); logMsg('+'+n+' Silver Lea'+(n>1?'ves':'f')+(why?' ('+why+')':'')+'. You hold '+leaves()+'.'+(CHOICE.leaves>0?' Your bag is full: they go in when you make room.':''),'#cfe8d8'); updateHud(); }
-function addTallies(n,why){ CHOICE.tallies=(CHOICE.tallies||0)+n; stowTokens(); try{ autosaveSoon(300); }catch(e){} floatText(tileOf(player),'+'+n+' Grave Tall'+(n>1?'ies':'y'),'#c8b8e0',true); logMsg('+'+n+' Grave Tall'+(n>1?'ies':'y')+(why?' ('+why+')':'')+'. You hold '+tallies()+'.'+(CHOICE.tallies>0?' Your bag is full: they go in when you make room.':''),'#c8b8e0'); updateHud(); }
+function tokenSave(){ try{ if(LAST_LOAD && LAST_LOAD.slot==='manual' && Date.now()-LAST_LOAD.t<90000) setTimeout(()=>{ try{ saveGame(false); }catch(e){} },400); else autosaveSoon(300); }catch(e){} }   /* a payment just after loading your own save is written into it, so the next load cannot pay it again */
+function addLeaves(n,why){ CHOICE.leaves=(CHOICE.leaves||0)+n; stowTokens(); tokenSave();   /* saved at once, so a payment is never shown twice */ floatText(tileOf(player),'+'+n+' Silver Lea'+(n>1?'ves':'f'),'#cfe8d8',true); logMsg('+'+n+' Silver Lea'+(n>1?'ves':'f')+(why?' ('+why+')':'')+'. You hold '+leaves()+'.'+(CHOICE.leaves>0?' Your bag is full: they go in when you make room.':''),'#cfe8d8'); updateHud(); }
+function addTallies(n,why){ CHOICE.tallies=(CHOICE.tallies||0)+n; stowTokens(); tokenSave(); floatText(tileOf(player),'+'+n+' Grave Tall'+(n>1?'ies':'y'),'#c8b8e0',true); logMsg('+'+n+' Grave Tall'+(n>1?'ies':'y')+(why?' ('+why+')':'')+'. You hold '+tallies()+'.'+(CHOICE.tallies>0?' Your bag is full: they go in when you make room.':''),'#c8b8e0'); updateHud(); }
 // tasks done: credit them once (a save from before tokens gets its leaves and tallies for what it already did, quietly, in one line)
 setInterval(()=>{ try{ if(!running || combat.active) return; const st=t=>{ const e=JOURNAL.find(x=>x[0]===t); try{ const r=e&&e[1](); return r?r[0]:null; }catch(err){ return null; } };
     const first=CHOICE.tokenVer!==1; CHOICE.leafQ=CHOICE.leafQ||{}; CHOICE.tallyQ=CHOICE.tallyQ||{}; let lsum=0, tsum=0;

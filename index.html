@@ -16157,6 +16157,30 @@ function impact(f){                                   // a foe's swing lands (or
   if(f.type==='barrowking' && f.cphase>=3 && player.hp<hp0 && !f.dead){ const h=Math.min(5,f.maxHp-f.hp); if(h>0){ f.hp+=h; floatText(tileOf(f),'+'+h,'#9ad0e8'); } }
   if(hurt && f.opts && f.opts.equip && f.opts.equip.weapon==='barrow_blade' && Math.random()<0.3) addStatus(player,'weak',3,0);
 }
+// ── affinities: what each kind of foe is made of, and what that does to fire, frost, arcane and death magic, and to blades ──
+const SPELL_EL={ Fire:'fire', Kindle:'fire', Frost:'frost', 'Ice Ward':'frost', Arcane:'arcane', Drain:'death', Wither:'death', 'Bone Spear':'death', 'Grave Grasp':'death', 'Blood Price':'death' };
+const FOE_KIND=f=>{ if(!f) return {}; const t=f.type||'', nm=f.name||''; return {
+    flame: t==='ember' || t==='magmite',
+    firekin: t==='dragon' || t==='sunqueen' || (typeof FIRE_FOE==='function' && FIRE_FOE(f)),
+    fungus: t==='sporeling' || t==='capbrute',
+    plant: ['briarling','rootmother','rootshaman','thornwitch','rotnymph'].includes(t),
+    frost: !!(f.opts && f.opts.frost),
+    spider: t==='spider' || t==='broodmother',
+    undead: ['skeleton','barrowking','husk'].includes(t) || /wight|risen|dead|ghoul|wraith|barrow/i.test(nm),
+    stone: t==='golem' || t==='shardling',
+    desert: ['sandworm','scarab','scorpion'].includes(t),
+    ghost: t==='echo' }; };
+function spellAff(f,S){ const el=(S&&(S.el||SPELL_EL[S.name]))||null, K=FOE_KIND(f); if(!el) return {mul:1};
+  if(el==='fire'){ if(K.flame) return {heal:true, lbl:'drinks the fire'}; if(K.firekin) return {mul:0.5, lbl:'Shrugs off the fire', col:'#d8a070'};
+    if(K.fungus) return {mul:1.6, lbl:'Burns like tinder!', col:'#ffb040'}; if(K.frost) return {mul:1.5, lbl:'Melts!', col:'#ffc070'}; if(K.plant) return {mul:1.4, lbl:'Catches!', col:'#ffb040'};
+    if(K.spider || K.undead) return {mul:1.25}; if(K.stone) return {mul:0.6, lbl:'Scorches the stone', col:'#c8a890'}; }
+  if(el==='frost'){ if(K.flame) return {mul:2, lbl:'Quenched!', col:'#bfe6ff'}; if(K.firekin) return {mul:1.5, lbl:'Hisses!', col:'#bfe6ff'};
+    if(K.frost) return {mul:0.4, lbl:'Shrugs off the cold', col:'#a8c8e0'}; if(K.desert) return {mul:1.35, lbl:'Numbed!', col:'#bfe6ff'}; if(K.stone) return {mul:0.8}; }
+  if(el==='arcane'){ if(K.stone || K.ghost) return {mul:1.3, lbl:'Unravels!', col:'#d8b0ff'}; }
+  if(el==='death'){ if(K.undead) return {mul:0.5, lbl:'Already dead', col:'#a8a098'}; if(K.flame || K.stone) return {mul:0.5, lbl:'Nothing to drain', col:'#a8a098'}; }
+  return {mul:1}; }
+window.spellAff=spellAff; window.FOE_KIND=FOE_KIND;
+{ const _w=wound; wound=function(f,n,label,col){ try{ if(f && f!==player && HIT_SRC==='melee' && n>0 && FOE_KIND(f).fungus){ n=Math.max(1,Math.round(n*1.2)); } }catch(e){} return _w.call(this,f,n,label,col); }; }   // a blade sinks deep into soft fungus
 function wound(f,n,label,col){                       // a blow lands on a foe
   if(n>0 && f && f.type!=='dummy' && !combat.practice && typeof gapOut==='function') n=Math.max(1,Math.round(n*gapOut(f)));   // poor gear: your blows land softer on foes beyond it
   const W=WEAPONS[player.opts&&player.opts.equip.weapon]||{};
@@ -17169,7 +17193,9 @@ function castSpell(){                            // a staff casts the spell for 
     if(S.self){ S.fx(f); updateHud(); return true; }                    // a ward or a double: cast on yourself, not at him
     bolts.push({from:{x:player.x,y:player.y}, to:f, t:0, S});
     let dmg=Math.round(S.dmg*SPM()), lbl=S.name+'!', col=S.col, fx=true; HIT_SRC='spell';
-    if(f.type==='ember'){ if(S.name==='Frost'){ dmg*=2; lbl='Quenched!'; col='#bfe6ff'; } else if(S.name==='Fire'){ dmg=Math.max(1,Math.round(dmg*0.25)); lbl='It drinks the fire'; col='#ffb070'; fx=false; } }   // a fire-sprite hisses at frost and eats fire
+    { const A=spellAff(f,S);   // what it is made of decides what a spell does to it: fire feeds a living flame, frost quenches it, fire takes fungus like tinder...
+      if(A.heal){ const h=Math.max(1,Math.round(dmg*0.8)); f.hp=Math.min(f.maxHp||f.hp+h,(f.hp||0)+h); floatText(tileOf(f),'+'+h+' '+A.lbl,'#ffb070'); burst(f,player,'#ffb070',8); return true; }
+      if(A.mul!==1){ dmg=Math.max(1,Math.round(dmg*A.mul)); if(A.lbl){ lbl=A.lbl; col=A.col||col; } if(A.mul<0.75 && S.el!=='frost') fx=false; } }
     if(f.state==='windup' && !(playerGuard===f.swingDir && (f.wind-f.t)<=PARRY.punish)){ dmg=Math.round(dmg*0.5); lbl='Hurried'; col='#d8b0a0'; }   // cast into his swing: half
     const DEF=foeDef(f)||{}, guarding=!DEF.unguarded && !['recover','stagger','windup','down'].includes(f.state) && playerGuard===f.guardDir;
     if(guarding && !S.pierce){                     // aim at the side he covers (a bone spear goes through anyway) and he can still answer it: a ward, a shield, or a quick step aside
@@ -35800,6 +35826,10 @@ function drawSpider3D(X,Y,phi,ph,moving,o){ o=o||{}; const S=o.S||1, cf=Math.cos
   onUse(['rootlift'],o=>say('A Hollow Root',[o.dir==='up'?"The root the Mother held clenched has opened into a hollow, wide enough to climb. Far above, a little light: the Root Hollow, where Faelith keeps watch.":"A hollow root runs down from here, straight into the dark. At the bottom, a long way down, the Heartroot."],
     [{label:o.dir==='up'?'Climb up to the Root Hollow.':'Climb down to the Heartroot.', fn:()=>{ closeDialog(); const A=AREAS[o.to]; try{ A.objects(); }catch(e){} switchArea(o.to, A.entries.fromLift?'fromLift':Object.keys(A.entries)[0]); }}, bye])); }
 Object.keys(AREAS).filter(k=>AREAS[k].rcRoom).forEach(k=>{ const A=AREAS[k], o0=A.objects; A.objects=function(){ const l=o0.apply(this,arguments)||[]; return l.filter(o=>o.type!=='blacksap' || !l.some(x=>x!==o && x.i===o.i && x.j===o.j)); }; });   // last of all: a pool of sap never shares its tile with anything you might need to reach
+// the bestiary learns the affinities: what feeds, what quenches, what burns
+try{ const NOTE={ ember:"Fire feeds it and heals it. Frost quenches it, at double.", magmite:"Fire feeds it and heals it. Frost cracks it, at double.", sporeling:"Fire takes it like tinder (more than half again); blades sink deep.", capbrute:"Fire takes it like tinder (more than half again); blades sink deep.",
+    briarling:"Fire catches in its vines.", rootmother:"Fire catches in her roots.", rootshaman:"Fire catches.", thornwitch:"Fire catches.", frostspider:"Frost barely touches it; fire melts it.", hrimveil:"Frost barely touches her; fire melts her.", flamesworn:"Fire half washes off them; frost bites deep.", skeleton:"Fire takes them well; death magic finds nothing to take." };
+  BEASTS.forEach(b=>{ const n=NOTE[b.k]; if(n && !(b.ans||'').includes(n)) b.ans=((b.ans||'')+' '+n).trim(); }); }catch(e){}
 window.__withCtx=(c,fn)=>{ const o=g; g=c; try{ return fn(); } finally{ g=o; } };   // for test sheets: draw onto a canvas of your own
 MOUNT_PASSIVE.spider={ ico:'🕷', name:'Silkfoot', rows:[['Agility','+2'],['Venom','cannot touch you']], tip:'Your spider\'s venom is in your blood now, a little. Bites that would poison you only sting.', st:{agi:2} };
 { const _as=addStatus; addStatus=function(t,kind){ if(t===player && kind==='venom' && mountPassive()===MOUNT_PASSIVE.spider) return; return _as.apply(this,arguments); }; }

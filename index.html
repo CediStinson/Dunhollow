@@ -16218,6 +16218,7 @@ function woundRaw(f,n,label,col){
     if(W.ember) addStatus(f,'burn',3.6,1+Math.round(gearSum('magic')/5));
     else if(W.burn && Math.random()<W.burn) addStatus(f,'burn',3,2); }
 }
+const interruptWin=f=> f && f.vboss==='white' ? Math.max(PARRY.punish,(f.wind||1)*0.45) : PARRY.punish;   // the White Knight's whole fight is interrupting him: his window is wide
 function playerHit(){                                // your attack lands: a spell if you hold a staff, else steel
   const f=combat.foe, W=WEAPONS[player.opts.equip.weapon]||{};
   if(W.magic && f && SPELL_IMMUNE(f)){ const SP=spellsFor(), S=SP[playerGuard]||SP.right;    // the undead shrug off drain and frost
@@ -16238,7 +16239,7 @@ function meleeHit(){
   if(styleOf(f)==='shield' && f.openUntil>clock && f.state!=='stagger'){ wound(f,dmg,'Open!','#ffe0a0'); f.openUntil=0; return; }
   if(f.state==='recover' || f.state==='stagger'){ wound(f,dmg); return; }
   if(f.state==='windup'){
-    const punish=PARRY.punish;
+    const punish=interruptWin(f);
     if(playerGuard!==f.swingDir){ floatText(tileOf(f),'Miss','#a09080'); duel.caught=true; return; }
     if(f.wind-f.t <= punish){
       f.state='stagger'; f.t=PARRY.interruptStun;
@@ -16885,7 +16886,7 @@ function drawCombatOver(){
     const fs=P(f.x+f.ox,f.y+f.oy), cx=fs.x, cy=fs.y-52;
     if(f.state==='windup'){
       const p=f.t/f.wind, r=19+p*56;
-      const canInterrupt = (f.wind-f.t) <= PARRY.punish;
+      const canInterrupt = (f.wind-f.t) <= (typeof interruptWin==='function'?interruptWin(f):PARRY.punish);
       const col = canInterrupt ? '240,196,90' : '230,64,44';
       const perfectNow = f.t<=perfectFor(player);
       g.save();
@@ -17197,7 +17198,8 @@ function castSpell(){                            // a staff casts the spell for 
       if(A.heal){ const h=Math.max(1,Math.round(dmg*0.8)); f.hp=Math.min(f.maxHp||f.hp+h,(f.hp||0)+h); floatText(tileOf(f),'+'+h+' '+A.lbl,'#ffb070'); burst(f,player,'#ffb070',8); return true; }
       if(A.mul!==1){ dmg=Math.max(1,Math.round(dmg*A.mul)); if(A.lbl){ lbl=A.lbl; col=A.col||col; } if(A.mul<0.75 && S.el!=='frost') fx=false; }
       if(S.name==='Fire' && typeof hasStatus==='function' && hasStatus(f,'kindle')){ dmg=Math.round(dmg*1.6); lbl='Blaze!'; col='#ffcf60'; } }   // fire thrown onto a kindled foe goes up in a blaze
-    if(f.state==='windup' && !(playerGuard===f.swingDir && (f.wind-f.t)<=PARRY.punish)){ dmg=Math.round(dmg*0.5); lbl='Hurried'; col='#d8b0a0'; }   // cast into his swing: half
+    const spellInt=f.state==='windup' && (f.wind-f.t)<=interruptWin(f) && (playerGuard===f.swingDir || f.vboss==='white');   // a spell into the start of his swing cuts it short (the White Knight's from any side)
+    if(f.state==='windup' && !spellInt){ dmg=Math.round(dmg*0.5); lbl='Hurried'; col='#d8b0a0'; }   // cast into his swing: half
     const DEF=foeDef(f)||{}, guarding=!DEF.unguarded && !['recover','stagger','windup','down'].includes(f.state) && playerGuard===f.guardDir;
     if(guarding && !S.pierce){                     // aim at the side he covers (a bone spear goes through anyway) and he can still answer it: a ward, a shield, or a quick step aside
       const sh=((f.opts&&f.opts.equip&&f.opts.equip.offhand)||'').includes('shield');
@@ -17207,7 +17209,7 @@ function castSpell(){                            // a staff casts the spell for 
       f.guardDir=GUARD_AFTER[f.guardDir]; }
     if(dmg>0) wound(f,dmg,lbl,col); else floatText(tileOf(f),lbl,col);
     if(!f.dead && S.fx && fx) S.fx(f);
-    if(f.state==='windup' && !f.dead && playerGuard===f.swingDir && (f.wind-f.t)<=PARRY.punish){ f.state='stagger'; f.t=PARRY.interruptStun; floatText(tileOf(f),'Interrupted!','#ffd070'); }
+    if(spellInt && !f.dead){ f.state='stagger'; f.t=PARRY.interruptStun; floatText(tileOf(f),'Interrupted!','#ffd070'); if(f.vboss==='white'){ f.t=2.2; f.reelUntil=clock+2.2; floatText([f.i,f.j-0.003],'He reels: strike now!','#ffe8a0'); } }
     return true; }
 function drawActorFigure(e){ drawActorBase(e);         // then status pips over the name, and your mana bar
     if(!e.opts && e.type!=='wolf') return; if(e.dead) return;
@@ -37988,8 +37990,8 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
   const KP=PART.filter(p=>p[3]==='k'), MP=PART.filter(p=>p[3]==='m'), pickPart=L=>{ const w=L.map(p=>p[4]===2?3:p[0]==='stone_head'?2:1), t=w.reduce((a,b)=>a+b,0); let r=Math.random()*t; for(let k=0;k<L.length;k++){ r-=w[k]; if(r<=0) return L[k][0]; } return L[0][0]; };   // the paired pieces turn up more often
   const dropPart=(L,why)=>{ const id=pickPart(L); if(giveQuestItem(id)) logMsg(why+': '+ITEMS[id].name+'.',L===KP?'#d8d0c0':'#c8b0ff'); else logMsg('Your pack is full: '+ITEMS[id].name+' stays where it fell.','#e0b070'); };
   { const _v=victory; victory=function(faction){ const r=_v.apply(this,arguments); try{ const F=faction||'';
-      if(/^vellstone_/.test(F) && Math.random()<1/6) dropPart(KP,'In the rubble, one piece came away whole');
-      if(/^vellmage_/.test(F) && Math.random()<0.2) dropPart(MP,'Something of the magus stays behind, stiff as glass');
+      if(/^vellstone_/.test(F)){ const n=(CHOICE.vkDrops=(CHOICE.vkDrops||0)); if(n<2 || Math.random()<0.3){ CHOICE.vkDrops=n+1; dropPart(KP,'In the rubble, one piece came away whole'); } }   /* the first two always leave something, then about one in three */
+      if(/^vellmage_/.test(F)){ const n=(CHOICE.vmDrops=(CHOICE.vmDrops||0)); if(n<2 || Math.random()<0.35){ CHOICE.vmDrops=n+1; dropPart(MP,'Something of the magus stays behind, stiff as glass'); } }
       const n={vellwarden:[KP,2],velltwins:[KP,2],vellbell:[MP,1],vellwraith:[MP,2],vellorsolde:[MP,2]}[F]; if(n && !(CHOICE.vellParts||{})[F]){ (CHOICE.vellParts=CHOICE.vellParts||{})[F]=1; for(let k=0;k<n[1];k++) dropPart(n[0],'From what is left of it'); } }catch(e){} return r; }; }
   // Brother Anselm, the castle's alchemist: stone to the knee, but awake again since the Warden fell
   OBJ_DRAW.vk_anselm_legs=()=>{};

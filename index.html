@@ -33100,7 +33100,7 @@ function styleShop(kind){ closeDialog(); const old=document.getElementById('styl
 { const rwPair=t=>{ const h=[...t].reduce((a,c)=>a*31+c.charCodeAt(0)|0,11), ti=rwTierIdx(); return {t, a:(QUEST_GEAR[t] && ITEMS[QUEST_GEAR[t]] ? QUEST_GEAR[t] : rwPick(RW_MELEE[ti],h)), b:rwPick(CASTER_LOOT[ti],h+1)}; };
   const tileHTML=id=>`<div class="gi shop-slot rw-pick" data-item="${id}" style="cursor:pointer"><canvas width="80" height="80"></canvas><div class="gn">${ITEMS[id].name}</div><div class="gn" style="font-style:italic;color:#7a5a30">${SLOT_NAMES[ITEMS[id].slot]||''}</div></div>`;
   const showPick=(R,who)=>{ if(!dlgIsOpen()) say(who||'A Reward',['<i>'+(who?who+' has':'There is')+' something more for you.</i>'],[bye]);
-    const tx=document.getElementById('dlg-text'); const d=document.createElement('div'); d.className='dlg-gain'; const items=[R.a,R.b].filter(id=>id&&ITEMS[id]);
+    const tx=document.getElementById('dlg-text'); const d=document.createElement('div'); d.className='dlg-gain rw-box'; const items=[R.a,R.b].filter(id=>id&&ITEMS[id]);
     d.innerHTML='<div class="gl">Your reward for “'+R.t+'”: pick one</div><div class="gr">'+items.map(tileHTML).join('<span style="align-self:center;font:italic 13px Georgia;color:#7a5a30">or</span>')+'</div>'; tx.appendChild(d);
     d.querySelectorAll('.rw-pick').forEach(el=>{ try{ drawItemIcon(el.querySelector('canvas').getContext('2d'),el.dataset.item,80); }catch(e){}
       el.addEventListener('click',()=>{ d.querySelectorAll('.rw-pick').forEach(x=>x.classList.toggle('rw-sel',x===el)); });
@@ -33116,6 +33116,7 @@ function styleShop(kind){ closeDialog(); const old=document.getElementById('styl
       let r=null; try{ r=f(); }catch(e){} if(!r || r[0]!=='done') continue; (CHOICE.rwSeen=CHOICE.rwSeen||{})[t]=1;
       if(i0){ const c={}; i0.forEach(id=>c[id]=(c[id]||0)-1); invFlat().forEach(id=>c[id]=(c[id]||0)+1); if(Object.keys(c).some(id=>c[id]>0 && ITEMS[id] && SLOTS.includes(ITEMS[id].slot))){ rwSmall(t,0); continue; } }   // they already handed you gear of their own
       const R=rwPair(t); if(!R.a && !R.b) continue; CHOICE.rwPend=R; showPick(R,who); return; } };
+  window.rwChoose=(t,a,b,who)=>{ const R={t,a,b}; CHOICE.rwPend=R; showPick(R,who); let n=0; const keep=setInterval(()=>{ if(CHOICE.rwPend!==R || ++n>40){ clearInterval(keep); return; } if(dlgIsOpen() && !document.querySelector('#dlg-text .rw-box')) showPick(R,who); },150); };   // if the dialog is redrawn under it (the end of a fight can do that), the choice comes back   // a quest's own pair of rewards, shown the same way as every other
   window.rwLoot=(t,id)=>{ banner('Quest complete','#c8e0a0',1500); logMsg('Quest complete: “'+t+'”.','#c8e0a0'); if(!id || !ITEMS[id]) return;
     if(player.inv.indexOf(null)<0){ (CHOICE.rwQ=CHOICE.rwQ||[]).push({t,a:id,loot:true}); return; }   // no room: it waits for you
     const i0=invFlat(); giveQuestItem(id,true); logMsg('Among the spoils: '+ITEMS[id].name+'.','#8ac070'); try{ updateHud(); autosaveSoon(300); }catch(e){}
@@ -34205,9 +34206,10 @@ onUse(['vaultchest'],o=>{ if(areaId!=='brinevault') return; if(!CHOICE.eyeBoss){
       ...['A tree.','A root.','A king.','The earth.'].map(ans=>({label:'“'+ans+'”', fn:()=>{ if(ans!=='A root.'){ say('A Door of Root',"The rings stay dark. The voice says nothing more today.",[bye]); return; }
         closeDialog(); shake=Math.max(shake,8); logMsg('The rings blaze gold, and the door unknots itself. In the hall beyond, on a throne grown through with roots, something that was once a king opens its eyes.','#f0d090');
         dqSpawn(o,[{name:'The Hollow King', type:'husk', faction:'hk_king', opts:{...HUSK(), equip:{...(HUSK().equip||{}), head:'bog_crown'}}, mult:3.2, tier:4}]); }})), bye]); });
-  function hkReward(){ say('The Hollow King',["<i>The thing on the throne falls into dry leaves and old bronze. The roots around the throne relax, and in the quiet you hear the great tree above you breathe out.</i>","Among the roots, two things that were his: a staff of living root, and a shield grown over a bronze rim. The root lets you take one."],[
-      {label:'Take the Kingroot Staff.', fn:()=>{ giveQuestItem('staff_kingroot',true); CHOICE.hkQ='done'; giveXp(260,"The Hollow King's Root"); updateHud(); closeDialog(); try{ autosaveSoon(300); }catch(e){} }},
-      {label:'Take the Kingroot Bulwark.', fn:()=>{ giveQuestItem('kingroot_shield',true); CHOICE.hkQ='done'; giveXp(260,"The Hollow King's Root"); updateHud(); closeDialog(); try{ autosaveSoon(300); }catch(e){} }}]); }
+  function hkReward(){ CHOICE.hkQ='done'; giveXp(260,"The Hollow King's Root"); updateHud();
+    say('The Hollow King',["<i>The thing on the throne falls into dry leaves and old bronze. The roots around the throne relax, and in the quiet you hear the great tree above you breathe out.</i>","Among the roots, two things that were his: a staff of living root, and a shield grown over a bronze rim. The root lets you take one."],[bye]);
+    try{ rwChoose("The Hollow King's Root",'staff_kingroot','kingroot_shield','The Hollow King'); }catch(e){ giveQuestItem('staff_kingroot',true); }
+    try{ autosaveSoon(300); }catch(e){} }
   // ── the journal ──
   const rl=k=>RC_LABEL[(RCR[k]||{}).q]||'the Rootdeep';
   JOURNAL.push(['The Lost Wardens', ()=>{ const Q=lwQ(); if(!Q) return null; if(Q==='done') return ['done',"You followed the Wardens' marks down through the Rootdeep. Aelin was gone; "+(CHOICE.lwEnd==='freed'?"Thessan you cut free of the roots and sent home to Faelith.":"Thessan you put out of his misery before the root could finish him.")];

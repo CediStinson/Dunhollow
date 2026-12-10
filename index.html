@@ -15511,7 +15511,13 @@ function mapLayout(){
       if(pos[id].u+ea.i+ea.du===pos[t.to].u+eb.i && pos[id].v+ea.j+ea.dv===pos[t.to].v+eb.j) return;   // they meet
       MAP_LINKS.push({a:id, ai:[ea.i,ea.j], b:t.to, bi:[eb.i,eb.j], du:ea.du, dv:ea.dv, grid:false, back:true}); }); });
     MAP_LINKS.forEach(l=>{ if(l.grid || l.back || !surf(l.a) || !surf(l.b)) return; const x0=pos[l.a].u+l.ai[0]+0.5+l.du*0.5, y0=pos[l.a].v+l.ai[1]+0.5+l.dv*0.5, x1=pos[l.b].u+l.bi[0]+0.5-l.du*0.5, y1=pos[l.b].v+l.bi[1]+0.5-l.dv*0.5;
-      for(let s=0;s<=1 && !l.back;s+=0.04){ const x=x0+(x1-x0)*s, y=y0+(y1-y0)*s; if(Object.keys(pos).some(o=>o!==l.a && o!==l.b && surf(o) && x>pos[o].u+0.05 && x<pos[o].u+AREAS[o].w-0.05 && y>pos[o].v+0.05 && y<pos[o].v+AREAS[o].h-0.05)) l.back=true; } }); }
+      for(let s=0;s<=1 && !l.back;s+=0.04){ const x=x0+(x1-x0)*s, y=y0+(y1-y0)*s; if(Object.keys(pos).some(o=>o!==l.a && o!==l.b && surf(o) && x>pos[o].u+0.05 && x<pos[o].u+AREAS[o].w-0.05 && y>pos[o].v+0.05 && y<pos[o].v+AREAS[o].h-0.05)) l.back=true; } });
+    // below ground, two chambers each placed from a different neighbour can end up with their doors out of line and nothing drawn between: run a bent passage from door to door, behind the chambers
+    const under=id=>{ const A=AREAS[id]; return A && pos[id] && !surf(id); };
+    Object.keys(pos).filter(under).forEach(id=>{ const A=AREAS[id]; tps(id).forEach(t=>{ const B=AREAS[t.to]; if(!under(t.to) || (B.layer||0)!==(A.layer||0) || MAP_LINKS.some(l=>(l.a===id&&l.b===t.to)||(l.a===t.to&&l.b===id))) return;
+      const bk=tps(t.to).find(o=>o.to===id); if(!bk) return; const ea=edge(A,t), eb=edge(B,bk);
+      if(pos[id].u+ea.i+ea.du===pos[t.to].u+eb.i && pos[id].v+ea.j+ea.dv===pos[t.to].v+eb.j) return;   // they meet
+      MAP_LINKS.push({a:id, ai:[ea.i,ea.j], b:t.to, bi:[eb.i,eb.j], du:ea.du, dv:ea.dv, bdu:eb.du, bdv:eb.dv, grid:false, back:true, elbow:true}); }); }); }
   return MAP_LAYOUT=pos;
 }
 // an underground of chambers on a grid (the Undercity, the Old Workings): every column shares one centre line and every row another, so a door always meets the door
@@ -15582,6 +15588,13 @@ function renderMap(cv,V){                             // V: {zoom, px, py, label
     c.globalAlpha=1;
   });
   function mapLink(l){ if(!ids.includes(l.a) || !ids.includes(l.b)) return; const pa=L[l.a], pb=L[l.b];   // a track between two doors the map had to pull apart
+    if(l.elbow){ const ax=pa.u+l.ai[0]+0.5+l.du*0.5, ay=pa.v+l.ai[1]+0.5+l.dv*0.5, bx=pb.u+l.bi[0]+0.5+l.bdu*0.5, by=pb.v+l.bi[1]+0.5+l.bdv*0.5;   // a bent passage: out of each door, then round the corner to meet
+      const a1=[ax+l.du*0.8, ay+l.dv*0.8], b1=[bx+l.bdu*0.8, by+l.bdv*0.8], pts=[[ax,ay],a1];
+      if(l.du) pts.push([ (a1[0]+b1[0])/2, a1[1] ], [ (a1[0]+b1[0])/2, b1[1] ]); else pts.push([ a1[0], (a1[1]+b1[1])/2 ], [ b1[0], (a1[1]+b1[1])/2 ]);
+      if(l.bdu && !l.du) pts.splice(2,2,[b1[0],a1[1]]); else if(l.bdv && !l.dv) pts.splice(2,2,[a1[0],b1[1]]);   // doors on walls at right angles: one corner is enough
+      pts.push(b1,[bx,by]); const q=pts.map(([u,v])=>P2(u,v));
+      c.save(); c.lineCap='square'; c.lineJoin='miter'; c.strokeStyle='rgba(14,9,4,0.85)'; c.lineWidth=Math.max(3,k*1.0); c.beginPath(); q.forEach((p2,n)=>n?c.lineTo(p2[0],p2[1]):c.moveTo(p2[0],p2[1])); c.stroke();
+      c.strokeStyle='#6a5a48'; c.lineWidth=Math.max(1.4,k*0.55); c.stroke(); c.restore(); return; }
     const a=P2(pa.u+l.ai[0]+0.5+l.du*0.5, pa.v+l.ai[1]+0.5+l.dv*0.5), b=P2(pb.u+l.bi[0]+0.5-l.du*0.5, pb.v+l.bi[1]+0.5-l.dv*0.5);
     if(l.grid){ c.save(); c.lineCap='butt'; c.strokeStyle='rgba(14,9,4,0.85)'; c.lineWidth=Math.max(3,k*1.0); c.beginPath(); c.moveTo(a[0],a[1]); c.lineTo(b[0],b[1]); c.stroke();   // a passage between two chambers
       c.strokeStyle='#6a5a48'; c.lineWidth=Math.max(1.4,k*0.55); c.stroke(); c.restore(); return; }
@@ -31032,10 +31045,11 @@ OBJ_DRAW.rcshroom=o=>{ const q=P(o.i+0.5,o.j+0.5), s=o.small?0.6:1, col=[['#4a8a
   softShadow(q.x+3,q.y+2,22*s,7*s,0.3,3);
   const st=g.createLinearGradient(q.x-6*s,0,q.x+6*s,0); st.addColorStop(0,'#d8d0bc'); st.addColorStop(1,'#8a8270'); g.fillStyle=st; g.beginPath(); g.moveTo(q.x-6*s,q.y); g.quadraticCurveTo(q.x-3*s,q.y-H*0.5,q.x-4*s,q.y-H); g.lineTo(q.x+4*s,q.y-H); g.quadraticCurveTo(q.x+3*s,q.y-H*0.5,q.x+6*s,q.y); g.closePath(); g.fill();
   g.save(); g.globalCompositeOperation='lighter'; glow(q.x,q.y-H+4,44*s,22*s,col[2],0.4); g.restore();
-  g.fillStyle=col[1]; g.beginPath(); g.ellipse(q.x,q.y-H+2,30*s,8*s,0,0,Math.PI*2); g.fill();   // the gills, lit
-  g.strokeStyle='rgba(0,0,0,0.25)'; g.lineWidth=0.8; for(let k=-5;k<=5;k++){ g.beginPath(); g.moveTo(q.x,q.y-H+1); g.lineTo(q.x+k*5.6*s,q.y-H+2+Math.abs(k)*0.6*s); g.stroke(); }
-  const cg=g.createRadialGradient(q.x-8*s,q.y-H-14*s,2,q.x,q.y-H-6*s,34*s); cg.addColorStop(0,tone(col[0],0.3)); cg.addColorStop(1,tone(col[0],-0.3)); g.fillStyle=cg; g.beginPath(); g.moveTo(q.x-32*s,q.y-H); g.quadraticCurveTo(q.x-30*s,q.y-H-26*s,q.x,q.y-H-28*s); g.quadraticCurveTo(q.x+30*s,q.y-H-26*s,q.x+32*s,q.y-H); g.quadraticCurveTo(q.x,q.y-H+4*s,q.x-32*s,q.y-H); g.closePath(); g.fill();
-  g.fillStyle='rgba(255,255,240,0.4)'; for(let k=0;k<6;k++){ const a=-2.6+k*0.5; g.beginPath(); g.ellipse(q.x+Math.cos(a)*18*s,q.y-H-14*s+Math.sin(a)*8*s,2.4*s,1.6*s,0,0,Math.PI*2); g.fill(); } };
+  const sd=o.i*7+o.j*13+(o.v||0), cy=q.y-H; rotGills(g,q.x,cy,32*s,28*s,8*s,col[1],9);   // the gills, lit, tucked up under the cap and meeting its rim all round
+  const cg=g.createRadialGradient(q.x-8*s,cy-14*s,2,q.x,cy-6*s,34*s); cg.addColorStop(0,tone(col[0],0.15)); cg.addColorStop(0.6,tone(col[0],-0.15)); cg.addColorStop(1,tone(col[0],-0.5)); g.fillStyle=cg;
+  rotCap(g,q.x,cy,32*s,28*s,sd,8*s); g.fill(); g.strokeStyle='rgba(10,6,4,0.45)'; g.lineWidth=0.8; g.stroke();
+  g.strokeStyle='rgba(15,8,5,0.3)'; g.lineWidth=0.9; for(let k=0;k<4;k++){ const a=-0.75+k*0.5; g.beginPath(); g.moveTo(q.x+a*9*s,cy-24*s); g.quadraticCurveTo(q.x+a*20*s,cy-14*s,q.x+a*28*s,cy); g.stroke(); }   // splits in the old cap
+  fungusDots(g,q.x,cy,32*s,28*s,sd,7,'rgba(150,130,100,0.8)'); };
 OBJ_DRAW.rccocoon=o=>{ const q=P(o.i+0.5,o.j+0.5), split=(o.v||0)===1;   // a husk growing in a cocoon of bark and rot
   softShadow(q.x+2,q.y+2,16,6,0.3,3);
   const shape=()=>{ g.beginPath(); g.moveTo(q.x-12,q.y); g.bezierCurveTo(q.x-20,q.y-30,q.x-14,q.y-62,q.x,q.y-70); g.bezierCurveTo(q.x+14,q.y-62,q.x+20,q.y-30,q.x+12,q.y); g.closePath(); };
@@ -31346,6 +31360,10 @@ function rotCap(c,cx,cy,w,h,seed,sag){ const N=22, pts=[]; for(let q=0;q<=N;q++)
     pts.push([xx, cy+edge*edge*sag+rnd*h*0.08-notch]); }
   c.beginPath(); c.moveTo(pts[0][0],pts[0][1]); c.bezierCurveTo(cx-w*1.02,cy-h*0.7,cx-w*0.55,cy-h*1.02,cx,cy-h); c.bezierCurveTo(cx+w*0.55,cy-h*1.02,cx+w*1.02,cy-h*0.7,pts[N][0],pts[N][1]);
   for(let q=N-1;q>=0;q--) c.lineTo(pts[q][0],pts[q][1]); c.closePath(); return pts; }
+const rotGills=(c,cx,cy,w,h,sag,col,lines)=>{ const d=Math.max(4,sag*0.55+h*0.12); c.fillStyle=col; c.beginPath(); c.moveTo(cx-w*0.98,cy+sag*0.85); c.quadraticCurveTo(cx-w*0.6,cy-h*0.45,cx,cy-h*0.45); c.quadraticCurveTo(cx+w*0.6,cy-h*0.45,cx+w*0.98,cy+sag*0.85);
+  c.quadraticCurveTo(cx+w*0.55,cy+sag*0.7+d,cx,cy+d); c.quadraticCurveTo(cx-w*0.55,cy+sag*0.7+d,cx-w*0.98,cy+sag*0.85); c.closePath(); c.fill();   // the underside: up inside the cap, bulging just below its rim
+  c.save(); c.clip(); c.strokeStyle='rgba(0,0,0,0.45)'; c.lineWidth=0.6; for(let q=-lines;q<=lines;q++){ const a=q/lines; c.beginPath(); c.moveTo(cx+a*w*0.2,cy+d*0.9); c.lineTo(cx+a*w,cy+sag*Math.abs(a)*0.8-h*0.3); c.stroke(); }   // gill blades running out to the rim
+  c.fillStyle='rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(cx,cy+d*0.6,w*0.22,d*0.45,0,0,Math.PI*2); c.fill(); c.restore(); };
 const fungusDots=(c,cx,cy,w,h,seed,n,col)=>{ for(let q=0;q<n;q++){ const a=((Math.sin(seed*9.1+q*4.7)+1)/2)*1.6-0.8, b=(Math.sin(seed*2.3+q*7.9)+1)/2, px=cx+a*w*0.9, py=cy-h*(0.25+b*0.65)*(1-Math.abs(a)*0.45), r=1+((q*7+seed)%3)*0.7;   // pustules: a wet bead with a dark pore
     if(q%3===2){ c.strokeStyle=col; c.lineWidth=0.7; c.beginPath(); c.ellipse(px,py,r*1.3,r*0.8,0.3,0,Math.PI*2); c.stroke(); continue; }   /* one burst open, a crusted ring */
     c.fillStyle='rgba(0,0,0,0.25)'; c.beginPath(); c.ellipse(px,py+r*0.4,r*1.2,r*0.7,0,0,Math.PI*2); c.fill(); c.fillStyle=col; c.beginPath(); c.ellipse(px,py,r*1.1,r*0.75,0.3,0,Math.PI*2); c.fill(); c.fillStyle='rgba(255,250,220,0.35)'; c.beginPath(); c.arc(px-r*0.35,py-r*0.25,r*0.3,0,Math.PI*2); c.fill(); } };
@@ -31376,13 +31394,11 @@ function drawSporeling(x,B,e,pose){ const fade=e.dead?Math.max(0,1-(e.fallT||0)/
   [-1,1].forEach(s=>{ const reach=(s===fl)?sk*13:0, up=k*10, ax=bx+s*7, ex=bx+s*(13+reach), ey=y-14-up+Math.sin(t*0.7+s)*1.2;   // long thin arms, three hooked fingers of fungus
     g.strokeStyle='#9a8e74'; g.lineWidth=2.6; g.lineCap='round'; g.beginPath(); g.moveTo(ax,y-28); g.quadraticCurveTo(bx+s*15,y-26-up,ex,ey); g.stroke();
     g.strokeStyle='#7a6e58'; g.lineWidth=1.2; [-1,0,1].forEach(o=>{ g.beginPath(); g.moveTo(ex,ey); g.quadraticCurveTo(ex+s*2.5,ey+2+o,ex+s*(2+o*0.6),ey+5+o*1.2); g.stroke(); }); });
-  const cy=y-37-k*3, cg=g.createRadialGradient(bx-7,cy-12,1,bx,cy-4,24); cg.addColorStop(0,tone(C[0],0.22)); cg.addColorStop(0.6,C[0]); cg.addColorStop(1,tone(C[0],-0.45)); g.fillStyle=cg;
+  const cy=y-37-k*3; rotGills(g,bx,cy,21,19,6,C[1],7); const cg=g.createRadialGradient(bx-7,cy-12,1,bx,cy-4,24); cg.addColorStop(0,tone(C[0],0.22)); cg.addColorStop(0.6,C[0]); cg.addColorStop(1,tone(C[0],-0.45)); g.fillStyle=cg;
   const rim=rotCap(g,bx,cy,21,19,sd0,6); g.fill(); g.strokeStyle='rgba(15,8,5,0.5)'; g.lineWidth=0.8; g.stroke();
   g.strokeStyle='rgba(20,12,8,0.35)'; g.lineWidth=0.9; for(let q=0;q<3;q++){ const a=-0.7+q*0.7; g.beginPath(); g.moveTo(bx+a*6,cy-16); g.quadraticCurveTo(bx+a*12,cy-9,bx+a*17,cy-1); g.stroke(); }   // splits in the skin of the cap
   g.fillStyle='rgba(225,215,170,0.15)'; g.beginPath(); g.ellipse(bx-7,cy-12,6,3,-0.4,0,Math.PI*2); g.fill();   // a wet sheen
   fungusDots(g,bx,cy,21,19,sd0,6,'rgba(150,120,90,0.85)');
-  g.fillStyle=C[1]; g.beginPath(); g.moveTo(rim[2][0],rim[2][1]); g.quadraticCurveTo(bx,cy+6,rim[20][0],rim[20][1]); g.quadraticCurveTo(bx,cy+1,rim[2][0],rim[2][1]); g.fill();   // dark gills under the rim
-  g.strokeStyle='rgba(0,0,0,0.4)'; g.lineWidth=0.5; for(let q=-6;q<=6;q++){ g.beginPath(); g.moveTo(bx,cy+2); g.lineTo(bx+q*2.6,cy+3.5); g.stroke(); }
   g.strokeStyle='rgba(205,195,160,0.4)'; g.lineWidth=0.7; [3,8,14,19].forEach((q,n)=>{ const [rx,ry]=rim[q], L=4+((n*5+sd0)%4)*2+Math.sin(t*0.5+n)*1.2; g.beginPath(); g.moveTo(rx,ry); g.quadraticCurveTo(rx+Math.sin(t*0.4+n)*1.5,ry+L*0.6,rx,ry+L); g.stroke(); });   // threads of slime hanging off the cap
   if(!back){ g.save(); [[-5,cy+5,1.5],[4,cy+4,1.2],[0,cy+8,0.9]].forEach(([dx,yy,r])=>{ g.fillStyle='rgba(10,6,4,0.85)'; g.beginPath(); g.ellipse(bx+dx+fl*1.5,yy,r*2,r*1.6,0,0,Math.PI*2); g.fill(); });   // sunken eye pits under the cap, a mean pinprick in each
     g.globalCompositeOperation='lighter'; [[-5,cy+5,1.5],[4,cy+4,1.2],[0,cy+8,0.9]].forEach(([dx,yy,r])=>{ g.fillStyle=`rgba(${C[2]},0.95)`; g.beginPath(); g.arc(bx+dx+fl*1.5,yy,r*0.6,0,Math.PI*2); g.fill(); glow(bx+dx+fl*1.5,yy,4,3,C[2],0.35); }); g.restore(); }
@@ -31414,14 +31430,12 @@ function drawCapbrute(x,B,e,pose){ const fade=e.dead?Math.max(0,1-(e.fallT||0)/1
     g.fillStyle='#857a62'; g.beginPath(); g.ellipse(hx,hy+2,10,12,0,0,Math.PI*2); g.fill(); g.fillStyle='#6e6450'; [[-5,-6,4],[6,-4,3.5],[-2,6,3],[5,7,2.6]].forEach(([a,b,r])=>{ g.beginPath(); g.arc(hx+a,hy+2+b,r,0,Math.PI*2); g.fill(); });
     g.strokeStyle='rgba(30,22,16,0.6)'; g.lineWidth=1; g.beginPath(); g.ellipse(hx,hy+2,10,12,0,0,Math.PI*2); g.stroke();
     g.strokeStyle='#5e5442'; g.lineWidth=2; [-5,-1,3,7].forEach((o,n)=>{ const L=7+n%2*3; g.beginPath(); g.moveTo(hx+o,hy+11); g.quadraticCurveTo(hx+o+s*2,hy+12+L*0.6,hx+o+s*(1+n%2),hy+12+L); g.stroke(); }); });   // root-fingers hanging from the fist
-  const cy=-100-k*4, cg=g.createRadialGradient(-14,cy-20,2,0,cy-8,54); cg.addColorStop(0,'#9a4a32'); cg.addColorStop(0.55,'#6a2a1e'); cg.addColorStop(1,'#2a100c'); g.fillStyle=cg;   // the great cap, the dull red of an old wound
+  const cy=-100-k*4; rotGills(g,0,cy,52,40,14,'#2e1e16',11); const cg=g.createRadialGradient(-14,cy-20,2,0,cy-8,54); cg.addColorStop(0,'#9a4a32'); cg.addColorStop(0.55,'#6a2a1e'); cg.addColorStop(1,'#2a100c'); g.fillStyle=cg;   // the great cap, the dull red of an old wound
   const rim=rotCap(g,0,cy,52,40,sd0,14); g.fill(); g.strokeStyle='rgba(10,4,2,0.55)'; g.lineWidth=1.2; g.stroke();
   g.strokeStyle='rgba(15,6,4,0.4)'; g.lineWidth=1.2; for(let q=0;q<5;q++){ const a=-1+q*0.5; g.beginPath(); g.moveTo(a*12,cy-34); g.bezierCurveTo(a*26,cy-26,a*36,cy-14,a*44,cy+2); g.stroke(); }
   g.fillStyle='rgba(60,20,14,0.45)'; [[-22,-20,10,6],[18,-12,8,5],[4,-30,7,4]].forEach(([a,b,rx,ry])=>{ g.beginPath(); g.ellipse(a,cy+b,rx,ry,0.3,0,Math.PI*2); g.fill(); });   // dark rotten patches
   g.fillStyle='rgba(235,200,170,0.13)'; g.beginPath(); g.ellipse(-18,cy-24,14,5,-0.35,0,Math.PI*2); g.fill();
   fungusDots(g,0,cy,52,40,sd0,11,'rgba(150,96,70,0.9)');
-  g.fillStyle='#2e1e16'; g.beginPath(); g.moveTo(rim[2][0],rim[2][1]); g.quadraticCurveTo(0,cy+16,rim[20][0],rim[20][1]); g.quadraticCurveTo(0,cy+4,rim[2][0],rim[2][1]); g.fill();
-  g.strokeStyle='rgba(0,0,0,0.45)'; g.lineWidth=0.7; for(let q=-9;q<=9;q++){ g.beginPath(); g.moveTo(0,cy+6); g.lineTo(q*4.6,cy+9+Math.abs(q)*0.3); g.stroke(); }
   g.fillStyle='rgba(205,195,165,0.28)'; g.strokeStyle='rgba(215,205,175,0.42)'; g.lineWidth=0.7;   // a torn lace veil hanging from under the cap, like a stinkhorn's
   const VL=[-30,-20,-10,0,10,20,30]; VL.forEach((vx,n)=>{ const L=18+((n*7+sd0)%5)*4+Math.sin(t*0.6+n)*2; if(n%3===2 && n>0) return; g.beginPath(); g.moveTo(vx,cy+10); g.quadraticCurveTo(vx+Math.sin(t*0.5+n)*3,cy+10+L*0.5,vx+Math.sin(t*0.4+n)*2,cy+10+L); g.stroke(); });
   for(let r2=0;r2<2;r2++){ g.beginPath(); for(let q=0;q<VL.length;q++){ const yy=cy+18+r2*10+Math.sin(q*1.7+r2)*2; q?g.lineTo(VL[q],yy):g.moveTo(VL[q],yy); } g.stroke(); }

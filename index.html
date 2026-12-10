@@ -36460,7 +36460,8 @@ function tessSew(back){ const T='Tessaly', have=invCount('moonbell'), pl=playerL
 const NO_COIN=new Set(['mail','blackmail','brightmail','helm_full','longsword','plate_boots','iron_bracers','iron_pauldrons','brig_spaulders','anvil_pauldrons','delver_pauldrons','bronze_pauldrons',
   'studded_caps','studded_spaulder','fur_cloak','elf_cloak','tricorn','pirate_coat','shamshir','tabar','duneglass_glaive','bronze_mace','scale_coat','lamellar','sunforged_cuirass','sun_crown',
   'sun_shield','scarab_circlet','bronze_bracers','dwarf_harness','scimitar','desert_lance']);
-{ const _sf=shopFrom; shopFrom=function(name,stock,...r){ return _sf.call(this,name,Array.isArray(stock)?stock.filter(id=>!NO_COIN.has(id)):stock,...r); }; }
+{ const _sf=shopFrom; shopFrom=function(name,stock,...r){ if(Array.isArray(stock) && stock.key==='gratis') return _sf.call(this,name,stock,...r);   /* Gratis gives away everything, even what no shop sells */
+  return _sf.call(this,name,Array.isArray(stock)?stock.filter(id=>!NO_COIN.has(id)):stock,...r); }; }
 RW_MELEE.forEach(L=>{ for(let k=L.length-1;k>=0;k--) if(NO_COIN.has(L[k])) L.splice(k,1); });   // the generic pool keeps only the generic pieces
 // chest finds: a chest, crate or barrel on the Wrack Coast or in the desert sometimes holds one of these, each once only
 const CHEST_FINDS={ 'The Wrack Coast':['tricorn','pirate_coat'], 'The Desert':['sun_crown','sun_shield','scarab_circlet','desert_lance'] };
@@ -37261,9 +37262,8 @@ const brickTower=function(c,i,j,r,H,o={}){ const q=P(i,j), rx=r*32, ry=r*16, rnd
   c.restore(); }
 
 // an octagonal tower of big rough-dressed blocks, like the rooms inside Vellmoor's towers: faces square to the grid, so a door sits flat on one. The top is broken (o.ruin) or whole with a parapet, and may carry a belfry and a slate cap
-const octTower=function(c,ci,cj,a,H,o={}){ const rnd=rr(o.seed||4), base=o.col||[150,144,134], bh=14, R=a/Math.cos(Math.PI/8), V=[];
-  for(let k=0;k<8;k++){ const t=Math.PI/8+k*Math.PI/4; V.push([ci+Math.cos(t)*R, cj+Math.sin(t)*R]); }   // V[k]..V[k+1] is the face whose normal points at k*45°+45°/2+22.5° → face k normal angle (k+0.5)*45°+... 
-  const faces=[]; for(let k=0;k<8;k++){ const A=V[k], B=V[(k+1)%8], nx=Math.cos((k+1)*Math.PI/4), ny=Math.sin((k+1)*Math.PI/4); faces.push({A,B,nx,ny,k,vis:nx+ny>0.05, light:(-nx+ny)/Math.SQRT2}); }
+const octTower=function(c,ci,cj,a,H,o={}){ const rnd=rr(o.seed||4), base=o.col||[150,144,134], bh=14, cut=o.cut??a*0.4, e=a-cut, R=a, V=[[a,-e],[a,e],[e,a],[-e,a],[-a,e],[-a,-e],[-e,-a],[e,-a]].map(([x,y])=>[ci+x,cj+y]);   // like the rooms inside: long straight sides square to the grid, short diagonal ones at the corners
+  const faces=[]; for(let k=0;k<8;k++){ const A=V[k], B=V[(k+1)%8], nx=Math.cos(k*Math.PI/4), ny=Math.sin(k*Math.PI/4); faces.push({A,B,nx,ny,k,vis:nx+ny>0.05, light:(-nx+ny)/Math.SQRT2}); }
   const top=[]; for(let k=0;k<8;k++) top.push(o.ruin ? H*(0.8+rnd()*0.2)-(k===o.breachK?H*0.38:0) : H);   // height at each corner
   const pt=(p,h)=>{ const q=P(p[0],p[1]); return {x:q.x,y:q.y-h}; }, lerp=(A,B,t)=>[A[0]+(B[0]-A[0])*t, A[1]+(B[1]-A[1])*t];
   c.save();
@@ -37287,23 +37287,23 @@ const octTower=function(c,ci,cj,a,H,o={}){ const rnd=rr(o.seed||4), base=o.col||
       const b0=pt(m0,yb), b1=pt(m1,yb), t0=pt(m0,yt), t1=pt(m1,yt), cx=(t0.x+t1.x)/2, cy=(t0.y+t1.y)/2, hw=Math.abs(t1.x-t0.x)/2;
       c.fillStyle='#0d0b09'; c.beginPath(); c.moveTo(b0.x,b0.y); c.lineTo(t0.x,t0.y); c.quadraticCurveTo(cx,cy-hw*1.6-(t1.y-t0.y)*0,t1.x,t1.y); c.lineTo(b1.x,b1.y); c.closePath(); c.fill();
       c.strokeStyle='rgba(205,195,175,0.4)'; c.lineWidth=2; c.beginPath(); c.moveTo(t0.x,t0.y); c.quadraticCurveTo(cx,cy-hw*1.6,t1.x,t1.y); c.stroke();
-      if(f.k===0){ const bx=cx, by=cy-hw*0.5; c.strokeStyle='#3a2e22'; c.lineWidth=2; c.beginPath(); c.moveTo(bx,cy-hw*0.9); c.lineTo(bx,by); c.stroke();   // the bell, still
+      if(f.k===1){ const bx=cx, by=cy-hw*0.5; c.strokeStyle='#3a2e22'; c.lineWidth=2; c.beginPath(); c.moveTo(bx,cy-hw*0.9); c.lineTo(bx,by); c.stroke();   // the bell, still
         const bw=hw*0.75, bg=c.createLinearGradient(bx-bw,0,bx+bw,0); bg.addColorStop(0,'#5a4a2a'); bg.addColorStop(0.4,'#9a8248'); bg.addColorStop(1,'#3a3020'); c.fillStyle=bg; c.beginPath(); c.moveTo(bx-bw*0.4,by); c.quadraticCurveTo(bx-bw*0.6,by+bw*0.7,bx-bw,by+bw*1.4); c.lineTo(bx+bw,by+bw*1.4); c.quadraticCurveTo(bx+bw*0.6,by+bw*0.7,bx+bw*0.4,by); c.closePath(); c.fill();
         c.fillStyle='rgba(150,110,255,0.25)'; c.beginPath(); c.ellipse(bx,by+bw*1.4,bw,bw*0.28,0,0,7); c.fill(); } }
     if(!o.ruin){ for(let m=0;m<4;m++){ if(m%2) continue; const t0=m/4+0.02, t1=(m+1)/4-0.02, p0=pt(lerp(f.A,f.B,t0),H), p1=pt(lerp(f.A,f.B,t1),H);   // the parapet's merlons
         c.fillStyle=`rgb(${base[0]+sh|0},${base[1]+sh|0},${base[2]+sh|0})`; c.beginPath(); c.moveTo(p0.x,p0.y); c.lineTo(p1.x,p1.y); c.lineTo(p1.x,p1.y-13); c.lineTo(p0.x,p0.y-13); c.closePath(); c.fill(); c.strokeStyle='rgba(0,0,0,0.25)'; c.lineWidth=0.8; c.stroke(); } }
   });
   if(o.ivy){ const fv=faces.filter(f=>f.vis); for(let m=0;m<o.ivy;m++){ const f=fv[m%fv.length], t=0.15+rnd()*0.7; let h=Math.min(top[f.k],top[(f.k+1)%8])*0.8; for(let s2=0;s2<30 && h>0;s2++){ const q=pt(lerp(f.A,f.B,t),h); c.fillStyle=['#3e5a2a','#4e6e32','#2e4620'][s2%3]; c.beginPath(); c.ellipse(q.x+(rnd()-0.5)*6,q.y,3.4,2.4,rnd(),0,7); c.fill(); h-=5; } } }
-  if(o.roof && !o.ruin){ const apex=pt([ci,cj],H+R*44), inset=0.9;   // the slate cap, an eight-sided spire, with a hole torn in it
+  if(o.roof && !o.ruin){ const apex=pt([ci,cj],H+R*40), inset=0.9;   // the slate cap, an eight-sided spire, with a hole torn in it
     faces.filter(f=>f.vis).sort((p,q)=>(p.A[0]+p.A[1]+p.B[0]+p.B[1])-(q.A[0]+q.A[1]+q.B[0]+q.B[1])).forEach(f=>{ const A=pt(lerp([ci,cj],f.A,inset),H+6), B=pt(lerp([ci,cj],f.B,inset),H+6), sh=f.light*30;
       c.fillStyle=`rgb(${70+sh|0},${76+sh|0},${84+sh|0})`; c.beginPath(); c.moveTo(A.x,A.y); c.lineTo(B.x,B.y); c.lineTo(apex.x,apex.y); c.closePath(); c.fill();
       c.strokeStyle='rgba(0,0,0,0.25)'; c.lineWidth=1; for(let r2=1;r2<6;r2++){ const t=r2/6; c.beginPath(); c.moveTo(A.x+(apex.x-A.x)*t,A.y+(apex.y-A.y)*t); c.lineTo(B.x+(apex.x-B.x)*t,B.y+(apex.y-B.y)*t); c.stroke(); }
-      if(f.k===7){ const m=(u,v)=>({x:A.x+(B.x-A.x)*u+(apex.x-A.x)*v, y:A.y+(B.y-A.y)*u+(apex.y-A.y)*v}); const h1=m(0.25,0.3),h2=m(0.6,0.25),h3=m(0.55,0.5),h4=m(0.3,0.55); c.fillStyle='#0d0b09'; c.beginPath(); c.moveTo(h1.x,h1.y); c.lineTo(h2.x,h2.y); c.lineTo(h3.x,h3.y); c.lineTo(h4.x,h4.y); c.closePath(); c.fill(); c.strokeStyle='#3a2e22'; c.lineWidth=1.5; c.beginPath(); c.moveTo(h1.x,h1.y); c.lineTo(h3.x,h3.y); c.stroke(); } });
+      if(f.k===0){ const m=(u,v)=>({x:A.x+(B.x-A.x)*u+(apex.x-A.x)*v, y:A.y+(B.y-A.y)*u+(apex.y-A.y)*v}); const h1=m(0.25,0.3),h2=m(0.6,0.25),h3=m(0.55,0.5),h4=m(0.3,0.55); c.fillStyle='#0d0b09'; c.beginPath(); c.moveTo(h1.x,h1.y); c.lineTo(h2.x,h2.y); c.lineTo(h3.x,h3.y); c.lineTo(h4.x,h4.y); c.closePath(); c.fill(); c.strokeStyle='#3a2e22'; c.lineWidth=1.5; c.beginPath(); c.moveTo(h1.x,h1.y); c.lineTo(h3.x,h3.y); c.stroke(); } });
     c.strokeStyle='#6a5a3a'; c.lineWidth=2; c.beginPath(); c.moveTo(apex.x,apex.y); c.lineTo(apex.x,apex.y-16); c.moveTo(apex.x-5,apex.y-10); c.lineTo(apex.x+5,apex.y-10); c.stroke(); }
   c.restore(); };
 OBJ_DRAW.vk_btower=o=>octTower(g,o.ci??(o.i+o.r),o.cj??(o.j+o.r),o.r/Math.SQRT2,o.H||120,{seed:o.seed,slits:[0.62,0.34],ivy:4,ruin:true,breachK:(o.seed||0)%3});
 // the bell tower of Vellmoor: eight-sided like its rooms, whole to the top, slit windows climbing it, an open belfry with the silent bell, a parapet and a slate spire with a hole torn in it
-OBJ_DRAW.vk_belltower=o=>octTower(g,o.ci??(o.i+o.r),o.cj??(o.j+o.r),o.a??(o.r/Math.SQRT2),o.H||480,{seed:o.seed,slits:[0.16,0.3,0.44,0.58,0.71],ivy:3,belfry:true,roof:true});
+OBJ_DRAW.vk_belltower=o=>octTower(g,o.ci??(o.i+o.r),o.cj??(o.j+o.r),o.a??(o.r/Math.SQRT2),o.H||480,{cut:o.cut,seed:o.seed,slits:[0.16,0.3,0.44,0.58,0.71],ivy:3,belfry:true,roof:true});
 
 // ── flagstones, stone by stone: irregular sizes, gaps of dirt, bevelled edges, tilts, chips, moss and grit
 // the gatehouse crest: a carved stone shield with Vellmoor's tower, worn grey with a trace of old gilt, and a banner hanging either side
@@ -37569,26 +37569,26 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
     vellbailey:{ ...BASE, w:20, h:14, theme:'road', label:'Castle Vellmoor · The Outer Bailey', dens:0, mapShow:true, alpine:()=>0.25,
       objects:wideObjs('vellbailey',()=>{ const l=[ {type:'teleporter', i:9, j:13, to:'vellgate', entry:'fromBailey', locked:()=>false, onLocked:()=>say('The Gate',["The great bar is down across the gate, as thick as a man and rusted into its brackets. It will not lift by hand. A chain runs from it to a winch by the wall."],[bye])},
           {type:'vk_flags', i:6, j:1, fp:[7,13], seed:31, miss:0.24, noblock:true, flat:true, dz:-99}, {type:'vk_flags', i:13, j:3, fp:[5,3], seed:33, miss:0.3, noblock:true, flat:true, dz:-99},
-          {type:'vk_bwall', i:0, j:0, fp:[8,1], H:280, seed:41}, {type:'vk_bwall', i:8, j:0, fp:[4,1], H:300, seed:43}, {type:'vk_bwall', i:12, j:0, fp:[4,1], H:280, seed:45, breachAt:0.12, breachW:0.08}, {type:'vk_belltower', i:16, j:0, fp:[4,4], ci:17.6, cj:2.3, a:2.3, r:3.25, H:600, seed:47, dz:21.5},   // as wide as its rooms inside, standing in the corner of the walls
+          {type:'vk_bwall', i:0, j:0, fp:[8,1], H:280, seed:41}, {type:'vk_bwall', i:8, j:0, fp:[4,1], H:300, seed:43}, {type:'vk_bwall', i:12, j:0, fp:[4,1], H:280, seed:45, breachAt:0.12, breachW:0.08}, {type:'vk_belltower', i:15, j:0, fp:[5,5], ci:17.3, cj:2.7, a:2.7, cut:1.15, H:620, seed:47, dz:22.5},   // as wide as its rooms inside, standing in the corner of the walls
          
           {type:'vk_bwall', i:0, j:1, fp:[1,13], H:270, seed:49, breachAt:0.8, breachW:0.05},
           {type:'vk_door', i:10, j:1, side:'r', wj:1, u:10, w:0.72, h:118, leaf:true, lit:true}, {type:'teleporter', i:10, j:1, to:'vellhall', entry:'fromBailey'},
-          {type:'vk_door', i:14, j:1, side:'r', wj:1, u:14.5, w:0.5, h:84}, {type:'teleporter', i:14, j:1, to:'vellchapel', entry:'fromBailey'},
+          {type:'vk_door', i:13, j:1, side:'r', wj:1, u:13.5, w:0.5, h:84}, {type:'teleporter', i:13, j:1, to:'vellchapel', entry:'fromBailey'},
           {type:'vk_door', i:1, j:5, side:'l', wi:1, u:5.5, w:0.45, h:76, leaf:true}, {type:'teleporter', i:1, j:5, to:'vellguard', entry:'fromBailey'},
-          {type:'vk_door', i:17, j:4, side:'r', wj:4.6, u:18.0, w:0.4, h:68, sealed:true}, {type:'rune', i:17, j:5, text:"A narrow door in the foot of the bell tower, sealed with a ring of violet light that turns slowly as you watch. High above, the bell is silent. Something up there is waiting for it to ring."},
+          {type:'vk_door', i:17, j:5, side:'r', wj:5.4, u:17.3, w:0.4, h:68, sealed:true, noblock:true}, {type:'rune', i:17, j:6, text:"A narrow door in the foot of the bell tower, sealed with a ring of violet light that turns slowly as you watch. High above, the bell is silent. Something up there is waiting for it to ring."},
           {type:'vk_winch', i:11, j:12},
           {type:'vk_well', i:4, j:7}, {type:'vk_brokentable', i:13, j:9}, {type:'vk_beam', i:14, j:10, rot:-0.3, noblock:true}, {type:'vk_heap', i:19, j:6, s:1.2, seed:51, noblock:true}, {type:'vk_heap', i:2, j:2, s:1, seed:53, noblock:true}, {type:'vk_heap', i:13, j:2, s:0.9, seed:55, beam:0.4, noblock:true},
           FIG(6,6,[4,7],COURT({gender:'f',hair:5,equip:{torso:'smock',legs:'trousers'}}),5), FIG(8,9,[10,1],COURT({skin:1,equip:{torso:'shirt',armor:'jerkin'}}),7), FIG(3,10,[4,7],COURT({gender:'f',hair:3,equip:{torso:'tunic_green'}}),9),
           FIG(15,6,[10,1],COURT({beard:3,equip:{torso:'tunic_red',armor:'gambeson'}}),11), FIG(11,5,[10,1],COURT({equip:{head:'kettle',torso:'shirt',armor:'mail',weapon:'spear'}}),13,{cracks:3}), FIG(16,11,[10,1],COURT({gender:'f',hair:4,equip:{torso:'smock'}}),15,{moss:true}),
           {type:'rune', i:7, j:7, text:"A girl with a basket on her hip, turned to grey stone mid-stride. There are stone apples in the basket. One is halfway to the ground, held in the air by nothing at all."},
           {type:'vk_bedroll', i:2, j:12, noblock:true}, {type:'campfire', i:4, j:12},
-          {type:'bones', i:14, j:12, noblock:true}, {type:'vk_sword', i:12, j:8, rot:0.6, noblock:true}, {type:'vk_puddle', i:9, j:7, s:1, seed:4, noblock:true, flat:true, dz:-96}, {type:'vk_puddle', i:15, j:5, s:0.8, seed:6, noblock:true, flat:true, dz:-96},
-          {type:'vk_crow', i:10, j:0, h:304, noblock:true}, {type:'vk_crow', i:17, j:2, h:612, noblock:true}, {type:'vk_crow', i:4, j:7, h:30, noblock:true}, {type:'vk_banner', i:7, j:1}, {type:'vk_banner', i:13, j:1} ];
+          {type:'bones', i:14, j:12, noblock:true}, {type:'vk_sword', i:12, j:8, rot:0.6, noblock:true}, {type:'vk_puddle', i:9, j:7, s:1, seed:4, noblock:true, flat:true, dz:-96}, {type:'vk_puddle', i:13, j:6, s:0.8, seed:6, noblock:true, flat:true, dz:-96},
+          {type:'vk_crow', i:10, j:0, h:304, noblock:true}, {type:'vk_crow', i:17, j:2, h:632, noblock:true}, {type:'vk_crow', i:4, j:7, h:30, noblock:true}, {type:'vk_banner', i:7, j:1}, {type:'vk_banner', i:12, j:1} ];
         [[3,5],[5,3],[15,3],[18,8],[19,12],[2,8],[12,11],[17,13],[7,12],[18,6]].forEach(([i,j],k)=>l.push({type:'vk_weeds', i, j, n:12, seed:k+20, noblock:true}));
         return l; }),
       npcs:()=>[],
       mobs:()=>[ SKNIGHT(1,7,4,[7,12]), SMAGE(2,12,7), SKNIGHT(3,14,4,[7,12],{equip:{weapon:'mace',offhand:'shield_iron'}}), SMAGE(4,6,11) ],
-      entries:{ fromBreach:{i:5,j:12}, fromGate:{i:9,j:12}, fromHall:{i:10,j:2}, fromChapel:{i:14,j:2}, fromGuard:{i:2,j:5} } },
+      entries:{ fromBreach:{i:5,j:12}, fromGate:{i:9,j:12}, fromHall:{i:10,j:2}, fromChapel:{i:13,j:2}, fromGuard:{i:2,j:5} } },
     // ── the guardroom: dice still on the table
     vellguard:{ ...INSIDE_BASE, w:6, h:5, theme:'interior', castle:true, label:'Castle Vellmoor · The Guardroom', mini:{x:0,y:0}, wallSeed:2, mapShow:true,
       objects:()=>[ {type:'teleporter', i:5, j:2, to:'vellbailey', entry:'fromGuard'}, ...dark(6,5,61), ...webs(6,5), ...base(6,5,62), ROT('r',1,2.4,63,{breach:70}), ROT('l',1,3,64),
@@ -37838,8 +37838,8 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
     if(cheb(tileOf(w),tileOf(player))<=3){ w.provoked=true; floatText([w.i,w.j-0.004],'The statue moves','#ff6a4a'); startCombat(w); } }catch(e){} },150);
   wrap('vellchess','mobs',l=>[...l.filter(m=>!(m.opts&&m.opts.stoneKnight&&!m.vboss)), ...(VB().twins?[]:TWINS())]);
   wrap('vellchess','objects',l=>l.map(o=>(o.type==='vk_door' && o.sealed && VB().twins)?{...o,sealed:false,lit:'violet'}:(o.type==='rune'&&o.i===5&&o.j===2&&VB().twins)?{...o,text:"The archway stands open now, the violet seal gone. Beyond it there is only a little stone alcove, empty, where something stood for a hundred years and stands no longer."}:o));
-  wrap('vellbailey','objects',l=>VB().twins ? [...l.map(o=>(o.type==='vk_door'&&o.sealed)?{...o,sealed:false,lit:'violet'}:o).filter(o=>!(o.type==='rune'&&o.i===18&&o.j===3)), {type:'teleporter', i:18, j:3, to:'vellbelfry', entry:'fromBailey'}] : l);
-  AREAS.vellbailey.entries.fromBelfry={i:18,j:4};
+  wrap('vellbailey','objects',l=>VB().twins ? [...l.map(o=>(o.type==='vk_door'&&o.sealed)?{...o,sealed:false,lit:'violet'}:o).filter(o=>!(o.type==='rune'&&o.i===17&&o.j===6)), {type:'teleporter', i:17, j:5, to:'vellbelfry', entry:'fromBailey'}] : l);
+  AREAS.vellbailey.entries.fromBelfry={i:17,j:6};
   wrap('vellhall','objects',l=>VB().bell ? [...l.map(o=>(o.type==='vk_door'&&o.sealed)?{...o,sealed:false,lit:'violet'}:o).filter(o=>!(o.type==='rune'&&o.i===4&&o.j===1)), {type:'teleporter', i:5, j:0, to:'vellsolar', entry:'fromHall'}] : l);
   AREAS.vellhall.entries.fromSolar={i:4,j:1};   // beside the lord's chair, not on it (on it, you were pushed back onto the door)
   wrap('velllibrary','objects',l=>[...l.map(o=>(o.type==='vk_door'&&o.sealed)?{...o,sealed:false,lit:'violet'}:o).filter(o=>!(o.type==='rune'&&o.i===5&&o.j===1)), {type:'teleporter', i:5, j:0, to:'vellarchive', entry:'fromLibrary'}]);
@@ -38164,8 +38164,8 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
     const around=(o,rx,up,dn)=>{ const q=P(o.i+0.5,o.j+0.5); return {x0:q.x-rx, x1:q.x+rx, y0:q.y-up, y1:q.y+dn}; };
     const alongWall=(o,up)=>{ const a=o.side==='l'?P(0,o.u):P(o.u,0), b=o.side==='l'?P(0,o.u+(o.len||2)):P(o.u+(o.len||2),0); return {x0:Math.min(a.x,b.x)-40, x1:Math.max(a.x,b.x)+40, y0:Math.min(a.y,b.y)-up, y1:Math.max(a.y,b.y)+30}; };
     const BOX={ vk_flags:o=>box4(o,24), vk_grime:o=>box4(o,8), vk_chess:o=>box4({...o,fp:[o.n||8,o.n||8]},24), vk_bwall:o=>box4(o,(o.H||90)+40), vk_gate:o=>box4(o,(o.H||120)+60),
-      vk_btower:o=>{ const q=P(o.ci??(o.i+o.r),o.cj??(o.j+o.r)); return {x0:q.x-o.r*32-40, x1:q.x+o.r*32+40, y0:q.y-(o.H||120)-90, y1:q.y+o.r*16+30}; },
-      vk_belltower:o=>{ const q=P(o.ci??(o.i+o.r),o.cj??(o.j+o.r)); return {x0:q.x-o.r*32-40, x1:q.x+o.r*32+40, y0:q.y-(o.H||480)-o.r*80-60, y1:q.y+o.r*16+30}; },
+      vk_btower:o=>{ const q=P(o.ci??(o.i+o.r),o.cj??(o.j+o.r)); return {x0:q.x-o.r*46-40, x1:q.x+o.r*46+40, y0:q.y-(o.H||120)-90, y1:q.y+o.r*16+30}; },
+      vk_belltower:o=>{ const A=o.a??(o.r/Math.SQRT2), q=P(o.ci??(o.i+o.r),o.cj??(o.j+o.r)); return {x0:q.x-A*64-40, x1:q.x+A*64+40, y0:q.y-(o.H||480)-A*48-80, y1:q.y+A*32+30}; },
       vk_heap:o=>around(o,70*(o.s||1)+50,60*(o.s||1)+30,30), vk_toppled:o=>around(o,130,130,60), vk_wallrot:o=>alongWall(o,240), vk_wallbase:o=>alongWall(o,30) };
     const DUST={ vk_flags:[0.55,0.3], vk_chess:[0.35,0.22], vk_bwall:[0.45,0.24], vk_gate:[0.45,0.24], vk_btower:[0.45,0.24], vk_belltower:[0.45,0.24], vk_heap:[0.4,0.2], vk_wallbase:[0.4,0.25], vk_wallrot:[0.3,0.12], vk_grime:[0,0] };   // [how much colour the dust takes out, how much of its own it lays on]
     for(const t in BOX){ const f=OBJ_DRAW[t]; if(!f) continue; OBJ_DRAW[t]=o=>{ const p=P(o.i,o.j), b=BOX[t](o), key='vk|'+areaId+'|'+t+'|'+o.i+','+o.j+'|'+(o.seed||0)+'|'+(o.side||'')+(o.u??'')+'|'+(o.fp||'')+'|'+(o.H||'')+(o.r||'')+(o.s||'');

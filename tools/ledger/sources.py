@@ -348,7 +348,7 @@ M = {
  'drowned_key': "Dug up on the tide flats with Skrag's map.",
  'hanged_bones': "Cut down from the gallows (Vesna's necromancer quest).",
  'hanged_skull': "Kept from the hanged man's bones if you choose to.",
- 'mother_seed': "Faelith gives it to wake the lights in Rootdeep.",
+ 'mother_seed': "Left in the black sap where the Rot-Mother dies, in the Heartroot; it starts The Mother's Seed. (Faelith hands it over instead on old saves where she was already dead.)",
  'king_ledger': "Beside the Black Dragon's hoard in the Undercity vault.",
  'pathfinder_chart': "In the Pathfinder's coat, under the city.",
  'sack_hood': "Traded from the scarecrow for your hat-band (golem quest).",

@@ -34620,6 +34620,16 @@ function dropGone(){ try{ if(!player || !player.opts) return; let coin=0, n=0; c
   window.cvRiding=riding; window.cvRideMul=()=>riding()?(SPEED[MOUNT()]||1.45):1;   // the walking code already asks these
   window.horseRiding=riding;
   const phiOf=d=>(90-d*45)*Math.PI/180;
+  // in the saddle your hands are on the reins: the weapon rides slung across your back, the shield strapped over it
+  const SHIELD_IDS=new Set(['shield','shield_red','shield_iron','hide_shield','sun_shield','scarab_shield','wyrm_shield','kingroot_shield']);
+  window.drawSlung=(c,x,SY,opts,d,ph)=>{ const E=opts.equip||{}, V=opts.vari||{}, wid=V.weapon||E.weapon, oid=V.offhand||E.offhand, dw=opts.race==='dwarf'?0.86:1;
+    const fx=Math.cos(phiOf(d)), side=Math.abs(fx)>0.6?Math.sign(fx):0, bk=-side*5, sway=Math.sin(ph||0)*0.6, top=SY-54*dw+sway;   // on screen the back lies opposite the way you face
+    const keep=STAFF_REST; STAFF_REST=false;
+    try{ if(wid && ITEMS[wid]){ const staff=/^staff_/.test(wid);   // across the back: a blade hilt-up over the right shoulder, point at the left hip; a staff head-up, rising over the right shoulder
+        c.save(); try{ if(staff) drawWeapon(c, x+bk-7, top+30*dw, -Math.PI*0.4, wid, 0.95); else drawWeapon(c, x+bk+8, top-2, Math.PI*0.68, wid, 1); } finally{ c.restore(); } }
+      if(oid && SHIELD_IDS.has(oid)){ const k0=SHIELD_KIND, c0=SHIELD_COL, s0=SHIELD_SHORT; SHIELD_KIND=oid; SHIELD_COL=(ITEMS[oid]&&ITEMS[oid].col)||null; SHIELD_SHORT=opts.race==='dwarf';   // the shield flat on the back, face out
+        try{ c.save(); c.translate(x+bk*1.2, top+18*dw); c.scale(0.9,0.9); drawShieldOnArm(c,0,0,side?0.5:0,!(d===3||d===4||d===5)); c.restore(); } finally{ SHIELD_KIND=k0; SHIELD_COL=c0; SHIELD_SHORT=s0; } } }
+    finally{ STAFF_REST=keep; } };
   const drawMount=(x,y,phi,ph,mv,tack,headOnly,ridden,kind)=>{ const M=kind||MOUNT()||'horse', G=horseGear();
     if(M==='mule'){ drawMule3D.headOnly=!!headOnly; try{ drawMule3D(x,y,phi,ph,mv,tack,false,4); } finally{ drawMule3D.headOnly=false; } if(headOnly) return null; const cf=Math.cos(phi), sf=Math.sin(phi), b=mv?Math.abs(Math.cos(ph))*1.1:0; return {x:x+(-2*cf)*1.5, y:y+((-2*sf)*0.5-(45.5+b))*1.5}; }   /* Old Bess carries you on her pack saddle */
     if(M==='destrier'){ const Z=1.12; g.save(); g.translate(x,y); g.scale(Z,Z); g.translate(-x,-y); drawHorse3D.ridden=!!ridden; drawHorse3D.headOnly=!!headOnly; drawHorse3D.gear=tack?G:null; let s; try{ drawHorse3D(x,y,phi,ph,mv,tack,tack,17,HORSE_COATS[3]); s=drawHorse3D.seat; } finally{ drawHorse3D.ridden=false; drawHorse3D.headOnly=false; drawHorse3D.gear=null; g.restore(); } return s?{x:x+(s.x-x)*Z, y:y+(s.y-y)*Z}:null; }   /* a hand taller than any horse in the valley */
@@ -34630,7 +34640,10 @@ function dropGone(){ try{ if(!player || !player.opts) return; let coin=0, n=0; c
   { const _w=drawPlayerWading; drawPlayerWading=function(e){ if(!riding()) return _w.apply(this,arguments);
       const q=P(player.x,player.y), d=player.dir||0, mv=player.path.length>0||player.moving, ph=mv?gt*(MOUNT()==='bear'?7:8):0;
       const st=drawMount(q.x,q.y,phiOf(d),ph,mv,true,false,true)||{x:q.x,y:q.y-70}, SY=st.y+CHAIR_SEAT+5;
-      SADDLE_SWAY=mv?Math.sin(ph)*2:0; drawLitSprite(st.x,SY,()=>drawSitting(g,st.x,SY,player.opts,d,'saddle'));
+      SADDLE_SWAY=mv?Math.sin(ph)*2:0; const away=d===3||d===4||d===5;
+      if(!away) drawLitSprite(st.x,SY,()=>drawSlung(g,st.x,SY,player.opts,d,mv?ph:0));   // facing you: what is slung on the back shows behind
+      drawLitSprite(st.x,SY,()=>drawSitting(g,st.x,SY,player.opts,d,'saddle'));
+      if(away) drawLitSprite(st.x,SY,()=>drawSlung(g,st.x,SY,player.opts,d,mv?ph:0));    // riding away: it is right there on the back
       if(d===0||d===1||d===7) drawMount(q.x,q.y,phiOf(d),ph,mv,true,true,true); }; }
   // your mount follows on foot, a few steps behind, wherever it can go
   const FH={x:0,y:0,dir:0,mv:false,area:null};

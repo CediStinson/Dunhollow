@@ -18189,7 +18189,7 @@ function itemStatLines(id){ const L=[]; const st=ITEM_STATS[id]||{};
   // try it on: hold Ctrl over a piece you could wear and a window shows you wearing it (even in a slot you keep hidden)
   const PV={}, pvWin=mk('item-pv'); pvWin.classList.add('pvwin'); let pvId=null, pvCtrl=false;
   const pvOpts=id=>{ const it=ITEMS[id]; if(!it || !player.opts || !SLOTS.includes(it.slot) || it.slot==='special' || it.slot==='misc' || it.slot==='food') return null;
-    const o={...player.opts, equip:{...player.opts.equip, [it.slot]:id}, hide:{...(player.opts.hide||{}), [it.slot]:false}}; if(it.slot==='head') o.hideHelm=false; delete o._ck; return o; };
+    const o={...player.opts, equip:{...player.opts.equip, [it.slot]:id}, hide:{...(player.opts.hide||{}), [it.slot]:false}}; if(it.slot==='head') o.hideHelm=false; if(o.mog && o.mog[id]){ o.mog={...o.mog}; delete o.mog[id]; }   /* the piece you look at is shown as it really is, not in the cut Ellin sewed it to */ delete o._ck; return o; };
   const pvShow=()=>{ const o=pvId&&pvCtrl?pvOpts(pvId):null; if(!o){ pvWin.style.display='none'; return; }
     pvWin.innerHTML=`<b>${ITEMS[pvId].name}</b><i>on you</i>`; const cv=document.createElement('canvas'); cv.width=320; cv.height=420; pvWin.appendChild(cv);
     try{ drawLitFigure(cv,o,0,28,4.2,PV);   /* always from the front */ }catch(e){}
@@ -24860,7 +24860,7 @@ function playerOutMult(f){ let m=levelDmgMult(); const id=player.opts&&player.op
 function foeDmgMult(f){ const t=Math.max(1,Math.min(6,(f&&f.tier)||1)); return (coachOn() && t<=2 ? FOE_SOFT_DMG[t] : FOE_DMG_T[t])*(1-armourCut()); }
 { const _rm=resetMobs; resetMobs=function(...a){ const r=_rm.apply(this,a); mobs.forEach(m=>{ if(m.type==='dummy' || !m.tier) return; const tt=Math.max(1,Math.min(6,m.tier)), k=coachOn() && tt<=2 ? FOE_SOFT_HP[tt] : FOE_HP_T[tt]; m.maxHp=Math.round(m.maxHp*k); if(!m.dead) m.hp=Math.round(m.hp*k); }); return r; }; }
 // experience: from every foe you fell (less for small fry, more for something beyond you), and a good deal for every task you see through
-function giveXp(n,why){ if(!n || n<1) return; xpMigrate();
+function giveXp(n,why){ if(!n || n<1) return; xpMigrate(); if(typeof perkHas==='function' && perkHas('road')) n=Math.round(n*1.1);   // the Long Road knack
   if(why && typeof questLv==='function'){ let ql=null; try{ ql=questLv(why); }catch(e){} if(ql){ const gap=ql-playerLevel(); n*=gap>=0?Math.min(1.5,1+0.08*gap):Math.max(0.25,1+0.12*gap); } }   // a quest above your level pays more (to +50%), one below you less (down to a quarter)
   const L0=playerLevel(); CHOICE.xp=(CHOICE.xp||0)+Math.round(n); const L1=playerLevel();
   floatText(tileOf(player),'+'+Math.round(n)+' xp','#e8d070');
@@ -33363,14 +33363,21 @@ const PERKS={ hardy:{name:'Hardy', what:'+12 max health', hp:12}, edge:{name:'St
 Object.assign(PERKS,{ guard:{name:'Steady Guard', what:'your parry window is a fifth wider', special:true}, riposte:{name:'Riposte', what:'after a perfect parry, your next blow within a breath or two hits 40% harder', special:true},
   keen:{name:'Keen Eye', what:'+8% critical chance', special:true}, herbal:{name:'Hedge-Herbalist', what:'food and draughts heal 40% more', special:true} });
 const perkHas=id=>(CHOICE.perks||[]).includes(id);
+// the long road past 30: knacks for levels 35, 45 and 50
+Object.assign(PERKS,{ hide:{name:'Weathered Hide', what:'you take 10% less damage', special:true}, finisher:{name:'Finisher', what:'+25% damage to foes below 30% health', special:true},
+  wind:{name:'Second Wind', what:'once a fight, falling below a quarter of your health heals you 30%', special:true}, road:{name:'Long Road', what:'+10% experience', special:true} });
+{ const _hp=hurtPlayer; hurtPlayer=function(n,label){ if(n>0 && perkHas('hide')) n=Math.max(1,Math.round(n*0.9)); const r=_hp.call(this,n,label);
+    try{ if(perkHas('wind') && combat.active && !combat._wind && player.hp>0 && player.hp<player.maxHp*0.25){ combat._wind=true; const h=Math.round(player.maxHp*0.3); player.hp=Math.min(player.maxHp,player.hp+h); updateHud(); floatText(tileOf(player),'Second Wind +'+h,'#a8e070',true); logMsg('Something in you will not lie down yet. Second wind.','#a8e070'); } }catch(e){} return r; }; }
+{ const _sc=startCombat; startCombat=function(){ if(!combat.active) combat._wind=false; return _sc.apply(this,arguments); }; }
+{ const _w=wound; wound=function(f,n,label,col){ try{ if(n>0 && f && f!==player && perkHas('finisher') && f.maxHp && f.hp<f.maxHp*0.3) n=Math.round(n*1.25); }catch(e){} return _w.call(this,f,n,label,col); }; }
 { const _wf=windowFor; windowFor=e=>_wf(e)*(e===player && perkHas('guard')?1.2:1); }
 const perkList=()=>CHOICE.perks||[], perkHp=()=>perkList().reduce((a,p)=>a+((PERKS[p]||{}).hp||0),0)+(typeof mountPassive==='function'?((mountPassive()||{}).hp||0):0), perkStat=k=>perkList().reduce((a,p)=>a+(((PERKS[p]||{}).st||{})[k]||0),0)+(typeof mountPassive==='function'?(((mountPassive()||{}).st||{})[k]||0):0);   /* your mount's passive counts like a perk */
 const perksOwed=()=>Math.floor(playerLevel()/5)-perkList().length;
 function perkOffer(){ if(perksOwed()<=0) return; if(dlgIsOpen() || combat.active || (typeof CS!=='undefined' && CS.on)) return;
   const n=perkList().length+1, opt=id=>({label:`<b>${PERKS[id].name}</b> <small>(${PERKS[id].what}${perkList().filter(p=>p===id).length?', taken '+perkList().filter(p=>p===id).length+'×':''})</small>`, fn:()=>{ closeDialog(); CHOICE.perks=[...perkList(),id]; refreshPlayerHp(false); player.hp=Math.min(player.maxHp,player.hp+(PERKS[id].hp||0)); updateHud(); try{ refreshStatPanel(); }catch(e){}
       banner(PERKS[id].name,'#f0dc80',1600); logMsg('Perk: '+PERKS[id].name+' ('+PERKS[id].what+').','#f0dc80'); autosaveSoon(300); if(perksOwed()>0) setTimeout(perkOffer,700); }});
-  const SP=(n===3||n===5) ? ['guard','riposte','keen','herbal'].filter(p=>!perkHas(p)) : [];   // levels 15 and 25: a knack, not a number
-  if(SP.length) say('Level '+(n*5)+': a Knack',["Fifteen roads, or twenty-five, teach more than strength. Pick a knack; each can be learned only once."],SP.map(opt));
+  const SP=(n===3||n===5) ? ['guard','riposte','keen','herbal'].filter(p=>!perkHas(p)) : (n===7||n===9||n===10) ? ['hide','finisher','wind','road','guard','riposte','keen','herbal'].filter(p=>!perkHas(p)) : [];   // levels 15, 25, 35, 45 and 50: a knack, not a number
+  if(SP.length) say('Level '+(n*5)+': a Knack',[n>5?"The long road past thirty teaches things strength cannot. Pick a knack; each can be learned only once.":"Fifteen roads, or twenty-five, teach more than strength. Pick a knack; each can be learned only once."],SP.map(opt));
   else say('Level '+(n*5)+': a Perk',["The road has taught you something. Pick one; you can take the same again later."],['hardy','edge','feet','lore'].map(opt)); }
 setInterval(()=>{ try{ if(!running || !player.opts) return; if(!CHOICE.lv30){ CHOICE.lv30=1; if((CHOICE.xp||0)>0) logMsg('Levels now go to 30: your level is counted afresh from your experience, and every fifth level brings a perk.','#e8c060'); refreshPlayerHp(false); updateHud(); }
   if(perksOwed()>0) perkOffer(); }catch(e){} },3000);

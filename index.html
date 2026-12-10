@@ -34718,8 +34718,8 @@ function horseShop(){ const G='Garrow the Horse-Dealer', nm=(window.mountName&&m
 
 // ════════ THE BEAR-RITE OF VARROWDEEP: the Bear Pens off the Great Hall, Hjalma Bearward, a lost cub in the Lowest Gallery, five days of feeding, the matriarch's test ════════
 { const HJ='Hjalma Bearward', BQ=()=>CHOICE.bearQ||null, today=()=>Math.floor(dayClock/DAY_LEN);
-  const FOOD=['fish','trout','perch','carp','eel','meat','raw_meat'], food=()=>FOOD.reduce((a,id)=>a+invCount(id),0);
-  const eat=n=>{ for(let k=0;k<n;k++){ const id=FOOD.find(f=>invCount(f)>0); if(!id) return; const j=player.inv.indexOf(id); if(j>=0) player.inv[j]=null; } updateHud(); };
+  let FOODC=null; const FOODL=()=>FOODC||(FOODC=Object.keys(ITEMS).filter(id=>/(^|_)(fish|meat|trout|perch|carp|eel|herring|salmon|pike|venison|mutton|sausage|ham)(_|$)/.test(id))), food=()=>FOODL().reduce((a,id)=>a+invCount(id),0);   // any fish or meat, raw or cooked: a cub is not fussy
+  const eat=n=>{ for(let k=0;k<n;k++){ const id=FOODL().find(f=>invCount(f)>0); if(!id) return; const j=player.inv.indexOf(id); if(j>=0) player.inv[j]=null; } updateHud(); };
   const take=(id,n)=>{ for(let k=0;k<n;k++){ const j=player.inv.indexOf(id); if(j>=0) player.inv[j]=null; } updateHud(); };
   const CAVE_COL={coat:'#54443a',belly:'#43362c',legs:'#2e2620',muzzle:'#8e7c66'}, CUB_COL={coat:'#6a5848',belly:'#55463a',legs:'#3a3028',muzzle:'#a8967e'}, OLD_COL={coat:'#5e5650',belly:'#4a4440',legs:'#34302c',muzzle:'#9a9086'};
   const FED=()=>CHOICE.cubFed||0, SADDLE=450;
@@ -34752,6 +34752,13 @@ function horseShop(){ const G='Garrow the Horse-Dealer', nm=(window.mountName&&m
     const lines=["It takes the food from your hand and drops it, and picks it up, and eats it in the straw with its back to you. But afterwards it comes and sniffs your boots.","It hears you coming before you are through the door and is at the rail, bawling. It eats from your hand and licks your fingers clean.","It eats, and then it climbs into your lap, all of it, and goes to sleep there. Hjalma laughs at you, and does not help.","It meets you at the gate and walks beside you, matching your steps. Hjalma watches with her arms folded and says nothing, which from her is a great deal.","It is too big for your lap now. It eats, and puts its heavy head on your knee instead, and hums. Hjalma says that is the sound they make for their mothers."];
     eat(1); CHOICE.cubFed=f+1; CHOICE.cubDay=today(); if(CHOICE.cubFed>=5) CHOICE.bearQ='grown'; autosaveSoon(200);
     say('The cub',["<i>"+lines[Math.min(4,f)]+"</i>",CHOICE.cubFed>=5?"<i>Five days. It has taken your scent for its own. Go and tell Hjalma.</i>":"<i>Come back tomorrow. ("+CHOICE.cubFed+"/5 days)</i>"],[bye]); });
+  // the cub you carried out comes along at your heels until it is home in the pens
+  const CUB_TRAIL=[];
+  { const _u=update; update=function(dt){ const r=_u.apply(this,arguments); try{ if(!CHOICE.cubCarry) return r; if(areaId==='varrowpens'){ CHOICE.cubCarry=false; CUB_TRAIL.length=0; logMsg('The cub scrambles into the nest of straw and bearskin and turns round three times. Home.','#d8c8a8'); return r; }
+      const L=CUB_TRAIL[CUB_TRAIL.length-1]; if(!L || Math.hypot(player.x-L[0],player.y-L[1])>0.15){ CUB_TRAIL.push([player.x,player.y]); if(CUB_TRAIL.length>40) CUB_TRAIL.shift(); } }catch(e){} return r; }; }
+  { const _sw=switchArea; switchArea=function(){ const r=_sw.apply(this,arguments); CUB_TRAIL.length=0; return r; }; }
+  { const _pd=pupDrawItems; pupDrawItems=function(items){ _pd(items); try{ if(!CHOICE.cubCarry || CUB_TRAIL.length<6) return; const at=CUB_TRAIL[Math.max(0,CUB_TRAIL.length-8)], nx=CUB_TRAIL[Math.max(0,CUB_TRAIL.length-7)], mv=player.path.length>0||player.moving;
+      items.push({d:at[0]+at[1], ax:at[0], ay:at[1], fn:()=>{ const q=P(at[0],at[1]); const dd=dirFromDelta(nx[0]-at[0]||0.01,nx[1]-at[1]); drawBear3D(q.x,q.y,(90-dd*45)*Math.PI/180,mv?gt*9:0,mv,{col:CUB_COL,S:0.7,seed:6}); }}); }catch(e){} }; }
   // the lost cub, and what killed its mother: a troll in the Lowest Gallery
   wrap('vm_low','mobs',l=> BQ()==='cub' && !CHOICE.gnawerDead ? [...l.filter(m=>m.type!=='troll'), { name:'Bone-Gnawer', type:'troll', i:4, j:9, faction:'gnawer', hpMul:2.8, opts:TROLL() }] : l);
   wrap('vm_low','objects',l=> BQ()==='cub' ? [...l, {type:'lostcub', i:6, j:10}, {type:'bones', i:5, j:11, noblock:true}] : l);
@@ -34760,7 +34767,7 @@ function horseShop(){ const G='Garrow the Horse-Dealer', nm=(window.mountName&&m
   onUse(['lostcub'],()=>{ if(!CHOICE.gnawerDead){ say('A bear cub',["<i>It is pressed into a crack in the rock behind the boulders, as small as it can make itself, and will not come out. Whatever it is hiding from is still close. You can smell it.</i>"],[bye]); return; }
     if(food()<2){ say('A bear cub',["<i>It watches you from the crack, shivering. It is starving, and it is not stupid: it wants to see food before it trusts a hand. Two bits of fish or meat.</i> ("+food()+"/2)"],[bye]); return; }
     say('A bear cub',["<i>You lay the food down and back away and sit. It comes out the way a cat comes out, a bit at a time, and eats, and eats the second, and then sits down in front of you and looks at you.</i>","<i>When you pick it up it does not fight. It is heavier than it looks and smells terrible, and it holds onto your coat with all four paws.</i>"],
-      [{label:'Carry it up to Hjalma.', fn:()=>{ eat(2); closeDialog(); CHOICE.bearQ='raise'; CHOICE.cubFed=0; CHOICE.cubDay=null; remember('bearQ','raise',"You found the lost cub. Hjalma has made it a nest in the Bear Pens: feed it fish or meat once a day, for five days."); banner('The cub is yours to raise','#d8c8a8',2400); }}]); });
+      [{label:'Carry it up to Hjalma.', fn:()=>{ eat(2); closeDialog(); CHOICE.bearQ='raise'; CHOICE.cubFed=0; CHOICE.cubDay=null; CHOICE.cubCarry=true; try{ OBJECTS.splice(0,OBJECTS.length,...OBJECTS.filter(x=>x.type!=='lostcub')); CUB_TRAIL.length=0; }catch(e){} remember('bearQ','raise',"You found the lost cub. Hjalma has made it a nest in the Bear Pens: feed it fish or meat once a day, for five days."); banner('The cub is yours to raise','#d8c8a8',2400); }}]); });
   { const _v=victory; victory=function(faction){ const r=_v.apply(this,arguments);
       if(faction==='gnawer' && !CHOICE.gnawerDead){ CHOICE.gnawerDead=true; logMsg('The Bone-Gnawer falls. Somewhere behind the boulders, something small whimpers.','#d8c8a8'); }
       if(faction==='grymhild' && BQ()==='trial'){ CHOICE.bearQ='saddle'; logMsg('Grymhild sits back on her haunches and huffs, and does not come on again. She has had her answer.','#d8c8a8'); banner('The matriarch yields','#e8d8a8',2600); }

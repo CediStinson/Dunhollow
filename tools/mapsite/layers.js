@@ -2,8 +2,8 @@ const {open,quiet}=require('/home/user/Dunhollow/tools/play.js');
 (async()=>{ const {page,errors,close}=await open({}); await quiet(page);
  await page.evaluate(()=>{ Object.keys(AREAS).forEach(id=>visitedAreas[id]=true); CHOICE.vellGate=true; CHOICE.vellBoss={...(CHOICE.vellBoss||{}),twins:true,bell:true}; MAP_LAYOUT=null; });   // every door open, so every room is on the map
  const PINS={};
- const sizes={0:[4800,3400],'-1':[2600,2000],'-2':[2600,2000],'-3':[2600,2000],'-4':[2000,1600],'-5':[2000,1600],1:[2000,1600],2:[2000,1600],3:[2000,1600]};
- for(const lay of [0,-1,-2,-3,-4,-5,1,2,3]){ const [W,H]=sizes[lay];
+ const sizes={0:[4800,3400],'-1':[2600,2000],'-2':[2600,2000],'-3':[2600,2000],'-4':[2000,1600],'-5':[2000,1600],'-6':[1600,1300],1:[2000,1600],2:[2000,1600],3:[2000,1600]};
+ for(const lay of [0,-1,-2,-3,-4,-5,-6,1,2,3]){ const [W,H]=sizes[lay];
    const url=await page.evaluate(([lay,W,H,PINS])=>{ BIGMAP.open=true; BIGMAP.layer=lay; const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const c=cv.getContext('2d'); c.fillStyle='#0e0904'; c.fillRect(0,0,W,H);
      const V={zoom:1,px:0,py:0,labels:true}; renderMap(cv,V); const L=mapLayout(), k=V.k;
      const ids=Object.keys(AREAS).filter(id=>visitedAreas[id] && L[id] && (AREAS[id].layer||0)===lay); let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;

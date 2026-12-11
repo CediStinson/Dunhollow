@@ -4,8 +4,8 @@ const only=process.argv[2]&&process.argv[2]!=='-'?process.argv[2].split(','):nul
 (async()=>{ const {page,errors,close}=await open({viewport:{width:1200,height:800}}); await quiet(page);
  await page.evaluate(()=>{ Object.keys(AREAS).forEach(id=>visitedAreas[id]=true); dayClock=Math.floor(dayClock/DAY_LEN)*DAY_LEN+0.32*DAY_LEN; window.floatText=()=>{}; });
  // rects on the layer images, the same framing map2.js uses
- const sizes={0:[4800,3400],'-1':[2600,2000],'-2':[2600,2000],'-3':[2600,2000],'-4':[2000,1600],'-5':[2000,1600],1:[2000,1600],2:[2000,1600],3:[2000,1600]};
- const rects=await page.evaluate(sizes=>{ const out=[]; window.__keep=JSON.stringify({g:CHOICE.vellGate??null,b:CHOICE.vellBoss??null}); CHOICE.vellGate=true; CHOICE.vellBoss={...(CHOICE.vellBoss||{}),twins:true,bell:true}; MAP_LAYOUT=null; for(const lay of [0,-1,-2,-3,-4,-5,1,2,3]){ const [W,H]=sizes[lay]; BIGMAP.open=true; BIGMAP.layer=lay; const cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+ const sizes={0:[4800,3400],'-1':[2600,2000],'-2':[2600,2000],'-3':[2600,2000],'-4':[2000,1600],'-5':[2000,1600],'-6':[1600,1300],1:[2000,1600],2:[2000,1600],3:[2000,1600]};
+ const rects=await page.evaluate(sizes=>{ const out=[]; window.__keep=JSON.stringify({g:CHOICE.vellGate??null,b:CHOICE.vellBoss??null}); CHOICE.vellGate=true; CHOICE.vellBoss={...(CHOICE.vellBoss||{}),twins:true,bell:true}; MAP_LAYOUT=null; for(const lay of [0,-1,-2,-3,-4,-5,-6,1,2,3]){ const [W,H]=sizes[lay]; BIGMAP.open=true; BIGMAP.layer=lay; const cv=document.createElement('canvas'); cv.width=W; cv.height=H;
    const V={zoom:1,px:0,py:0,labels:true}; renderMap(cv,V); const L=mapLayout(), k=V.k;
    const ids=Object.keys(AREAS).filter(id=>L[id] && ((AREAS[id].layer||0)===lay)); let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
    const fitIds=lay>0?[...ids,...Object.keys(AREAS).filter(id=>visitedAreas[id] && L[id] && !(AREAS[id].layer||0) && REGION_OF[id]===REGION_OF[ids.filter(i=>visitedAreas[i])[0]])]:ids;   // up a tower the map fits the whole castle, as the game's map does

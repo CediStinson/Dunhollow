@@ -38752,6 +38752,24 @@ function faneCrust(a,b,H,dry){ const len=Math.hypot(b.x-a.x,b.y-a.y), wet=H-dry;
   const nW=Math.round(len/7); g.lineCap='round';
   for(let m=0;m<nW;m++){ const t=(m+rnd01(sd,m,787))/nW, p=at(t,dry+rnd01(m,sd,788)*5), L=6+rnd01(m,3,789)*Math.min(34,wet*0.7), sw=(rnd01(m,4,790)-0.5)*8;
     g.strokeStyle=rnd01(m,5,791)<0.5?'rgba(52,84,46,0.85)':'rgba(84,106,52,0.8)'; g.lineWidth=1.4+rnd01(m,6,792)*1.4; g.beginPath(); g.moveTo(p.x,p.y); g.quadraticCurveTo(p.x+sw,p.y+L*0.5,p.x+sw*0.4,p.y+L); g.stroke(); } }
+// the eels of the Fane: as thick as your arm, a ridge of spines down the back, a long jaw full of needle teeth. pts run from the head back; jaw 0..1 open
+function faneEelBody(pts,wd,jaw,alpha){ const sd=pts[1][0]>pts[0][0]?-1:1; g.save(); g.globalAlpha*=alpha; g.lineCap='round'; g.lineJoin='round';
+  const path=(dy)=>{ g.beginPath(); pts.forEach((p,m)=>m?g.lineTo(p[0],p[1]+dy):g.moveTo(p[0],p[1]+dy)); };
+  for(let m=1;m<pts.length-1;m++){ const [x0,y0]=pts[m-1], [x1,y1]=pts[m+1], [x,y]=pts[m], nx=-(y1-y0), ny=(x1-x0), L=Math.hypot(nx,ny)||1, k=(1-m/pts.length)*wd*0.55+1.5, up=ny/L<0?1:-1;   // spines, on the upper side
+    g.fillStyle='#2a3430'; g.beginPath(); g.moveTo(x-(x1-x0)*0.25,y-(y1-y0)*0.25); g.lineTo(x+nx/L*k*up*1.6,y+ny/L*k*up*1.6-1); g.lineTo(x+(x1-x0)*0.25,y+(y1-y0)*0.25); g.closePath(); g.fill(); }
+  g.strokeStyle='#3e4c44'; g.lineWidth=wd; path(0); g.stroke();
+  g.strokeStyle='#56665a'; g.lineWidth=wd*0.55; path(-wd*0.12); g.stroke();
+  g.strokeStyle='#b8c0a8'; g.lineWidth=wd*0.3; path(wd*0.3); g.stroke();                                                    // the pale belly
+  g.fillStyle='rgba(20,26,22,0.6)'; for(let m=2;m<pts.length;m+=2){ g.beginPath(); g.arc(pts[m][0],pts[m][1]-wd*0.1,wd*0.12,0,Math.PI*2); g.fill(); }   // mottling
+  const [hx,hy]=pts[0], L=wd*2.4, op=jaw*wd*0.9;
+  g.fillStyle='#3e4c44'; g.beginPath(); g.moveTo(hx+sd*wd*0.3,hy-wd*0.55); g.lineTo(hx-sd*L,hy-wd*0.2-op); g.lineTo(hx-sd*L*0.9,hy+wd*0.05-op*0.4); g.lineTo(hx,hy+wd*0.1); g.closePath(); g.fill();   // upper jaw
+  g.fillStyle='#4a5a4e'; g.beginPath(); g.moveTo(hx,hy+wd*0.15); g.lineTo(hx-sd*L*0.95,hy+wd*0.35+op); g.lineTo(hx-sd*L*0.8,hy+wd*0.55+op*0.6); g.lineTo(hx+sd*wd*0.3,hy+wd*0.5); g.closePath(); g.fill();   // lower jaw
+  if(op>0.5){ g.fillStyle='#4a1414'; g.beginPath(); g.moveTo(hx,hy+wd*0.1); g.lineTo(hx-sd*L*0.85,hy-op*0.4); g.lineTo(hx-sd*L*0.8,hy+wd*0.4+op*0.6); g.closePath(); g.fill(); }   // the throat
+  g.fillStyle='#f2eee2'; for(let m=0;m<6;m++){ const u=0.15+m*0.14, tx=hx-sd*L*u;                                          // needle teeth, top and bottom
+    g.beginPath(); g.moveTo(tx-1.1,hy-wd*0.05-op*u*0.6); g.lineTo(tx,hy+wd*0.3-op*u*0.2); g.lineTo(tx+1.1,hy-wd*0.05-op*u*0.6); g.fill();
+    g.beginPath(); g.moveTo(tx-1.1,hy+wd*0.35+op*u); g.lineTo(tx,hy+op*u*0.4); g.lineTo(tx+1.1,hy+wd*0.35+op*u); g.fill(); }
+  g.fillStyle='#e8e060'; g.beginPath(); g.arc(hx-sd*wd*0.45,hy-wd*0.35,wd*0.2,0,Math.PI*2); g.fill(); g.fillStyle='#101008'; g.beginPath(); g.ellipse(hx-sd*wd*0.45,hy-wd*0.35,wd*0.06,wd*0.17,0,0,Math.PI*2); g.fill();
+  g.restore(); }
 // fish and eels the water left behind, flapping on the stones (made once per room)
 const FANE_STRAND={};
 function faneStranded(){ if(FANE_STRAND[areaId]) return FANE_STRAND[areaId]; const L=[];
@@ -38760,17 +38778,15 @@ function faneStranded(){ if(FANE_STRAND[areaId]) return FANE_STRAND[areaId]; con
   return FANE_STRAND[areaId]=L; }
 function faneDrawStranded(S,T){ faneStranded().forEach(([i,j,kind,sd])=>{ const h=Math.min(...faneCorners(areaId,i,j)); if(S>h-0.02) return;   // under water again: swum off
   const q=P(i+0.5+(rnd01(sd,1,603)-0.5)*0.55, j+0.5+(rnd01(sd,2,603)-0.5)*0.55), y0=q.y+FANE_OFF(h), per=1.8+rnd01(sd,3,603)*2.6, k=Math.floor((T+sd*0.37)/per), ph=((T+sd*0.37)%per)/per, hop=ph<0.2?Math.sin(ph/0.2*Math.PI):0, fl=(k+sd)%2?1:-1, rot=(rnd01(sd,k,604)-0.5)*1.2;
-  g.save(); g.translate(q.x,y0); g.fillStyle='rgba(20,30,26,0.35)'; g.beginPath(); g.ellipse(0,1,kind==='eel'?36:12,kind==='eel'?8:4,0,0,Math.PI*2); g.fill(); g.restore();
-  g.save(); g.translate(q.x,y0-hop*(kind==='eel'?8:14)); g.rotate((kind==='eel'?rot*0.4:rot)+hop*0.9*fl); g.scale(fl*(kind==='eel'?1.7:1.35),kind==='eel'?1.7:1.35);
+  g.save(); g.translate(q.x,y0); g.fillStyle='rgba(20,30,26,0.35)'; g.beginPath(); g.ellipse(0,1,kind==='eel'?44:12,kind==='eel'?10:4,0,0,Math.PI*2); g.fill(); g.restore();
+  g.save(); g.translate(q.x,y0-hop*(kind==='eel'?8:14)); g.rotate((kind==='eel'?rot*0.4:rot)+hop*0.9*fl); g.scale(fl*(kind==='eel'?2.1:1.35),kind==='eel'?2.1:1.35);
   if(kind==='fish'){ const gr=g.createLinearGradient(0,-4,0,4); gr.addColorStop(0,'#5a6c70'); gr.addColorStop(0.5,'#c8d2ce'); gr.addColorStop(1,'#e8ece4'); g.fillStyle=gr;
     g.beginPath(); g.ellipse(0,0,9,3.6,0,0,Math.PI*2); g.fill(); const tw=Math.sin(T*14+sd)*(hop>0?2.5:0.8);
     g.fillStyle='#7a8a8a'; g.beginPath(); g.moveTo(8,0); g.lineTo(13,-3.5+tw); g.lineTo(13,3.5+tw); g.closePath(); g.fill();
     g.beginPath(); g.moveTo(-1,-3); g.lineTo(3,-5.5); g.lineTo(4,-3); g.fill(); g.fillStyle='#101010'; g.beginPath(); g.arc(-6,-0.8,0.9,0,Math.PI*2); g.fill();
     g.strokeStyle='rgba(255,255,255,0.5)'; g.lineWidth=0.6; g.beginPath(); g.moveTo(-5,-1.5); g.quadraticCurveTo(0,-2.6,5,-1.2); g.stroke(); }
-  else { g.lineCap='round'; const pts=[]; for(let m=0;m<=12;m++){ const u=m/12; pts.push([-20+u*40, Math.sin(u*6+T*(hop>0?9:1.6)+sd)*3.2*(0.4+u)]); }
-    g.strokeStyle='#4e5e50'; g.lineWidth=6.5; g.beginPath(); pts.forEach((p,m)=>m?g.lineTo(...p):g.moveTo(...p)); g.stroke();
-    g.strokeStyle='#a8b49e'; g.lineWidth=2.2; g.beginPath(); pts.forEach((p,m)=>m?g.lineTo(p[0],p[1]+1.8):g.moveTo(p[0],p[1]+1.8)); g.stroke();
-    const [hx,hy]=pts[0]; g.fillStyle='#4e5e50'; g.beginPath(); g.moveTo(hx,hy-3); g.lineTo(hx-7,hy-1); g.lineTo(hx-6,hy+2.5); g.lineTo(hx,hy+3); g.closePath(); g.fill(); g.fillStyle='#d8e070'; g.beginPath(); g.arc(hx-2,hy-1,1,0,Math.PI*2); g.fill(); }
+  else { const pts=[]; for(let m=0;m<=14;m++){ const u=m/14; pts.push([-14+u*34, Math.sin(u*5.5+T*(hop>0?9:1.4)+sd)*3*(0.3+u)]); }
+    faneEelBody(pts,6.5,0.35+0.35*Math.max(0,Math.sin(T*3+sd)),1); }
   g.restore(); }); }
 // ── the water: a flat surface at the level, over every tile whose floor is under it
 const FANE_EEL=[];   // eels breaking the surface: {i,j,t0,dir}
@@ -38792,8 +38808,10 @@ OBJ_DRAW.fanewater=o=>{ if(!faneRoom(areaId)) return; const S=faneSurf(), T=gt, 
     // eels' backs rolling at the surface
     for(let k=0, nE=all.length<45?9:5;k<nE;k++){ const cyc=((T*(all.length<45?0.2:0.11)+k*0.37)%1); if(cyc>0.6) continue; const pick=all[(Math.floor(T*(all.length<45?0.2:0.11)+k*0.37)*13+k*29)%all.length], u=cyc/0.6, dir=((k*1.7+Math.floor(T*0.11+k*0.37))%6.28);
       const hx=pick[0]+0.5+Math.cos(dir)*(u*2-1), hy=pick[1]+0.5+Math.sin(dir)*(u*2-1), a=Math.sin(u*Math.PI);
-      for(let m=0;m<12;m++){ const t=m/11, x=hx-Math.cos(dir)*t*1.4, y=hy-Math.sin(dir)*t*1.4, q=P(x,y), w=Math.sin(T*6-t*7)*3; if(!m){ g.beginPath(); g.moveTo(q.x,q.y+off+w); } else g.lineTo(q.x,q.y+off+w); }
-      g.strokeStyle=`rgba(150,170,150,${0.55*a})`; g.lineWidth=5; g.stroke(); g.strokeStyle=`rgba(30,40,34,${0.6*a})`; g.lineWidth=2; g.stroke(); }
+      const pts=[]; for(let m=0;m<12;m++){ const t=m/11, x=hx-Math.cos(dir)*t*2.1, y=hy-Math.sin(dir)*t*2.1, q=P(x,y), w=Math.sin(T*6-t*7)*3; pts.push([q.x,q.y+off+w-3]); }
+      g.strokeStyle=`rgba(4,14,20,${0.5*a})`; g.lineWidth=20; g.beginPath(); pts.forEach((p,m)=>m?g.lineTo(...p):g.moveTo(...p)); g.stroke();   // the dark bulk under the surface
+      faneEelBody(pts,13,0.2+0.6*Math.max(0,Math.sin(T*4+k)),a*0.95);
+      g.strokeStyle=`rgba(220,244,240,${0.5*a})`; g.lineWidth=1.5; g.beginPath(); pts.forEach((p,m)=>m?g.lineTo(p[0],p[1]+6):g.moveTo(p[0],p[1]+6)); g.stroke(); }   // the wake along it
     // the current
     for(let k=0;k<all.length;k++){ const [i,j]=all[k], ch=faneCh(areaId,i,j), fast=ch==='p'||ch==='F', sp=fast?1.6:0.7;
       for(let m=0;m<(fast?3:2);m++){ const ph=((T*sp+rnd01(i,j,90+m)*3)%1), x=i+0.15+rnd01(i,j,95+m)*0.7, y=j+ph, a=P(x,y), b=P(x+0.04,y+(fast?0.45:0.28));

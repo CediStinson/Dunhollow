@@ -11350,6 +11350,7 @@ function paintGroundTexture(){
       const heart=1-smooth(0,1.8,r); pc=mixC(pc,[196,160,104],heart*0.5);
       const rim=1-smooth(0,1.6,Math.min(gx,gy,w-gx,h-gy)); pc=mixC(pc,[60,40,24],rim*0.75);
       const o=(py*TWp+px)*4; D[o]=pc[0]; D[o+1]=pc[1]; D[o+2]=pc[2]; D[o+3]=255; continue; }
+    if(theme==='interior' && AREAS[areaId] && AREAS[areaId].fane){ const pc=fanePix(areaId,gx,gy), o=(py*TWp+px)*4; D[o]=pc[0]; D[o+1]=pc[1]; D[o+2]=pc[2]; D[o+3]=255; continue; }   // the Drowned Fane: slabs at three heights, see fanePix
     if(theme==='interior' && AREAS[areaId] && AREAS[areaId].temple){            // the temple: big sandstone slabs, worn joints, sand blown in at the edges
       const sx=gx*1.0, sy=gy*1.0, fx=sx-Math.floor(sx), fy=sy-Math.floor(sy), joint=fx<0.04||fx>0.96||fy<0.04||fy>0.96, n=fbm(gx*1.2,gy*1.2,91), n2=fbm(gx*5,gy*5,92);
       let pc=mixC([176,140,96],[204,170,122],n*0.6+n2*0.4); if(((Math.floor(sx)+Math.floor(sy))%2)===0) pc=mixC(pc,[160,124,84],0.25); if(joint) pc=mixC(pc,[96,72,46],0.7);
@@ -24766,7 +24767,7 @@ const gapOf=f=> Math.max(0,(typeof foeLevel==='function'?Math.floor((foeLevel(f)
 const gapIn=f=> (typeof foeDmgMult==='function'?foeDmgMult(f):1), gapOut=f=> (typeof playerOutMult==='function'?playerOutMult(f):1);
 // a word of warning at the edge of somewhere too deep for you
 let gapWarned={};
-{ const _sw=switchArea; switchArea=function(...a){ const r=_sw.apply(this,a); try{ const t=tierOf(areaId), al=newLv(tierBase(t)), pl=playerLevel(); if(al-pl>=7 && !gapWarned[areaId] && mobs.some(m=>m.hostile&&!m.dead)){ gapWarned[areaId]=1;
+{ const _sw=switchArea; switchArea=function(...a){ const r=_sw.apply(this,a); try{ const t=tierOf(areaId), al=(typeof areaLv==='function'?areaLv(areaId):newLv(tierBase(t))), pl=playerLevel(); if(al-pl>=7 && !gapWarned[areaId] && mobs.some(m=>m.hostile&&!m.dead)){ gapWarned[areaId]=1;
       setTimeout(()=>{ banner('Dangerous for you','#e07050',2200); logMsg('Foes here are around level '+al+'. You are level '+pl+', with '+armourTotal()+' armour. They will hit hard and take a long time to bring down. Go carefully, or come back stronger.','#e07050');
         teach('gearlevel','Stronger foes',["Foes show their <b>level</b> over their heads. Yours is beside your health bar.","Better <b>armour</b> takes a share off every blow, a better <b>weapon</b> hits harder, and every level adds health and damage. Nothing stops you going anywhere: a foe far above you is not impossible, only very likely to kill you."]); },900); } }catch(e){} return r; }; }
 
@@ -36490,10 +36491,8 @@ const BT_TIDE=()=>{ const G=btGrowth(); return { ch:0.06+0.2*G, wave:0.3+0.5*G }
         const T=BT_TIDE(); if(!f.dead && f.hp>0 && Math.random()<T.ch){ const w=Math.max(1,Math.round(n*T.wave)); setTimeout(()=>{ try{ if(f.dead || f.hp<=0 || !combat.active) return; inWave=true; _w.call(null,f,w,'Riptide!','#7ad0f0'); }catch(e){} finally{ inWave=false; } },220); } } }catch(e){}
     return r; }; }
 if(typeof itemStatLines==='function'){ const _isl4=itemStatLines; itemStatLines=function(id){ const L=_isl4.apply(this,arguments); try{ if(id==='brinetooth'){ const n=Math.min(BT_FULL,(CHOICE.btUses||0)), T=BT_TIDE(); L.push(['Cleaned', n>=BT_FULL?'all nacre now':n+' / '+BT_FULL+' blows landed']); L.push(['Riptide', Math.round(T.ch*100)+'% of blows strike again as a wave, for '+Math.round(T.wave*100)+'%']); } }catch(e){} return L; }; }
-// where it comes from: the Abyssal Claw, under the Drowned Eye (and for those who broke the Claw before, it lies in the shallows of the vault)
+// where it comes from: a hidden questline in the Drowned Fane, under the Drowned Eye (built with the temple). The Claw no longer drops it; those who already have it keep it.
 const btGive=why=>{ if(CHOICE.btGot) return; CHOICE.btGot=1; giveQuestItem('brinetooth',true); banner('Brinetooth','#a8e0f0',2000); logMsg(why,'#a8e0f0'); try{ autosaveSoon(300); }catch(e){} };
-{ const _fd=foeDown; foeDown=function(f){ const r=_fd.apply(this,arguments); try{ if(f && f.name==='The Abyssal Claw') setTimeout(()=>btGive("The Claw's great pincer has come away whole, crusted and heavy, and the inner finger of it is sharp as a blade. Brinetooth."),1200); }catch(e){} return r; }; }
-{ const _sa=switchArea; switchArea=function(id,...a){ const r=_sa.call(this,id,...a); try{ if(id==='brinevault' && CHOICE.eyeBoss && !CHOICE.btGot) setTimeout(()=>btGive("In the shallows where the Claw fell, half buried in shell-grit: its great pincer, the inner finger of it sharp as a blade. Brinetooth."),900); }catch(e){} return r; }; }
 // ════════ THE BROODWEB STAFF: Vessk's own leg for a shaft, and a wheel of her web at the head, fang-thorns round its rim and a venom sac at its heart. Spells cast through it poison;
 //   a poisoned foe takes your spells harder; and the Silkhollow's spiders take you for brood ════════
 Object.assign(ITEMS,{ staff_broodweb:{ name:'Broodweb Staff', slot:'weapon', title:"One of Vessk's own legs, dried hard as horn, and lashed to its tip a wheel of her web strung on a hoop of chitin, fanged all round. In the middle hangs a sac of her venom, faintly green, faintly warm. Every spider in the Silkhollow knows the smell of it." } });
@@ -38579,6 +38578,243 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
   }
 
 }
+
+// ════════ THE DROWNED FANE: the temple under the Drowned Eye. Its pilgrims drowned with it; the sea still fills it, and old sluice-wheels let it in and out.
+//   The water stands at one of three levels for the whole temple (CHOICE.faneLv: 2 high, 1 mid, 0 low). A wheel in a room sets one level.
+//   Each room's floor is a grid of letters:  '.' high floor (always dry)   'm' a middle terrace (dry at mid and low water)   'l' the low floor (dry only at low water)
+//   'p' a deep channel (never: a dry drop at low water, deep water above)   'f' wreckage on the low floor (floats at high water, lies on the floor at low: always walkable)
+//   'F' wreckage over a channel (floats while there is water; at low water it lies at the bottom of the drop)
+const FANE_LV=()=> CHOICE.faneLv==null ? 2 : CHOICE.faneLv;
+const FANE_HT={'.':2, m:1, l:0, f:0, F:-1, p:-1};
+const FANE_GRID={
+  //            0123456789abcd
+  fane_tides:[ '....llpplllm..',
+               '....llpplllm..',
+               '..llllppllllm.',
+               '..llllppllll..',
+               '..llllppllll..',
+               '..lllfFFfl....',
+               '..lfffppfffl..',
+               '..ffllppllff..',
+               '..llllppllll..',
+               '..llllppllll..',
+               '..mmmmmmmmmm..',
+               '..mmmmmmmmmm..' ],
+  fane_sluice:[ '.........',
+                '.........',
+                '.........',
+                'pppp.pppp',
+                '.........',
+                '.........',
+                '.........',
+                '.........' ] };
+const faneCh=(id,i,j)=>{ const G=FANE_GRID[id]; if(!G) return '.'; const r=G[j]; return (r && r[i]) || '.'; };
+function faneDry(ch,L){ switch(ch){ case 'm': return L<=1; case 'l': return L===0; case 'F': return L>0; case 'p': return false; default: return true; } }
+const faneRoom=id=>!!(AREAS[id] && AREAS[id].fane);
+// the visible water creeps to its new level over a few seconds
+const FANE_VIS={ v:null, area:null };
+function faneVis(){ const L=FANE_LV(); if(FANE_VIS.v==null || FANE_VIS.area!==areaId){ FANE_VIS.v=L; FANE_VIS.area=areaId; } return FANE_VIS.v; }
+function faneTick(dt){ const L=FANE_LV(); if(FANE_VIS.v==null) return; const d=L-FANE_VIS.v; if(Math.abs(d)<0.002){ FANE_VIS.v=L; return; } FANE_VIS.v+=Math.sign(d)*Math.min(Math.abs(d),dt*0.45); }
+// which tiles you cannot stand on at this water level
+function faneBlock(){ if(!faneRoom(areaId)) return; const L=FANE_LV(); for(let j=0;j<ROOM.h;j++) for(let i=0;i<ROOM.w;i++){ if(!faneDry(faneCh(areaId,i,j),L)) blocked.add(i+','+j); } }
+{ const _pr=pzRebuild; pzRebuild=function(){ const r=_pr.apply(this,arguments); faneBlock(); return r; }; }
+{ const _sa=switchArea; switchArea=function(id){ const r=_sa.apply(this,arguments); try{ if(faneRoom(areaId)){ faneBlock(); FANE_VIS.v=FANE_LV(); FANE_VIS.area=areaId; } }catch(e){} return r; }; }
+// a doorway is closed while the floor on either side of it is under water
+function faneDoor(o){ const A=AREAS[o.to], L=FANE_LV(); if(!faneDry(faneCh(areaId,o.i,o.j),L)) return true; if(A && A.fane){ const e=A.entries[o.entry]; if(e && !faneDry(faneCh(o.to,e.i,e.j),L)) return true; } return false; }
+const FANE_TP=(o,msg)=>({ ...o, locked:()=>faneDoor(o), onLocked:()=>{ logMsg(msg||'The archway is under water. Somewhere in the temple a sluice must let it out.','#7ac0d0'); floatText(tileOf(player),'Under water','#9fd8e0'); setTimeout(()=>{ OBJECTS.forEach(q=>{ if(q.type==='teleporter') q._warned=false; }); },3000); } });
+
+// ── the walls: green-grey ashlar, stained dark up to the high-water line, a carved band of waves, barnacles at the foot
+function faneWall(a,b,H,col,seed,side){ const at=(t,hh)=>({x:a.x+(b.x-a.x)*t, y:a.y+(b.y-a.y)*t-hh}), len=Math.hypot(b.x-a.x,b.y-a.y);
+  g.save(); g.beginPath(); const p0=at(0,0), p1=at(1,0), p2=at(1,H), p3=at(0,H); g.moveTo(p0.x,p0.y); g.lineTo(p1.x,p1.y); g.lineTo(p2.x,p2.y); g.lineTo(p3.x,p3.y); g.closePath();
+  const gr=g.createLinearGradient(0,p0.y,0,p3.y); gr.addColorStop(0,tone(col,-0.32)); gr.addColorStop(0.5,tone(col,-0.12)); gr.addColorStop(1,col); g.fillStyle=gr; g.fill(); g.clip();
+  // courses of stone
+  const CH=19, n=Math.max(3,Math.round(len/46));
+  for(let k=0, hh=0; hh<H; k++, hh+=CH){ const q0=at(0,hh), q1=at(1,hh); g.strokeStyle='rgba(20,28,26,0.55)'; g.lineWidth=1.2; g.beginPath(); g.moveTo(q0.x,q0.y); g.lineTo(q1.x,q1.y); g.stroke();
+    for(let m=0;m<=n;m++){ const t=(m+(k%2?0.5:0))/n; if(t<=0 || t>=1) continue; const u=at(t,hh), v=at(t,Math.min(H,hh+CH)); g.beginPath(); g.moveTo(u.x,u.y); g.lineTo(v.x,v.y); g.stroke();
+      const sh=rnd01(k,m,seed); if(sh>0.6){ g.fillStyle=`rgba(0,0,0,${(sh-0.6)*0.25})`; const w0=at(t-1/n,hh), w1=at(t,hh), w2=at(t,hh+CH), w3=at(t-1/n,hh+CH); g.beginPath(); g.moveTo(w0.x,w0.y); g.lineTo(w1.x,w1.y); g.lineTo(w2.x,w2.y); g.lineTo(w3.x,w3.y); g.closePath(); g.fill(); } } }
+  // the carved band of waves
+  const fb=H*0.8, fh=13, f0=at(0,fb), f1=at(1,fb), f2=at(1,fb+fh), f3=at(0,fb+fh);
+  g.fillStyle=tone(col,0.08); g.beginPath(); g.moveTo(f0.x,f0.y); g.lineTo(f1.x,f1.y); g.lineTo(f2.x,f2.y); g.lineTo(f3.x,f3.y); g.closePath(); g.fill();
+  g.strokeStyle='rgba(18,30,28,0.7)'; g.lineWidth=1.1; g.beginPath(); const W=Math.max(6,Math.round(len/22));
+  for(let m=0;m<W;m++){ const c=at((m+0.5)/W,fb+fh*0.5); g.moveTo(c.x-7,c.y+3); g.quadraticCurveTo(c.x-4,c.y-6,c.x+1,c.y-1); g.quadraticCurveTo(c.x+3,c.y+2,c.x+0.5,c.y+3); }
+  g.stroke(); g.strokeStyle='rgba(200,220,210,0.18)'; g.beginPath(); g.moveTo(f0.x,f0.y); g.lineTo(f1.x,f1.y); g.stroke();
+  // stained dark where the sea stands at its highest, a scalloped tideline at the top of it
+  const wl=H*0.52; g.fillStyle='rgba(16,40,36,0.4)'; g.beginPath(); g.moveTo(p0.x,p0.y); g.lineTo(p1.x,p1.y);
+  for(let s=1; s>=0; s-=0.02){ const q=at(s,wl+Math.sin(s*37+seed)*3+Math.sin(s*91)*1.5); g.lineTo(q.x,q.y); } g.closePath(); g.fill();
+  g.strokeStyle='rgba(180,200,170,0.22)'; g.lineWidth=1.4; g.beginPath(); for(let s=0; s<=1; s+=0.02){ const q=at(s,wl+Math.sin(s*37+seed)*3+Math.sin(s*91)*1.5); s?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y); } g.stroke();
+  // weed hanging from the tideline, and runs of green down the stone
+  for(let s=0.03;s<1;s+=0.045){ const r=rnd01(Math.round(s*100),3,seed); if(r<0.45) continue; const q=at(s,wl+Math.sin(s*37+seed)*3); const L2=10+r*26;
+    g.strokeStyle=`rgba(${60+r*30},${96+r*30},${56},0.55)`; g.lineWidth=1.6; g.beginPath(); g.moveTo(q.x,q.y); g.quadraticCurveTo(q.x+(r-0.7)*8,q.y+L2*0.5,q.x+(r-0.6)*5,q.y+L2); g.stroke(); }
+  // barnacles crusted along the foot of the wall
+  for(let s=0.02;s<1;s+=0.006){ const clump=fbm(s*14,seed*0.1,557); if(clump<0.55) continue; const r=rnd01(Math.round(s*900),7,seed); const q=at(s,1+r*22*(clump-0.4)); const R=0.8+r*1.3;
+    g.fillStyle='#a8a698'; g.beginPath(); g.arc(q.x,q.y,R,0,Math.PI*2); g.fill(); g.fillStyle='#3a3e3a'; g.beginPath(); g.arc(q.x,q.y-0.2,R*0.4,0,Math.PI*2); g.fill(); }
+  g.restore();
+  g.strokeStyle='rgba(10,16,14,0.8)'; g.lineWidth=2; g.beginPath(); g.moveTo(p3.x,p3.y); g.lineTo(p2.x,p2.y); g.stroke(); }
+function paintFaneWalls(){ const {w,h}=ROOM, H=WALL_H*0.95, o=P(0,0), rE=P(w,0), lE=P(0,h), A=AREAS[areaId];
+  faneWall(o,rE,H,'#6a7a74',(A.wallSeed||0)*7+3,'r'); faneWall(lE,o,H,'#56645f',(A.wallSeed||0)*7+5,'l');
+  // the corner: a pilaster
+  const top=P(0,0); g.fillStyle='#4a5853'; g.fillRect(top.x-5,top.y-H,10,H); g.fillStyle='rgba(255,255,255,0.08)'; g.fillRect(top.x-5,top.y-H,3,H);
+  backDoorGaps().forEach(d=>{ const m0=WPT(d.side,d.u-0.75,0), m1=WPT(d.side,d.u+0.75,0), mt=WPT(d.side,d.u,96);
+    const arch=(dx,dy)=>{ g.beginPath(); g.moveTo(m0.x-dx,m0.y+dy); g.lineTo(m0.x-dx,mt.y+22-dy); g.quadraticCurveTo(m0.x-dx,mt.y-dy,mt.x,mt.y-dy); g.quadraticCurveTo(m1.x+dx,mt.y-dy,m1.x+dx,mt.y+22-dy); g.lineTo(m1.x+dx,m1.y+dy); g.closePath(); };
+    g.fillStyle='#3e4b47'; arch(9,1); g.fill(); g.strokeStyle='rgba(16,24,22,0.7)'; g.lineWidth=1.2; arch(9,1); g.stroke();       // the frame
+    const dk=g.createLinearGradient(0,mt.y,0,m0.y); dk.addColorStop(0,'#020606'); dk.addColorStop(1,'#0c1614'); g.fillStyle=dk; arch(0,0); g.fill();
+    g.fillStyle='#7a8a82'; g.beginPath(); g.ellipse(mt.x,mt.y-5,5,7,0,0,Math.PI*2); g.fill(); g.fillStyle='#1e3a34'; g.beginPath(); g.ellipse(mt.x,mt.y-5,2.2,4,0,0,Math.PI*2); g.fill();   // an eye cut in the keystone
+    g.fillStyle='#0a0e0c'; g.beginPath(); g.ellipse(mt.x,mt.y-5,0.9,2.6,0,0,Math.PI*2); g.fill(); }); }
+{ const _iw=paintInteriorWalls; paintInteriorWalls=function(){ if(AREAS[areaId] && AREAS[areaId].fane) return paintFaneWalls(); return _iw.apply(this,arguments); }; }
+
+// ── the floor, painted pixel by pixel (called from paintGroundTexture): slabs at three heights, a stone face where the floor steps down, silt and shells below
+function fanePix(id,gx,gy){ const i=Math.floor(gx), j=Math.floor(gy), fx=gx-i, fy=gy-j, ch=faneCh(id,i,j), h=FANE_HT[ch]??2;
+  const n=fbm(gx*1.3,gy*1.3,311), n2=fbm(gx*6,gy*6,312);
+  let c;
+  if(h>=2){ const sx=gx*0.75, sy=gy*0.75+(Math.floor(gx*0.75)%2)*0.5, jx=sx-Math.floor(sx), jy=sy-Math.floor(sy), joint=jx<0.03||jx>0.97||jy<0.03||jy>0.97;
+    c=mixC([116,128,118],[146,156,142],n*0.7+n2*0.3); if(joint) c=mixC(c,[54,64,58],0.7); c=mixC(c,[78,108,74],smooth(0.55,0.8,fbm(gx*0.9,gy*0.9,313))*0.5); }
+  else if(h===1){ const sx=gx*0.9, sy=gy*0.9, jx=sx-Math.floor(sx), jy=sy-Math.floor(sy), joint=jx<0.035||jx>0.965||jy<0.035||jy>0.965;
+    c=mixC([88,104,96],[112,126,114],n*0.7+n2*0.3); if(joint) c=mixC(c,[44,56,50],0.7); c=mixC(c,[62,96,64],smooth(0.4,0.75,fbm(gx*1.1,gy*1.1,314))*0.6); }
+  else if(h===0){ c=mixC([70,80,74],[96,102,90],n*0.6+n2*0.4); const rip=Math.sin((gx*0.7+gy)*9+n*6)*0.5+0.5; c=mixC(c,[110,112,96],rip*0.15);   // silt in ripples
+    const sh=hsh(Math.floor(gx*16),Math.floor(gy*16))%1000; if(sh<5) c=mixC(c,[200,192,174],0.85); else if(sh<8) c=mixC(c,[156,124,112],0.8); }                            // shells
+  else { const d=Math.min(fx,1-fx,fy,1-fy); c=mixC([8,20,22],[24,42,44],n*0.5); c=mixC(c,[40,56,54],1-smooth(0,0.18,d)*1); }                      // a channel: black water far down
+  // steps: where the floor behind is higher, its stone face shows on this one; where the floor in front is higher, its shadow
+  const nb=(di,dj)=>{ const q=faneCh(id,i+di,j+dj); return (i+di<0||j+dj<0||i+di>=ROOM.w||j+dj>=ROOM.h) ? h : (FANE_HT[q]??2); };
+  [[-1,0,fx],[0,-1,fy]].forEach(([di,dj,f])=>{ const nh=nb(di,dj); if(nh>h){ const band=Math.min(0.5,0.22*(nh-h)); if(f<band){ const t=f/band; let fc=mixC([96,108,100],[70,82,76],t); const cs=Math.floor((t*band)/0.075)%2; if(cs) fc=mixC(fc,[50,60,56],0.25); c=mixC(fc,c,t>0.9?(t-0.9)*10:0); } else if(f<band+0.12) c=mixC(c,[20,26,24],0.4*(1-(f-band)/0.12)); } });
+  [[1,0,1-fx],[0,1,1-fy]].forEach(([di,dj,f])=>{ const nh=nb(di,dj); if(nh>h && f<0.14) c=mixC(c,[18,24,22],0.45*(1-f/0.14)); else if(nh<h && f<0.05) c=mixC(c,[210,220,206],0.35); });
+  [[-1,0,fx],[0,-1,fy]].forEach(([di,dj,f])=>{ const nh=nb(di,dj); if(nh<h && f<0.04) c=mixC(c,[200,212,200],0.25); });
+  return c; }
+
+// ── the water itself, over every tile lower than the level, drawn fresh each frame
+OBJ_DRAW.fanewater=o=>{ if(!faneRoom(areaId)) return; const Lv=faneVis(), T=gt, groups=[[],[],[]];
+  const HT=(i,j)=> (i<0||j<0||i>=ROOM.w||j>=ROOM.h) ? 2 : (FANE_HT[faneCh(areaId,i,j)]??2);
+  for(let j=0;j<ROOM.h;j++) for(let i=0;i<ROOM.w;i++){ const ch=faneCh(areaId,i,j), h=FANE_HT[ch]??2, d=Lv-h; if(d<=0.02) continue; groups[(ch==='p'||ch==='F')?2:d>1.6?2:d>0.9?1:0].push([i,j,Math.min(1,d)]); }
+  const inset=(i,j,di,dj)=>{ const nh=HT(i+di,j+dj); return nh>Lv ? Math.min(0.5,0.22*(nh-Math.max(Lv,HT(i,j)))) : 0; };   // the stone face of a higher floor behind, where it stands above the water
+  const dia=(i,j)=>{ const ui=inset(i,j,-1,0), uj=inset(i,j,0,-1), a=P(i+ui,j+uj), b=P(i+1,j+uj), c=P(i+1,j+1), e=P(i+ui,j+1); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.lineTo(c.x,c.y); g.lineTo(e.x,e.y); g.closePath(); };
+  g.save();
+  const cols=['rgba(52,118,116,','rgba(34,92,98,','rgba(22,66,80,'];
+  groups.forEach((G,k)=>{ if(!G.length) return; const part=G.filter(x=>x[2]<0.999), full=G.filter(x=>x[2]>=0.999);
+    if(full.length){ g.beginPath(); full.forEach(([i,j])=>dia(i,j)); g.fillStyle=cols[k]+(0.62+k*0.1)+')'; g.fill(); }
+    part.forEach(([i,j,a])=>{ g.beginPath(); dia(i,j); g.fillStyle=cols[k]+((0.62+k*0.1)*a)+')'; g.fill(); }); });
+  const all=groups.flat(); if(all.length){ g.beginPath(); all.forEach(([i,j])=>dia(i,j)); g.clip();
+    g.strokeStyle='rgba(190,236,230,0.13)'; g.lineWidth=1.3; for(let r=0;r<ROOM.w+ROOM.h;r+=0.9){ g.beginPath(); for(let s=-1;s<=ROOM.w+1;s+=0.5){ const jj=r-s*0.35+((T*0.25)%0.9)+Math.sin(s*1.1+T*0.9+r)*0.08; const p=P(s,jj); s>-1?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y); } g.stroke(); }
+    g.globalCompositeOperation='lighter'; for(let k=0;k<all.length;k+=3){ const [i,j]=all[k], ph=(T*0.6+rnd01(i,j,77)*6)%3; if(ph>1) continue; const p=P(i+0.5,j+0.5); g.strokeStyle=`rgba(160,230,220,${0.18*(1-ph)})`; g.lineWidth=1; g.beginPath(); g.ellipse(p.x,p.y,6+ph*18,3+ph*9,0,0,Math.PI*2); g.stroke(); } }
+  g.restore();
+  // foam where the water meets dry floor
+  g.save(); g.strokeStyle='rgba(225,245,240,0.42)'; g.lineWidth=1.6; g.lineCap='round'; g.beginPath();
+  const wet=(i,j)=>{ if(i<0||j<0||i>=ROOM.w||j>=ROOM.h) return true; return Lv-(FANE_HT[faneCh(areaId,i,j)]??2)>0.02; };
+  all.forEach(([i,j])=>{ const wob=k=>Math.sin(T*2+i*1.7+j*2.3+k)*0.04;
+    if(!wet(i-1,j)){ const u=inset(i,j,-1,0), a=P(i+u+wob(0),j), b=P(i+u+wob(1),j+1); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); }
+    if(!wet(i+1,j)){ const a=P(i+1+wob(2),j), b=P(i+1+wob(3),j+1); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); }
+    if(!wet(i,j-1)){ const u=inset(i,j,0,-1), a=P(i,j+u+wob(4)), b=P(i+1,j+u+wob(5)); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); }
+    if(!wet(i,j+1)){ const a=P(i,j+1+wob(6)), b=P(i+1,j+1+wob(7)); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); } });
+  g.stroke(); g.restore(); };
+// wreckage: planks, a pew, a door off its hinges. It rides the water, or lies on the floor when the water is out
+OBJ_DRAW.faneraft=o=>{ const Lv=faneVis(), h=FANE_HT[faneCh(areaId,o.i,o.j)]??0, fl=Lv-h>0.3, bob=fl?Math.sin(gt*1.6+o.i*1.3+o.j)*1.6:0, q=P(o.i+0.5,o.j+0.5), k=o.v||((o.i*3+o.j*5)%3), dark=fl?0:h<0?0.45:0.2;
+  g.save(); g.translate(q.x,q.y+bob-(fl?2:(h<0?-10:0))); if(h<0 && !fl){ g.globalAlpha=0.75; }
+  if(fl){ g.fillStyle='rgba(10,30,30,0.3)'; g.beginPath(); g.ellipse(0,4,34,12,0,0,Math.PI*2); g.fill(); }
+  const pl=(x0,y0,x1,y1,w,col)=>{ const a=Math.atan2(y1-y0,x1-x0), L=Math.hypot(x1-x0,y1-y0); g.save(); g.translate(x0,y0); g.rotate(a); g.fillStyle=tone(col,-dark); g.fillRect(0,-w/2,L,w); g.fillStyle=tone(col,-0.3-dark); g.fillRect(0,w/2-1.5,L,1.5); g.fillStyle='rgba(20,14,10,0.5)'; for(let x=5;x<L;x+=11) g.fillRect(x,-w/2+1,0.8,w-2); g.restore(); };
+  if(k===0){ pl(-30,-3,28,-12,9,'#7a5e40'); pl(-26,6,30,-3,9,'#6e5438'); pl(-12,-14,-4,12,6,'#5e4630'); pl(12,-18,20,6,6,'#5e4630'); }
+  else if(k===1){ pl(-32,2,30,-8,12,'#6a5036'); g.fillStyle=tone('#6a5036',-0.2-dark); g.fillRect(-26,-12,4,10); g.fillRect(20,-20,4,10); pl(-28,-8,26,-18,4,'#7a5e40'); }       // a pew on its back
+  else { pl(-24,-10,26,-14,22,'#5a4430'); g.strokeStyle=tone('#2a2018',-dark); g.lineWidth=2; g.strokeRect(-18,-18,34,14); g.fillStyle='#6a6a62'; g.beginPath(); g.arc(14,-11,2,0,Math.PI*2); g.fill(); }   // a door, its iron ring
+  g.fillStyle=`rgba(200,196,180,${0.8-dark})`; for(let m=0;m<5;m++){ g.beginPath(); g.arc(-20+m*10+(k*7%5),-4+((m*13)%7)-3,1.3,0,Math.PI*2); g.fill(); }   // barnacles on it
+  g.restore(); };
+
+// ── a sluice-wheel: a bronze wheel on a stone post; the plaque says which level it lets the water stand at (one wave low, two mid, three high)
+OBJ_DRAW.fanewheel=o=>{ const q=P(o.i+0.5,o.j+0.5), turn=o.turnT?Math.max(0,1-(gt-o.turnT)/2.4):0, ang=(o.ang||0)+(o.turnT?Math.min(2.4,gt-o.turnT)*2.2:0), cur=FANE_LV()===o.set;
+  g.save(); g.translate(q.x,q.y);
+  g.fillStyle='rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(0,4,26,10,0,0,Math.PI*2); g.fill();
+  // the post
+  g.fillStyle='#55625d'; g.fillRect(-11,-46,22,48); g.fillStyle='#6d7b75'; g.fillRect(-11,-46,8,48); g.fillStyle='#3e4a46'; g.fillRect(-14,-50,28,6);
+  // the plaque of waves
+  g.fillStyle='#2e3a36'; g.fillRect(-9,-30,18,16); g.strokeStyle=cur?'#9fe8d8':'#a0b0a4'; g.lineWidth=1.3; const n=o.set+1;
+  for(let k=0;k<n;k++){ const y=-26+k*4.4-(n-1)*0.6; g.beginPath(); g.moveTo(-6,y); g.quadraticCurveTo(-3,y-3,0,y); g.quadraticCurveTo(3,y+3,6,y); g.stroke(); }
+  if(cur){ g.save(); g.globalCompositeOperation='lighter'; glow(0,-22,16,14,'90,230,200',0.28+0.08*Math.sin(gt*2)); g.restore(); }
+  // the wheel, seen edge-on a little
+  g.translate(0,-62); g.scale(1,0.92); g.strokeStyle='#3a2a14'; g.lineWidth=5; g.beginPath(); g.arc(0,0,20,0,Math.PI*2); g.stroke();
+  g.strokeStyle='#a87a3a'; g.lineWidth=3; g.beginPath(); g.arc(0,0,20,0,Math.PI*2); g.stroke(); g.strokeStyle='#6a8a70'; g.lineWidth=1; g.beginPath(); g.arc(0,0,21.5,0.4,1.6); g.arc(0,0,21.5,3.3,4.1); g.stroke();   // verdigris
+  for(let k=0;k<6;k++){ const a=ang+k*Math.PI/3; g.strokeStyle='#8a6230'; g.lineWidth=2.6; g.beginPath(); g.moveTo(0,0); g.lineTo(Math.cos(a)*19,Math.sin(a)*19); g.stroke();
+    g.fillStyle='#b88a44'; g.beginPath(); g.arc(Math.cos(a)*24,Math.sin(a)*24,2.6,0,Math.PI*2); g.fill(); }                                                // the handles round the rim
+  g.fillStyle='#c89a4a'; g.beginPath(); g.arc(0,0,4.5,0,Math.PI*2); g.fill(); g.fillStyle='#5a3e18'; g.beginPath(); g.arc(0,0,1.8,0,Math.PI*2); g.fill();
+  g.restore(); if(turn>0) o.ang=ang; };
+const FANE_LVNAME=['low','half-way','high'];
+onUse(['fanewheel'],o=>{ const L=FANE_LV();
+  if(o.turnT && gt-o.turnT<2.6) return;
+  if(L===o.set){ pzSay(['The water is already out as far as this wheel will let it.','The water already stands half-way, where this wheel holds it.','The temple is already full to the high mark.'][o.set],'#9fd0d8'); return; }
+  o.turnT=gt; o.ang=o.ang||0; shake=Math.max(shake,4); try{ SND.fx('gthud'); setTimeout(()=>{ try{ SND.fx('lap'); }catch(e){} },700); }catch(e){}
+  logMsg(o.set<L ? "You heave the wheel round. Far below, something gives with a groan of old bronze, and the water begins to drain away through grates you cannot see." : "You haul the wheel back. A sluice opens somewhere above with a roar, and the sea comes pouring in.",'#9fd0d8');
+  setTimeout(()=>{ try{ CHOICE.faneLv=o.set; CHOICE.faneSeen=CHOICE.faneSeen||{}; CHOICE.faneSeen[o.set]=1; pzRebuild(); banner(['Low water','Half water','High water'][o.set],'#9fe0d8',1500); shake=Math.max(shake,3); }catch(e){} },900); });
+
+// ── a little dressing: barnacle crusts and weed on the floor, a broken pilgrim's offering-bowl
+OBJ_DRAW.fanecrust=o=>{ const q=P(o.i+0.5,o.j+0.5), s=o.s||1; g.save(); g.translate(q.x,q.y);
+  for(let k=0;k<14;k++){ const a=rnd01(k,o.i*7+o.j,551)*Math.PI*2, r=rnd01(k,o.j*5+o.i,552)*18*s, R=1.4+rnd01(k,3,553)*2.4; const x=Math.cos(a)*r, y=Math.sin(a)*r*0.5;
+    g.fillStyle='#bdb8a6'; g.beginPath(); g.arc(x,y,R,0,Math.PI*2); g.fill(); g.fillStyle='#424640'; g.beginPath(); g.arc(x,y-0.3,R*0.42,0,Math.PI*2); g.fill(); }
+  g.restore(); };
+OBJ_DRAW.fanekelp=o=>{ const q=P(o.i+0.5,o.j+0.5), Lv=faneVis(), h=FANE_HT[faneCh(areaId,o.i,o.j)]??2, under=Lv-h>0.3; g.save(); g.translate(q.x,q.y); g.lineCap='round';
+  for(let k=0;k<6;k++){ const x=(k-2.5)*4, L=18+rnd01(k,o.i,561)*16, sw=under?Math.sin(gt*1.2+k)*6:2; g.strokeStyle=k%2?'#3e6a3a':'#4e7a40'; g.lineWidth=2.4; g.beginPath(); g.moveTo(x,0); g.quadraticCurveTo(x+sw,-L*0.5,x+sw*1.4+(under?0:6),-(under?L:L*0.35)); g.stroke(); }
+  g.restore(); };
+
+// ── the rooms
+{ const CRAB=(i,j,f)=>({ name:'Barnacled Crab', type:'scorpion', i, j, faction:f, tier:6, hpMul:1.15, opts:SCORP({crab:true, col:'#7a4a3a'}) });
+  const water=(w,h)=>({type:'fanewater', i:0, j:0, fp:[w,h], flat:true, noblock:true, dz:-96});
+  const rafts=id=>{ const l=[]; FANE_GRID[id].forEach((r,j)=>[...r].forEach((ch,i)=>{ if(ch==='f'||ch==='F') l.push({type:'faneraft', i, j, noblock:true, flat:true, dz:-95}); })); return l; };
+  Object.assign(AREAS,{
+    // ── the Pilgrims' Stair: from the Drowned Eye down into the temple
+    fane_stair:{ ...INSIDE_BASE, w:4, h:9, theme:'interior', cave:true, fane:true, layer:-6, label:"The Drowned Fane · The Pilgrims' Stair", mapLabel:"The Pilgrims' Stair", mini:{x:0,y:0}, tier:6, wallSeed:1,
+      objects:()=>[ FANE_TP({type:'teleporter', i:1, j:0, to:'brinevault', entry:'fromFane'}), FANE_TP({type:'teleporter', i:1, j:8, to:'fane_tides', entry:'fromStair'}),
+        {type:'fanestep', i:0, j:2, fp:[4,5], noblock:true, flat:true, dz:-97},
+        {type:'puddle', i:2, j:7, flat:true, noblock:true, dz:-99, s:1.2}, {type:'fanecrust', i:3, j:1, noblock:true, flat:true, dz:-96}, {type:'fanecrust', i:0, j:6, s:0.7, noblock:true, flat:true, dz:-96},
+        {type:'fanekelp', i:3, j:7, noblock:true}, {type:'bones', i:0, j:7, noblock:true},
+        {type:'rune', i:3, j:3, text:"Steps worn into hollows by a great many feet, all going one way. Cut into the wall beside them, over and over, the same small mark: an open eye with a wave beneath it."} ],
+      mobs:()=>[ CRAB(2,6,'fcrab1') ], entries:{ fromEye:{i:1,j:1}, fromTides:{i:1,j:7} } },
+    // ── the Hall of Tides: a great basin under a gallery, a channel through the middle of it, and the first of the wheels
+    fane_tides:{ ...INSIDE_BASE, w:14, h:12, theme:'interior', cave:true, fane:true, layer:-6, label:'The Drowned Fane · The Hall of Tides', mapLabel:'The Hall of Tides', mini:{x:0,y:0}, tier:6, wallSeed:2,
+      objects:()=>[ water(14,12), ...rafts('fane_tides'),
+        FANE_TP({type:'teleporter', i:1, j:0, to:'fane_stair', entry:'fromTides'}),
+        FANE_TP({type:'teleporter', i:7, j:11, to:'fane_sluice', entry:'fromTides'}, 'The archway to the south is under water. Lower the water and it will come clear.'),
+        {type:'fanewheel', i:0, j:4, set:2}, {type:'fanewheel', i:13, j:3, set:1},
+        {type:'pillar', i:0, j:9}, {type:'pillar', i:13, j:9}, {type:'pillar', i:0, j:11}, {type:'pillar', i:13, j:11},
+        {type:'fanekelp', i:3, j:3, noblock:true}, {type:'fanekelp', i:9, j:8, noblock:true}, {type:'fanekelp', i:10, j:2, noblock:true}, {type:'fanekelp', i:5, j:10, noblock:true},
+        {type:'fanecrust', i:2, j:2, noblock:true, flat:true, dz:-96}, {type:'fanecrust', i:11, j:9, s:0.8, noblock:true, flat:true, dz:-96}, {type:'fanecrust', i:1, j:6, s:0.6, noblock:true, flat:true, dz:-96},
+        {type:'bones', i:12, j:6, noblock:true}, {type:'bones', i:3, j:8, noblock:true},
+        {type:'rune', i:0, j:5, text:"A wheel of green bronze on a stone post. Three waves are cut in the plaque beneath it. Turn it, and the temple will fill to the high mark."},
+        {type:'rune', i:13, j:4, text:"Another wheel, its plaque cut with two waves. The half-way mark."},
+        {type:'rune', i:0, j:7, text:"Words run round the rim of the basin, in a hand nobody has used for a thousand years. Someone has scratched a translation beside them, in a sailor's capitals: <i>THE SEA GAVE AN EYE. THE SEA WILL ASK ONE BACK.</i>"} ],
+      mobs:()=>[ CRAB(12,1,'fcrab2'), CRAB(1,6,'fcrab3'), CRAB(13,6,'fcrab4') ], entries:{ fromStair:{i:1,j:1}, fromSluice:{i:7,j:10} } },
+    // ── the Sluice-Keepers' Gallery: their wheel lets the temple drain right out
+    fane_sluice:{ ...INSIDE_BASE, w:9, h:8, theme:'interior', cave:true, fane:true, layer:-6, label:"The Drowned Fane · The Sluice-Keepers' Gallery", mapLabel:"The Sluice-Keepers' Gallery", mini:{x:0,y:0}, tier:6, wallSeed:3,
+      objects:()=>[ water(9,8), FANE_TP({type:'teleporter', i:4, j:0, to:'fane_tides', entry:'fromSluice'}),
+        {type:'fanewheel', i:4, j:6, set:0}, {type:'fanegear', i:1, j:5, noblock:false}, {type:'fanegear', i:7, j:5, noblock:false, flip:true},
+        {type:'pillar', i:0, j:1}, {type:'pillar', i:8, j:1}, {type:'chest', i:8, j:7, rich:true}, {type:'barrel', i:0, j:7},
+        {type:'fanecrust', i:2, j:1, noblock:true, flat:true, dz:-96}, {type:'fanekelp', i:6, j:1, noblock:true}, {type:'bones', i:7, j:2, noblock:true},
+        {type:'rune', i:3, j:6, text:"A third wheel, bigger than the others, its plaque cut with a single wave. Dwarf-work: the bronze is better cast, and someone has stamped a maker's mark beside the waves, a hammer over a drop of water."},
+        {type:'rune', i:5, j:4, text:"A narrow bridge over a culvert. Down in the dark you can hear water running, a long way off, through stone that was cut to carry it."} ],
+      mobs:()=>[ CRAB(2,4,'fcrab5'), CRAB(6,6,'fcrab6') ], entries:{ fromTides:{i:4,j:1} } } });
+  REGIONS['The Drowned Fane']=['fane_stair','fane_tides','fane_sluice']; REGIONS['The Drowned Fane'].forEach(id=>{ REGION_OF[id]='The Drowned Fane'; AREA_TIER[id]=6; });
+  LV_BAND['The Drowned Fane']=[42,44];
+  MAP_ROOTS.push({ root:'fane_stair', u:380, v:-300 });
+}
+// the stair's worn steps, and the sluice gallery's great gears
+OBJ_DRAW.fanestep=o=>{ const [fw,fh]=o.fp; g.save(); for(let k=0;k<fh*2;k++){ const jj=o.j+k*0.5, a=P(o.i,jj), b=P(o.i+fw,jj), c=P(o.i+fw,jj+0.5), d=P(o.i,jj+0.5), t=k/(fh*2);
+    g.fillStyle=`rgba(0,0,0,${0.06+t*0.18})`; g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.lineTo(c.x,c.y); g.lineTo(d.x,d.y); g.closePath(); g.fill();
+    g.strokeStyle='rgba(210,220,206,0.28)'; g.lineWidth=1.2; g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke(); g.strokeStyle='rgba(10,16,14,0.45)'; g.beginPath(); g.moveTo(a.x,a.y+3); g.lineTo(b.x,b.y+3); g.stroke(); } g.restore(); };
+OBJ_DRAW.fanegear=o=>{ const q=P(o.i+0.5,o.j+0.5), fl=o.flip?-1:1, spin=(FANE_LV()===0?0:0.0)+gt*0.0; g.save(); g.translate(q.x,q.y);
+  g.fillStyle='rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(0,4,30,11,0,0,Math.PI*2); g.fill();
+  g.fillStyle='#4a5651'; g.fillRect(-16,-20,32,22); g.fillStyle='#5e6c66'; g.fillRect(-16,-20,10,22);
+  g.translate(0,-48); g.scale(fl,1); const R=28;
+  g.fillStyle='#5a4428'; g.beginPath(); for(let k=0;k<24;k++){ const a=k/24*Math.PI*2+spin, r=k%2?R:R+5; g.lineTo(Math.cos(a)*r,Math.sin(a)*r*0.95); } g.closePath(); g.fill();
+  g.fillStyle='#8a6a3a'; g.beginPath(); g.arc(0,0,R-3,0,Math.PI*2); g.fill(); g.fillStyle='#4e6a56'; g.beginPath(); g.arc(-6,-8,10,0,Math.PI*2); g.arc(10,6,8,0,Math.PI*2); g.fill();   // verdigris
+  g.fillStyle='#3a2a16'; for(let k=0;k<5;k++){ const a=k/5*Math.PI*2; g.beginPath(); g.arc(Math.cos(a)*14,Math.sin(a)*14,4,0,Math.PI*2); g.fill(); }
+  g.fillStyle='#c09a50'; g.beginPath(); g.arc(0,0,5,0,Math.PI*2); g.fill();
+  g.restore(); };
+// the way down: once the Claw is dead, the floor before the idol has sunk into a stair
+wrap('brinevault','objects',l=>CHOICE.eyeBoss ? [...l, {type:'teleporter', i:6, j:2, to:'fane_stair', entry:'fromEye', floor:true}, {type:'vk_stairdown', i:6, j:2, noblock:true, flat:true, dz:-97},
+  {type:'rune', i:5, j:3, text:"Where the Claw crouched, the flagstones in front of the idol have dropped away into a stair. Cold air breathes up out of it, smelling of the sea and of something older."}] : l);
+AREAS.brinevault.entries.fromFane={i:6,j:3};
+{ const _fd=foeDown; foeDown=function(f){ const r=_fd.apply(this,arguments); try{ if(f && f.name==='The Abyssal Claw' && areaId==='brinevault') setTimeout(()=>{ try{ if(!OBJECTS.some(o=>o.to==='fane_stair')){ OBJECTS.push({type:'teleporter', i:6, j:2, to:'fane_stair', entry:'fromEye', floor:true}, {type:'vk_stairdown', i:6, j:2, noblock:true, flat:true, dz:-97}); pzRebuild(); }
+      shake=Math.max(shake,8); try{ SND.fx('gthud'); }catch(e){} logMsg("With a grinding of stone the flagstones in front of the idol drop away, one after another, into a stair going down. The idol's eye watches you, and the cold breath of the deep comes up the steps.",'#9fe0c0'); }catch(e){} },2600); }catch(e){} return r; }; }
+// the water creeps on every frame
+{ let last=performance.now(); setInterval(()=>{ const t=performance.now(); try{ if(faneRoom(areaId)) faneTick((t-last)/1000); }catch(e){} last=t; },50); }
+// the journal
+JOURNAL.push(['The Drowned Fane', ()=>{ if(!visitedAreas.fane_stair) return null; const S=CHOICE.faneSeen||{};
+  if(S[0]) return ['active',"The sluice-wheel in the Sluice-Keepers' Gallery lets the whole temple drain to its lowest, and the floor of the Hall of Tides lies bare. The temple goes deeper than this."];
+  if(S[1]) return ['active',"A wheel in the Hall of Tides drained the water half-way, and an archway to the south came clear of it. There must be a wheel somewhere that lets it out further."];
+  return ['active',"Under the Drowned Eye a stair goes down into a temple the sea took long ago. It is full of water to the high mark. Somewhere there must be a way to let it out."]; }]);
 </script>
 </body>
 </html>

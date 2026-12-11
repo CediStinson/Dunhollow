@@ -38770,6 +38770,55 @@ function faneEelBody(pts,wd,jaw,alpha){ const sd=pts[1][0]>pts[0][0]?-1:1; g.sav
     g.beginPath(); g.moveTo(tx-1.1,hy+wd*0.35+op*u); g.lineTo(tx,hy+op*u*0.4); g.lineTo(tx+1.1,hy+wd*0.35+op*u); g.fill(); }
   g.fillStyle='#e8e060'; g.beginPath(); g.arc(hx-sd*wd*0.45,hy-wd*0.35,wd*0.2,0,Math.PI*2); g.fill(); g.fillStyle='#101008'; g.beginPath(); g.ellipse(hx-sd*wd*0.45,hy-wd*0.35,wd*0.06,wd*0.17,0,0,Math.PI*2); g.fill();
   g.restore(); }
+// the thing in the deep. Local coords: x forward (toward sd), y up negative, waterline at y=0. op: jaw open 0..1, H: how far it has risen (0..1), T: time
+function drawFaneAngler(g,sd,op,H,T){
+  const R=(a,b,s)=>{ const x=Math.sin(a*12.9898+b*78.233+s*37.7)*43758.5453; return x-Math.floor(x); };
+  g.save(); g.scale(sd,1); g.translate(0,(1-H)*150-30*H);
+  g.lineJoin='round'; g.lineCap='round';
+  // where the parts are: the jaw hinges at (-30,-52); the lower jaw swings down/forward with op
+  const hx=-30, hy=-52, ja=op*0.55;                                       // jaw angle
+  const rot=(x,y)=>{ const dx=x-hx, dy=y-hy, c=Math.cos(ja), s=Math.sin(ja); return [hx+dx*c-dy*s, hy+dx*s+dy*c]; };
+  const skin='#2a2a26', skinD='#16150f', skinL='#46443a';
+  // the bulk of the body behind, going down into the water
+  g.fillStyle=skinD; g.beginPath(); g.moveTo(-150,10); g.quadraticCurveTo(-140,-80,-60,-118); g.quadraticCurveTo(-20,-130,0,-112); g.lineTo(-20,10); g.closePath(); g.fill();
+  // ragged spines down the back
+  for(let k=0;k<7;k++){ const u=k/6, bx=-40-u*95, by=-122+u*u*100, L=18+R(k,1,3)*26-u*10;
+    g.strokeStyle=skinD; g.lineWidth=3.2; g.beginPath(); g.moveTo(bx,by); g.quadraticCurveTo(bx-6,by-L*0.6,bx-14-R(k,2,3)*8,by-L); g.stroke();
+    g.strokeStyle='rgba(60,40,40,0.6)'; g.lineWidth=1.2; g.beginPath(); g.moveTo(bx-4,by-2); g.quadraticCurveTo(bx-10,by-L*0.5,bx-14-R(k,2,3)*8,by-L); g.stroke(); }
+  // the inside of the mouth: dark red going to black, gill rakers at the back
+  const lowTip=rot(78,-40), lowMid=rot(20,-8), upTip=[62,-70];
+  const mg=g.createLinearGradient(hx,hy,60,-50); mg.addColorStop(0,'#050102'); mg.addColorStop(0.6,'#3a0a10'); mg.addColorStop(1,'#5a1620');
+  g.fillStyle=mg; g.beginPath(); g.moveTo(hx,hy); g.lineTo(...upTip); g.quadraticCurveTo(70,-60,...lowTip); g.lineTo(...lowMid); g.closePath(); g.fill();
+  g.strokeStyle='rgba(150,60,60,0.35)'; g.lineWidth=1.5; for(let k=0;k<5;k++){ const a=rot(hx+8+k*5,hy+4+k*2); g.beginPath(); g.moveTo(hx+6+k*4,hy-6-k); g.lineTo(a[0],a[1]); g.stroke(); }
+  // the lower jaw: a huge underbite, jutting past the upper one
+  const lj=[[-60,6],[-30,-2],[10,-6],[50,-18],[80,-36],[86,-44],[78,-40],[40,-24],[0,-14],[-30,-30],[-50,-30]].map(([x,y])=>rot(x,y));
+  g.fillStyle=skin; g.beginPath(); lj.forEach((p,k)=>k?g.lineTo(...p):g.moveTo(...p)); g.closePath(); g.fill();
+  g.strokeStyle=skinL; g.lineWidth=2; g.beginPath(); [[-28,-2],[10,-6],[50,-18],[80,-36]].map(([x,y])=>rot(x,y)).forEach((p,k)=>k?g.lineTo(...p):g.moveTo(...p)); g.stroke();
+  // the head: a lumpy brow over the upper jaw
+  g.fillStyle=skin; g.beginPath(); g.moveTo(-70,-40); g.quadraticCurveTo(-75,-112,-20,-120); g.quadraticCurveTo(30,-124,48,-96); g.quadraticCurveTo(60,-82,64,-70); g.lineTo(30,-62); g.lineTo(hx,hy); g.closePath(); g.fill();
+  g.fillStyle=skinD; g.beginPath(); g.moveTo(64,-70); g.lineTo(30,-60); g.lineTo(-10,-56); g.lineTo(20,-66); g.closePath(); g.fill();   // the lip of the upper jaw
+  // warts and mottling, and the wet sheen along the top
+  for(let k=0;k<26;k++){ const x=-70+R(k,5,7)*125, y=-118+R(k,6,7)*70, r=1.5+R(k,8,7)*3.2; if(y>-60 && x>-20) continue; g.fillStyle=R(k,9,7)<0.5?'rgba(70,64,52,0.8)':'rgba(14,12,8,0.6)'; g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fill(); }
+  for(let k=0;k<10;k++){ const p=rot(-40+R(k,3,9)*110,-8-R(k,4,9)*24); g.fillStyle='rgba(70,64,52,0.7)'; g.beginPath(); g.arc(p[0],p[1],1.5+R(k,5,9)*2.2,0,Math.PI*2); g.fill(); }
+  g.strokeStyle='rgba(200,210,200,0.35)'; g.lineWidth=3; g.beginPath(); g.moveTo(-62,-92); g.quadraticCurveTo(-30,-124,20,-116); g.stroke();
+  g.strokeStyle='rgba(200,210,200,0.18)'; g.lineWidth=2; g.beginPath(); g.moveTo(-20,-110); g.quadraticCurveTo(25,-112,46,-90); g.stroke();
+  // teeth: long glass needles, crooked, some outside the mouth; lower ones rake up and back
+  g.fillStyle='rgba(236,234,222,0.92)';
+  for(let k=0;k<9;k++){ const u=0.1+k*0.1, base=rot(-28+u*108,-6-u*u*34), L=10+R(k,1,11)*26*(1-Math.abs(u-0.6)), lean=-0.25-R(k,2,11)*0.5+ja;
+    const tip=[base[0]+Math.sin(lean)*L, base[1]-Math.cos(lean)*L]; g.beginPath(); g.moveTo(base[0]-2.4,base[1]); g.quadraticCurveTo(base[0]-1,base[1]-L*0.6,tip[0],tip[1]); g.quadraticCurveTo(base[0]+1.5,base[1]-L*0.4,base[0]+2.4,base[1]); g.fill(); }
+  for(let k=0;k<7;k++){ const u=0.15+k*0.12, bx=-20+u*86, by=-58-u*10, L=8+R(k,3,11)*18, lean=0.2+R(k,4,11)*0.4;
+    const tip=[bx+Math.sin(lean)*L, by+Math.cos(lean)*L]; g.beginPath(); g.moveTo(bx-2,by); g.quadraticCurveTo(bx,by+L*0.6,tip[0],tip[1]); g.quadraticCurveTo(bx+1.5,by+L*0.4,bx+2,by); g.fill(); }
+  // a small milky eye, too small for the head
+  g.fillStyle='#0c0a08'; g.beginPath(); g.arc(8,-98,6,0,Math.PI*2); g.fill(); g.fillStyle='#b8c4b0'; g.beginPath(); g.arc(8,-98,4,0,Math.PI*2); g.fill(); g.fillStyle='rgba(255,255,255,0.7)'; g.beginPath(); g.arc(6.5,-99.5,1.2,0,Math.PI*2); g.fill();
+  // the lamp: a fleshy stalk from the brow, bent forward over the mouth, a pale bulb trailing threads
+  const sway=Math.sin(T*2.2)*6, ex=74+sway, ey=-160+Math.cos(T*1.7)*4;
+  g.strokeStyle=skin; g.lineWidth=5; g.beginPath(); g.moveTo(-6,-120); g.quadraticCurveTo(20,-190,ex,ey); g.stroke(); g.strokeStyle=skinL; g.lineWidth=1.5; g.beginPath(); g.moveTo(-6,-122); g.quadraticCurveTo(20,-190,ex,ey-1); g.stroke();
+  for(let k=0;k<4;k++){ g.strokeStyle='rgba(170,240,210,0.6)'; g.lineWidth=1.2; g.beginPath(); g.moveTo(ex,ey+4); g.quadraticCurveTo(ex+(k-1.5)*5+Math.sin(T*3+k)*4,ey+14,ex+(k-1.5)*7+Math.sin(T*2+k)*6,ey+26+k*3); g.stroke(); }
+  g.save(); g.globalCompositeOperation='lighter'; const gl=g.createRadialGradient(ex,ey,0,ex,ey,46); gl.addColorStop(0,'rgba(190,255,225,0.9)'); gl.addColorStop(0.3,'rgba(120,230,190,0.35)'); gl.addColorStop(1,'rgba(60,160,140,0)'); g.fillStyle=gl; g.beginPath(); g.arc(ex,ey,46,0,Math.PI*2); g.fill(); g.restore();
+  g.fillStyle='#e8fff2'; g.beginPath(); g.ellipse(ex,ey,6,8,0,0,Math.PI*2); g.fill(); g.fillStyle='rgba(120,200,170,0.8)'; g.beginPath(); g.ellipse(ex-2,ey-2,2,3,0,0,Math.PI*2); g.fill();
+  // water pouring off it
+  g.strokeStyle='rgba(210,236,236,0.55)'; g.lineWidth=2; for(let k=0;k<12;k++){ const x=-100+R(k,1,13)*190, y0=-30-R(k,2,13)*70, L=20+R(k,3,13)*50, ph=(T*3+k*0.37)%1; g.globalAlpha=0.4+0.6*(1-ph); g.beginPath(); g.moveTo(x,y0+ph*20); g.lineTo(x+R(k,4,13)*3,y0+ph*20+L); g.stroke(); } g.globalAlpha=1;
+  g.restore(); }
 // fish and eels the water left behind, flapping on the stones (made once per room)
 const FANE_STRAND={};
 function faneStranded(){ if(FANE_STRAND[areaId]) return FANE_STRAND[areaId]; const L=[];
@@ -38839,20 +38888,13 @@ OBJ_DRAW.fanewater=o=>{ if(!faneRoom(areaId)) return; const S=faneSurf(), T=gt, 
   for(let k=FANE_EEL.length-1;k>=0;k--){ const E=FANE_EEL[k], t=(T-E.t0)/1.5; if(t>1 || t<0 || E.area!==areaId){ if(t>1 || E.area!==areaId) FANE_EEL.splice(k,1); continue; }
     if(!E.big){ const q=P(E.i+0.5,E.j+0.5), a=Math.sin(t*Math.PI); g.save(); g.globalCompositeOperation='lighter'; glow(q.x,q.y+off+10-a*10,40,24,'130,240,200',0.4*a); glow(q.x,q.y+off+10-a*10,9,7,'220,255,235',0.8*a); g.restore();   // only its lamp, turning toward you
       g.strokeStyle=`rgba(220,244,240,${0.5*a})`; g.lineWidth=1.8; g.beginPath(); g.ellipse(q.x,q.y+off,30+t*40,10+t*12,0,0,Math.PI*2); g.stroke(); continue; }
-    const q=P(E.i+0.5,E.j+0.5), sc=E.big?2.2:1.1, rise=Math.sin(Math.min(1,t*1.15)*Math.PI), H=70*rise, op=t<0.45?t/0.45:Math.max(0,1-(t-0.45)/0.12), sd=E.dir||1;
-    g.save(); g.translate(q.x,q.y+off); g.scale(sc,sc); g.lineJoin='round'; g.lineCap='round';
-    g.fillStyle='rgba(2,8,10,0.6)'; g.beginPath(); g.ellipse(0,4,70,22,0,0,Math.PI*2); g.fill();                           // the bulk of it, under the water
-    const top=-H-46*op, lip=-H*0.35;
-    g.fillStyle='#160606'; g.beginPath(); g.moveTo(-44,lip); g.quadraticCurveTo(0,top-10,44,lip); g.quadraticCurveTo(0,lip+30*op+8,-44,lip); g.closePath(); g.fill();   // the throat
-    g.fillStyle='#2c3634'; g.beginPath(); g.moveTo(-50,lip+4); g.quadraticCurveTo(-46,top-30,0,top-34); g.quadraticCurveTo(46,top-30,50,lip+4); g.quadraticCurveTo(0,top+6,-50,lip+4); g.closePath(); g.fill();   // the upper jaw
-    g.fillStyle='#3a4644'; g.beginPath(); g.moveTo(-50,lip+6); g.quadraticCurveTo(0,lip+40*op+20,50,lip+6); g.quadraticCurveTo(0,lip+30*op+6,-50,lip+6); g.closePath(); g.fill();                        // the lower jaw
-    g.fillStyle='#eae6d8'; for(let m=0;m<11;m++){ const u=(m+0.5)/11, x=-44+u*88, yt=top+6+Math.pow(Math.abs(u-0.5)*2,2)*(lip-top-6), yb=lip+30*op+6-Math.pow(Math.abs(u-0.5)*2,2)*(30*op), L1=8+12*(1-Math.abs(u-0.5)*2);
-      g.beginPath(); g.moveTo(x-2.2,yt); g.lineTo(x,yt+L1); g.lineTo(x+2.2,yt); g.fill(); g.beginPath(); g.moveTo(x-2,yb); g.lineTo(x+1,yb-L1*0.8); g.lineTo(x+2.4,yb); g.fill(); }   // glass teeth, top and bottom
-    g.fillStyle='#d8e8c0'; [-1,1].forEach(e=>{ g.beginPath(); g.arc(e*30,top-14,3.2,0,Math.PI*2); g.fill(); }); g.fillStyle='#0a0a06'; [-1,1].forEach(e=>{ g.beginPath(); g.arc(e*30,top-14,1.3,0,Math.PI*2); g.fill(); });
-    g.strokeStyle='#2c3634'; g.lineWidth=3; g.beginPath(); g.moveTo(0,top-32); g.quadraticCurveTo(sd*10,top-70,sd*34,top-58); g.stroke();   // the stalk
-    g.save(); g.globalCompositeOperation='lighter'; glow(sd*34,top-54,26,26,'150,255,210',0.7); g.restore(); g.fillStyle='#e8fff0'; g.beginPath(); g.arc(sd*34,top-54,5,0,Math.PI*2); g.fill();   // its lamp
-    g.strokeStyle='rgba(230,248,244,0.75)'; g.lineWidth=2.4; g.beginPath(); g.ellipse(0,4,40+t*60,12+t*16,0,0,Math.PI*2); g.stroke();   // the water bursting
-    for(let m=0;m<12;m++){ const a=m/12*Math.PI+Math.PI, r=30+t*70; g.fillStyle='rgba(220,244,240,0.6)'; g.beginPath(); g.arc(Math.cos(a)*r,Math.sin(a)*r*0.5-H*0.5*(1-t),2.6,0,Math.PI*2); g.fill(); }
+    const q=P(E.i+0.5,E.j+0.5), H=t<0.3?Math.sin(t/0.3*Math.PI/2):t>0.72?Math.max(0,1-(t-0.72)/0.28):1, op=t<0.5?Math.min(1,t/0.42):Math.max(0,1-(t-0.5)/0.07), sd=E.dir||1;
+    g.save(); g.translate(q.x,q.y+off); g.scale(1.3,1.3);
+    g.fillStyle='rgba(2,8,10,0.6)'; g.beginPath(); g.ellipse(0,6,120,30,0,0,Math.PI*2); g.fill();                         // the bulk of it, under the water
+    g.save(); g.beginPath(); g.rect(-400,4,800,400); g.clip(); g.globalAlpha=0.22; drawFaneAngler(g,sd,op,H,T); g.restore();   // under the surface, dim
+    g.save(); g.beginPath(); g.rect(-400,-500,800,504); g.clip(); drawFaneAngler(g,sd,op,H,T); g.restore();                   // out of it
+    g.strokeStyle='rgba(230,248,244,0.75)'; g.lineWidth=2.6; g.beginPath(); g.ellipse(0,4,70+t*90,16+t*20,0,0,Math.PI*2); g.stroke();   // the water bursting
+    for(let m=0;m<16;m++){ const a=m/16*Math.PI+Math.PI, r=50+t*110; g.fillStyle='rgba(220,244,240,0.6)'; g.beginPath(); g.arc(Math.cos(a)*r,Math.sin(a)*r*0.45-H*40*(1-t),2.8,0,Math.PI*2); g.fill(); }
     g.restore(); }
   g.restore(); };
 // wreckage: planks, a pew, a door off its hinges. It rides the water, or lies on the floor when the water is out

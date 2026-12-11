@@ -38627,17 +38627,25 @@ const FANE_GRID={
 const faneCh=(id,i,j)=>{ const G=FANE_GRID[id]; if(!G) return '.'; const r=G[j]; return (r && r[i]) || '.'; };
 function faneDry(ch,L){ switch(ch){ case 'm': case 'v': return L<=1; case 'l': return L===0; case 'F': return L>0; case 'p': return false; default: return true; } }
 const faneRoom=id=>!!(AREAS[id] && AREAS[id].fane);
-const faneStand=(id,i,j,L)=>{ const ch=faneCh(id,i,j); return (ch==='f'||ch==='F') ? (L>0?L:0) : (FANE_HT[ch]??2); };
+const faneFlooded=(id,i,j,L)=>{ const ch=faneCh(id,i,j); if(ch==='f'||ch==='F') return false; return (L-FANE_SURF)-Math.min(...faneCorners(id,i,j))>0.02; };
+const faneStand=(id,i,j,L)=>{ const ch=faneCh(id,i,j), S=L-FANE_SURF; if(ch==='f'||ch==='F') return S>(FANE_HT[ch]??0)+0.05 ? S+0.1 : (FANE_HT[ch]??0); return faneFlooded(id,i,j,L) ? S : (FANE_HT[ch]??2); };
 // you cannot climb from one floor to another, only where a stair joins them
 { const _fb=fenceBetween; fenceBetween=function(a,b,c2,d){ if(faneRoom(areaId) && a>=0 && b>=0 && c2>=0 && d>=0 && a<ROOM.w && c2<ROOM.w && b<ROOM.h && d<ROOM.h){ const L=FANE_LV(), h0=faneStand(areaId,a,b,L), h1=faneStand(areaId,c2,d,L);
-      if(h0!==h1){ const s0=faneCh(areaId,a,b)==='v', s1=faneCh(areaId,c2,d)==='v'; if(!((s0||s1) && a!==c2 && b!==d ? false : (s0||s1))) return true; } }
+      if(Math.abs(h0-h1)>0.55){ const s0=faneCh(areaId,a,b)==='v', s1=faneCh(areaId,c2,d)==='v'; if(!(s0||s1) || (a!==c2 && b!==d)) return true; } }
     return _fb.apply(this,arguments); }; }
 // the visible water creeps to its new level over a few seconds
 const FANE_VIS={ v:null, area:null };
 function faneVis(){ const L=FANE_LV(); if(FANE_VIS.v==null || FANE_VIS.area!==areaId){ FANE_VIS.v=L; FANE_VIS.area=areaId; } return FANE_VIS.v; }
 function faneTick(dt){ const L=FANE_LV(); if(FANE_VIS.v==null) return; const d=L-FANE_VIS.v; if(Math.abs(d)<0.002){ FANE_VIS.v=L; return; } FANE_VIS.v+=Math.sign(d)*Math.min(Math.abs(d),dt*0.45); }
 // which tiles you cannot stand on at this water level
-function faneBlock(){ if(!faneRoom(areaId)) return; const L=FANE_LV(); for(let j=0;j<ROOM.h;j++) for(let i=0;i<ROOM.w;i++){ if(!faneDry(faneCh(areaId,i,j),L)) blocked.add(i+','+j); } }
+let FANE_DEEP={k:'',d:null};
+function faneDeep(){ const Lv=FANE_LV(), key=areaId+':'+Lv; if(FANE_DEEP.k===key && FANE_DEEP.d) return FANE_DEEP.d; const W=ROOM.w, H=ROOM.h, d=new Array(W*H).fill(99), q=[];
+  const S=Lv-FANE_SURF, floating=(i,j)=>{ const ch=faneCh(areaId,i,j); return (ch==='f'||ch==='F') && S>(FANE_HT[ch]??0)+0.05; };   // boards you can stand on, but they are no shore: the deep is measured from the stone
+  for(let j=0;j<H;j++) for(let i=0;i<W;i++) if(!faneFlooded(areaId,i,j,Lv) && !floating(i,j)){ d[j*W+i]=0; q.push([i,j]); }
+  while(q.length){ const [i,j]=q.shift(); for(let a=-1;a<=1;a++) for(let b=-1;b<=1;b++){ const x=i+a, y=j+b; if(x<0||y<0||x>=W||y>=H) continue; if(d[y*W+x]>d[j*W+i]+1){ d[y*W+x]=d[j*W+i]+1; q.push([x,y]); } } }
+  FANE_DEEP={k:key,d}; return d; }
+const faneDeepAt=(i,j)=> (i<0||j<0||i>=ROOM.w||j>=ROOM.h) ? 0 : faneDeep()[j*ROOM.w+i];
+function faneBlock(){ if(!faneRoom(areaId)) return; const Lv=FANE_LV(); for(let j=0;j<ROOM.h;j++) for(let i=0;i<ROOM.w;i++){ const fl=faneFlooded(areaId,i,j,Lv); if((!fl && !faneDry(faneCh(areaId,i,j),Lv)) || (fl && faneDeepAt(i,j)>=3)) blocked.add(i+','+j); } }
 { const _pr=pzRebuild; pzRebuild=function(){ const r=_pr.apply(this,arguments); faneBlock(); return r; }; }
 { const _sa=switchArea; switchArea=function(id){ const r=_sa.apply(this,arguments); try{ if(faneRoom(areaId)){ faneBlock(); FANE_VIS.v=FANE_LV(); FANE_VIS.area=areaId; } }catch(e){} return r; }; }
 // a doorway is closed while the floor on either side of it is under water
@@ -38784,6 +38792,37 @@ function faneEelBody(pts,wd,jaw,alpha){ const sd=pts[1][0]>pts[0][0]?-1:1; g.sav
     g.beginPath(); g.moveTo(tx-1.1,hy+wd*0.35+op*u); g.lineTo(tx,hy+op*u*0.4); g.lineTo(tx+1.1,hy+wd*0.35+op*u); g.fill(); }
   g.fillStyle='#e8e060'; g.beginPath(); g.arc(hx-sd*wd*0.45,hy-wd*0.35,wd*0.2,0,Math.PI*2); g.fill(); g.fillStyle='#101008'; g.beginPath(); g.ellipse(hx-sd*wd*0.45,hy-wd*0.35,wd*0.06,wd*0.17,0,0,Math.PI*2); g.fill();
   g.restore(); }
+// the thing in the deep, coming up under you: a dark shape growing below, then it breaches straight up, its two jaws opening in a V around you, and snaps shut.
+//   Local coords: (0,0) is the waterline where you were; t 0..1 over the attack; sd its side
+function drawFaneLunge(g,t,T,sd){ if(t<0 || t>1) return; const R=(a,b,c)=>{ const x=Math.sin(a*12.9898+b*78.233+c*37.7)*43758.5453; return x-Math.floor(x); };
+  const rise= t<0.28?0 : t<0.46?(t-0.28)/0.18 : t<0.64?1 : Math.max(0,1-(t-0.64)/0.3), op= t<0.3?0 : t<0.5?Math.min(1,(t-0.3)/0.17) : Math.max(0,1-(t-0.5)/0.06);
+  const skin='#2a2a24', skinD='#141310', L=150, hy=-rise*165+70, th=0.06+op*0.74;
+  g.save(); g.lineJoin='round'; g.lineCap='round';
+  if(t<0.4){ const a=Math.min(1,t/0.28); g.fillStyle=`rgba(0,0,0,${0.25+0.45*a})`; g.beginPath(); g.ellipse(0,6,30+60*a,12+22*a,0,0,Math.PI*2); g.fill();                 // the dark coming up from below
+    for(let m=0;m<8;m++){ const ph=(T*1.6+m*0.13)%1; g.strokeStyle=`rgba(220,244,240,${0.6*(1-ph)*a})`; g.lineWidth=1.2; g.beginPath(); g.arc((R(m,1,1)-0.5)*60,4-ph*10,2+ph*3,0,Math.PI*2); g.stroke(); } }   // bubbles
+  // a jaw, in its own frame pointing straight up from the hinge: a long curved horn of a jaw, its tip hooking in, glass teeth all down the inside edge
+  const jawIn=(sg,u)=>[ -sg*Math.sin(u*Math.PI)*8 - sg*u*u*12, -L*u ];                                                  // the inside edge, bowed, hooking in at the tip
+  const jaw=(sg)=>{ g.fillStyle=skin; g.beginPath(); g.moveTo(0,10); for(let k=0;k<=12;k++){ const [x,y]=jawIn(sg,k/12); g.lineTo(x,y); }
+      g.quadraticCurveTo(sg*30,-L*0.82,sg*40,-L*0.42); g.quadraticCurveTo(sg*44,-L*0.05,sg*26,16); g.closePath(); g.fill();
+      g.strokeStyle='rgba(200,210,200,0.28)'; g.lineWidth=2.5; g.beginPath(); g.moveTo(sg*36,-L*0.12); g.quadraticCurveTo(sg*42,-L*0.45,sg*20,-L*0.85); g.stroke();   // wet along the back of it
+      for(let m=0;m<10;m++){ const x=sg*(10+R(m,sg+2,3)*26), y=-L*(0.08+R(m,sg+3,3)*0.7); g.fillStyle=R(m,4,3)<0.5?'rgba(72,66,54,0.85)':'rgba(10,8,6,0.6)'; g.beginPath(); g.arc(x,y,1.4+R(m,5,3)*2.4,0,Math.PI*2); g.fill(); }   // warts
+      g.fillStyle='rgba(236,234,222,0.95)'; for(let m=0;m<11;m++){ const u=0.08+m*0.082, [x,y]=jawIn(sg,u), len=7+R(m,sg+7,5)*15*(1-Math.abs(u-0.45)), w=2;   // teeth, pointing in and down
+        g.beginPath(); g.moveTo(x,y-w); g.quadraticCurveTo(x-sg*len*0.6,y,x-sg*len,y+len*0.45); g.quadraticCurveTo(x-sg*len*0.4,y+w*0.8,x,y+w); g.fill(); }
+      g.fillStyle='#0c0a08'; g.beginPath(); g.arc(sg*30,-L*0.16,4,0,Math.PI*2); g.fill(); g.fillStyle='#a8b4a0'; g.beginPath(); g.arc(sg*30,-L*0.16,2.6,0,Math.PI*2); g.fill(); };   // a small milky eye, low on its side
+  const body=()=>{ g.fillStyle=skinD; g.beginPath(); g.ellipse(0,hy+62,46,80,0,0,Math.PI*2); g.fill();                             // the bulk, going down into the dark
+    const tipL=(()=>{ const [x,y]=jawIn(-1,1), a=-th; return [x*Math.cos(a)-y*Math.sin(a), hy+x*Math.sin(a)+y*Math.cos(a)]; })(), tipR=(()=>{ const [x,y]=jawIn(1,1), a=th; return [x*Math.cos(a)-y*Math.sin(a), hy+x*Math.sin(a)+y*Math.cos(a)]; })();
+    const tg=g.createLinearGradient(0,hy,0,Math.min(tipL[1],tipR[1])); tg.addColorStop(0,'#020101'); tg.addColorStop(1,'#16100e');
+    g.fillStyle=tg; g.beginPath(); g.moveTo(0,hy+8); g.lineTo(...tipL); g.quadraticCurveTo(0,Math.min(tipL[1],tipR[1])+L*0.25*op,...tipR); g.closePath(); g.fill();   // the throat, a dark V
+    [-1,1].forEach(sg=>{ g.save(); g.translate(0,hy); g.rotate(sg*th); jaw(sg);
+      if(sg<0){ const ex=-58+Math.sin(T*3)*6, ey=-L*1.18+Math.cos(T*2.3)*4; g.strokeStyle=skin; g.lineWidth=4; g.beginPath(); g.moveTo(-26,-L*0.6); g.quadraticCurveTo(-60,-L*0.95,ex,ey); g.stroke();   // the stalk, the duck flopping on its end
+        g.save(); g.translate(ex,ey); g.rotate(Math.sin(T*5)*0.4); drawFaneDuck(g,0,0,-1,1.1,T,true); g.restore(); }
+      g.restore(); }); };
+  if(rise>0){ g.save(); g.beginPath(); g.rect(-400,4,800,600); g.clip(); g.globalAlpha=0.25; body(); g.restore();                // under the surface, dim
+    g.save(); g.beginPath(); g.rect(-400,-600,800,604); g.clip(); body(); g.restore();
+    g.strokeStyle='rgba(230,248,244,0.75)'; g.lineWidth=2.6; g.beginPath(); g.ellipse(0,4,46+rise*40,14+rise*10,0,0,Math.PI*2); g.stroke();   // the water bursting round it
+    for(let m=0;m<14;m++){ const a=m/14*Math.PI+Math.PI, r=30+rise*50+((T*40)%10); g.fillStyle='rgba(220,244,240,0.6)'; g.beginPath(); g.arc(Math.cos(a)*r,Math.sin(a)*r*0.45-rise*30,2.6,0,Math.PI*2); g.fill(); }
+    g.strokeStyle='rgba(210,236,236,0.5)'; g.lineWidth=2; for(let m=0;m<10;m++){ const x=(R(m,1,13)-0.5)*90, y0=hy-L*0.6+R(m,2,13)*80, ph=(T*3+m*0.37)%1; g.beginPath(); g.moveTo(x,y0+ph*30); g.lineTo(x,y0+ph*30+24); g.stroke(); } }   // water streaming off
+  g.restore(); }
 // the thing in the deep. Local coords: x forward (toward sd), y up negative, waterline at y=0. op: jaw open 0..1, H: how far it has risen (0..1), T: time
 function drawFaneAngler(g,sd,op,H,T){
   const R=(a,b,s)=>{ const x=Math.sin(a*12.9898+b*78.233+s*37.7)*43758.5453; return x-Math.floor(x); };
@@ -38832,17 +38871,17 @@ function drawFaneAngler(g,sd,op,H,T){
   g.strokeStyle='rgba(210,236,236,0.55)'; g.lineWidth=2; for(let k=0;k<12;k++){ const x=-100+R(k,1,13)*190, y0=-30-R(k,2,13)*70, L=20+R(k,3,13)*50, ph=(T*3+k*0.37)%1; g.globalAlpha=0.4+0.6*(1-ph); g.beginPath(); g.moveTo(x,y0+ph*20); g.lineTo(x+R(k,4,13)*3,y0+ph*20+L); g.stroke(); } g.globalAlpha=1;
   g.restore(); }
 // a duck: a plain brown one, paddling about as if it had not a care. If `bait`, it is stiff, wet, a little wrong
-function drawFaneDuck(g,x,y,dir,s,T,bait){ g.save(); g.translate(x,y); g.scale(dir*s,s); const bob=bait?0:Math.sin(T*2.4)*0.8;
+function drawFaneDuck(g,x,y,dir,s,T,bait){ g.save(); g.translate(x,y); g.scale(dir*s,s); const bob=bait?0:Math.sin(T*2.4)*0.8, pulse=0.5+0.5*Math.sin(T*1.7);
   g.translate(0,bob);
-  g.fillStyle='#6a5438'; g.beginPath(); g.ellipse(0,-5,12,6.5,0,0,Math.PI*2); g.fill();                                   // the body
-  g.fillStyle='#4e3e28'; g.beginPath(); g.moveTo(9,-7); g.quadraticCurveTo(15,-12,16,-6); g.quadraticCurveTo(12,-3,9,-4); g.closePath(); g.fill();   // the tail, cocked up
-  g.fillStyle='#7e6646'; g.beginPath(); g.ellipse(1,-7,8,3.6,-0.15,0,Math.PI*2); g.fill();                                // the folded wing
-  g.strokeStyle='rgba(40,30,18,0.6)'; g.lineWidth=0.7; for(let k=0;k<4;k++){ g.beginPath(); g.moveTo(-3+k*3,-9); g.lineTo(-1+k*3,-5); g.stroke(); }
-  g.fillStyle='#2e5a8a'; g.fillRect(4,-7.5,3,1.6);                                                                       // the blue patch on the wing
-  g.fillStyle='#5a4630'; g.beginPath(); g.ellipse(-9,-12,4.6,4.2,0,0,Math.PI*2); g.fill(); g.beginPath(); g.moveTo(-11,-10); g.lineTo(-7,-5); g.lineTo(-4,-7); g.lineTo(-7,-12); g.closePath(); g.fill();   // head and neck
-  g.fillStyle='#e0902a'; g.beginPath(); g.moveTo(-13,-12.5); g.quadraticCurveTo(-18,-12,-18.5,-10.6); g.quadraticCurveTo(-15,-10,-12.6,-10.8); g.closePath(); g.fill();   // the bill
-  g.fillStyle='#0a0a0a'; g.beginPath(); g.arc(-10,-13,0.9,0,Math.PI*2); g.fill();
-  if(bait){ g.fillStyle='rgba(180,200,190,0.35)'; g.beginPath(); g.ellipse(0,-1,11,2.4,0,0,Math.PI*2); g.fill(); }            // water running off it
+  const fl=g.createLinearGradient(0,-14,0,2); fl.addColorStop(0,'#d8b0a4'); fl.addColorStop(0.6,'#b07e78'); fl.addColorStop(1,'#7a4e50');
+  g.fillStyle=fl; g.beginPath(); g.moveTo(13,-6); g.quadraticCurveTo(16,-12,12,-11); g.quadraticCurveTo(8,-14,0,-12.5); g.quadraticCurveTo(-8,-12,-10,-8); g.quadraticCurveTo(-12,-2,-2,-0.5); g.quadraticCurveTo(8,0,13,-6); g.closePath(); g.fill();   // a body like a plucked thing, too smooth
+  g.fillStyle='rgba(120,60,70,0.5)'; g.beginPath(); g.ellipse(3,-7,5,2.2,0.2,0,Math.PI*2); g.fill();                         // a bruise where a wing would be
+  g.strokeStyle='rgba(110,50,80,0.55)'; g.lineWidth=0.6; [[-6,-10,2,-6,6,-9],[0,-12,4,-8,9,-10],[-4,-4,1,-6,7,-3]].forEach(([a,b,c,d,e,f])=>{ g.beginPath(); g.moveTo(a,b); g.quadraticCurveTo(c,d,e,f); g.stroke(); });   // veins
+  g.fillStyle=fl; g.beginPath(); g.moveTo(-6,-10); g.quadraticCurveTo(-8,-16,-10,-17.5); g.quadraticCurveTo(-14,-19.5,-15,-15.5); g.quadraticCurveTo(-14,-12,-10,-9); g.closePath(); g.fill();   // the neck and the lump of a head
+  g.fillStyle='#c89088'; g.beginPath(); g.moveTo(-14.5,-16.5); g.quadraticCurveTo(-20,-16.5,-21,-14.8); g.quadraticCurveTo(-18,-14,-14.5,-14.5); g.closePath(); g.fill();   // a bill of flesh, a lip more than a bill
+  g.fillStyle='#e8e0d0'; g.beginPath(); g.arc(-12.4,-16.6,1.3,0,Math.PI*2); g.fill(); g.fillStyle='rgba(120,130,120,0.6)'; g.beginPath(); g.arc(-12.2,-16.5,0.7,0,Math.PI*2); g.fill();   // a dead white eye
+  g.fillStyle=`rgba(255,240,235,${0.35+0.2*pulse})`; g.beginPath(); g.ellipse(-1,-11.5,6,1.2,-0.1,0,Math.PI*2); g.fill(); g.beginPath(); g.ellipse(-12,-18.4,1.8,0.6,0,0,Math.PI*2); g.fill();   // wet, glistening
+  if(bait){ g.fillStyle='rgba(120,40,50,0.6)'; g.beginPath(); g.ellipse(1,0,4,1.6,0,0,Math.PI*2); g.fill(); }              // where it grows from the stalk
   g.restore(); }
 // the ducks on the deep water: they paddle about slowly, always where it is deepest
 const FANE_DUCKS={};
@@ -38923,7 +38962,8 @@ OBJ_DRAW.fanewater=o=>{ if(!faneRoom(areaId)) return; const S=faneSurf(), T=gt, 
     drawFaneDuck(g,q.x,y+2,d.dir,1.15,T,false); });
   faneDrawStranded(S,T);
   // the thing from the deep, coming up for you
-  for(let k=FANE_EEL.length-1;k>=0;k--){ const E=FANE_EEL[k], t=(T-E.t0)/1.5; if(t>1 || t<0 || E.area!==areaId){ if(t>1 || E.area!==areaId) FANE_EEL.splice(k,1); continue; }
+  for(let k=FANE_EEL.length-1;k>=0;k--){ const E=FANE_EEL[k], t=(T-E.t0)/(E.dur||1.5); if(E.area!==areaId){ FANE_EEL.splice(k,1); continue; } if(!E.lunge && (t>1 || t<0)){ if(t>1) FANE_EEL.splice(k,1); continue; }
+    if(E.lunge){ const q=P(E.x,E.y); g.save(); g.translate(q.x,q.y+off); drawFaneLunge(g,(T-E.t0)/E.dur,T,E.dir||1); g.restore(); if((T-E.t0)/E.dur>1) FANE_EEL.splice(k,1); continue; }
     if(!E.big){ const q=P(E.i+0.5,E.j+0.5), a=Math.sin(t*Math.PI); g.save(); g.globalCompositeOperation='lighter'; glow(q.x,q.y+off+10-a*10,40,24,'130,240,200',0.4*a); glow(q.x,q.y+off+10-a*10,9,7,'220,255,235',0.8*a); g.restore();   // only its lamp, turning toward you
       g.strokeStyle=`rgba(220,244,240,${0.5*a})`; g.lineWidth=1.8; g.beginPath(); g.ellipse(q.x,q.y+off,30+t*40,10+t*12,0,0,Math.PI*2); g.stroke(); continue; }
     const q=P(E.i+0.5,E.j+0.5), H=t<0.3?Math.sin(t/0.3*Math.PI/2):t>0.72?Math.max(0,1-(t-0.72)/0.28):1, op=t<0.5?Math.min(1,t/0.42):Math.max(0,1-(t-0.5)/0.07), sd=E.dir||1;
@@ -38936,14 +38976,24 @@ OBJ_DRAW.fanewater=o=>{ if(!faneRoom(areaId)) return; const S=faneSurf(), T=gt, 
     g.restore(); }
   g.restore(); };
 // wreckage: planks, a pew, a door off its hinges. It rides the water, or lies on the floor when the water is out
-OBJ_DRAW.faneraft=o=>{ const h=FANE_HT[faneCh(areaId,o.i,o.j)]??0, fl=faneSurf()-h>0.05, bob=fl?Math.sin(gt*1.6+o.i*1.3+o.j)*1.6:0, q=P(o.i+0.5,o.j+0.5), k=o.v||((o.i*3+o.j*5)%3), dark=fl?0:h<0?0.45:0.2;
-  g.save(); g.translate(q.x,q.y+bob);
-  if(fl){ g.fillStyle='rgba(10,30,30,0.3)'; g.beginPath(); g.ellipse(0,4,34,12,0,0,Math.PI*2); g.fill(); }
-  const pl=(x0,y0,x1,y1,w,col)=>{ const a=Math.atan2(y1-y0,x1-x0), L=Math.hypot(x1-x0,y1-y0); g.save(); g.translate(x0,y0); g.rotate(a); g.fillStyle=tone(col,-dark); g.fillRect(0,-w/2,L,w); g.fillStyle=tone(col,-0.3-dark); g.fillRect(0,w/2-1.5,L,1.5); g.fillStyle='rgba(20,14,10,0.5)'; for(let x=5;x<L;x+=11) g.fillRect(x,-w/2+1,0.8,w-2); g.restore(); };
-  if(k===0){ pl(-30,-3,28,-12,9,'#7a5e40'); pl(-26,6,30,-3,9,'#6e5438'); pl(-12,-14,-4,12,6,'#5e4630'); pl(12,-18,20,6,6,'#5e4630'); }
-  else if(k===1){ pl(-32,2,30,-8,12,'#6a5036'); g.fillStyle=tone('#6a5036',-0.2-dark); g.fillRect(-26,-12,4,10); g.fillRect(20,-20,4,10); pl(-28,-8,26,-18,4,'#7a5e40'); }       // a pew on its back
-  else { pl(-24,-10,26,-14,22,'#5a4430'); g.strokeStyle=tone('#2a2018',-dark); g.lineWidth=2; g.strokeRect(-18,-18,34,14); g.fillStyle='#6a6a62'; g.beginPath(); g.arc(14,-11,2,0,Math.PI*2); g.fill(); }   // a door, its iron ring
-  g.fillStyle=`rgba(200,196,180,${0.8-dark})`; for(let m=0;m<5;m++){ g.beginPath(); g.arc(-20+m*10+(k*7%5),-4+((m*13)%7)-3,1.3,0,Math.PI*2); g.fill(); }   // barnacles on it
+OBJ_DRAW.faneraft=o=>{ if(FANE_EEL.some(E=>E.lunge && E.area===areaId && Math.hypot(E.x-o.i-0.5,E.y-o.j-0.5)<1.6 && (gt-E.t0)/E.dur>0.25)) return;   // flung aside where it comes up
+  const h=FANE_HT[faneCh(areaId,o.i,o.j)]??0, fl=faneSurf()-h>0.05, T=gt, q=P(o.i+0.5,o.j+0.5), k=o.v??((o.i*3+o.j*5)%3);
+  const bob=fl?Math.sin(T*1.3+o.i*1.3+o.j)*1.2:0, rot=(rnd01(o.i,o.j,61)-0.5)*0.9+(fl?Math.sin(T*0.5+o.i+o.j*2)*0.04:0);
+  const planks= k===0 ? [[-36,-15,70,11,0.04],[-32,-3,66,11,-0.03],[-30,9,58,10,0.06]] : k===1 ? [[-38,-8,74,16,0],[-34,-20,66,7,0.02]] : [[-26,-18,50,36,0]];
+  g.save(); g.translate(q.x,q.y+bob); g.scale(1,0.5); g.rotate(rot);                                                      // lying flat on the water
+  if(fl){ g.fillStyle='rgba(4,16,22,0.45)'; g.beginPath(); g.ellipse(2,2,50,30,0,0,Math.PI*2); g.fill(); }                 // the dark of the water it rides low in
+  planks.forEach(([x,y,w,hh,a],m)=>{ g.save(); g.translate(x+w/2,y+hh/2); g.rotate(a);
+    g.fillStyle=fl?'#2e2620':'#3a3026'; g.fillRect(-w/2+2,-hh/2+4,w,hh);                                                        // its wet edge, under
+    const wd=g.createLinearGradient(0,-hh/2,0,hh/2); wd.addColorStop(0,fl?'#6e6050':'#5e5244'); wd.addColorStop(1,fl?'#4e4236':'#463c30'); g.fillStyle=wd; g.fillRect(-w/2,-hh/2,w,hh);   // the top, sodden grey-brown
+    g.strokeStyle='rgba(30,24,18,0.5)'; g.lineWidth=1; for(let r=0;r<3;r++){ g.beginPath(); g.moveTo(-w/2+3,-hh/2+2+r*hh/3+rnd01(m,r,62)*2); g.lineTo(w/2-3,-hh/2+2+r*hh/3+rnd01(r,m,63)*2); g.stroke(); }   // grain
+    g.fillStyle='rgba(20,16,12,0.7)'; g.beginPath(); g.moveTo(w/2,-hh/2); g.lineTo(w/2-6,-hh/2+hh*0.4); g.lineTo(w/2,-hh/2+hh*0.7); g.closePath(); g.fill();   // a broken end
+    g.fillStyle='rgba(56,84,58,0.5)'; g.fillRect(-w/2,hh/2-3,w*0.7,3);                                                       // slime along the waterline
+    if(k===2){ g.strokeStyle='#2a2018'; g.lineWidth=2; g.strokeRect(-w/2+5,-hh/2+5,w-10,hh-10); g.fillStyle='#5a5a54'; g.beginPath(); g.arc(w/2-10,0,3,0,Math.PI*2); g.fill(); }
+    g.restore(); });
+  if(k===0){ g.fillStyle='#3e3428'; g.save(); g.rotate(1.3); g.fillRect(-4,-30,8,60); g.restore(); }                         // a batten across
+  g.fillStyle='rgba(196,192,176,0.75)'; for(let m=0;m<6;m++){ g.beginPath(); g.arc(-24+m*9,(m%2?-8:6)+rnd01(m,o.i,64)*6,1.4,0,Math.PI*2); g.fill(); }   // barnacles
+  if(fl){ const ph=(T*0.8+o.i*0.3)%1; g.strokeStyle=`rgba(225,246,242,${0.45*(1-ph)})`; g.lineWidth=2; g.beginPath(); g.ellipse(2,2,44+ph*14,26+ph*8,0,0,Math.PI*2); g.stroke();   // ripples
+    g.strokeStyle='rgba(225,246,242,0.4)'; g.lineWidth=1.6; g.setLineDash([6,5]); g.beginPath(); g.ellipse(2,2,42,24,0,0,Math.PI*2); g.stroke(); g.setLineDash([]); }   // the water lapping at it
   g.restore(); };
 
 // ── a sluice-wheel: a bronze wheel on a stone post; the plaque says which level it lets the water stand at (one wave low, two mid, three high)
@@ -39043,7 +39093,10 @@ AREAS.brinevault.entries.fromFane={i:6,j:3};
 { let last=performance.now(); setInterval(()=>{ const t=performance.now(); try{ if(faneRoom(areaId)) faneTick((t-last)/1000); }catch(e){} last=t; },50); }
 // ── everything standing in the temple is drawn at the height of the floor under it
 { const lift=(x,y,fn)=>{ if(!faneRoom(areaId)) return fn(); const o=faneStandOff(x,y); if(!o) return fn(); g.save(); g.translate(0,o); try{ return fn(); } finally{ g.restore(); } };
-  const _da=drawActor; drawActor=function(e){ return lift(e.x,e.y,()=>_da.apply(this,arguments)); };
+  const swim=(e,fn)=>{ const q=P(e.x,e.y), S=faneSurf(), sink=46, wy=q.y+FANE_OFF(S);   // the waterline on the screen
+    g.save(); g.translate(0,FANE_OFF(S)+sink); g.beginPath(); g.rect(q.x-400,q.y-2000,800,2000-sink); g.clip(); try{ fn(); } finally{ g.restore(); }
+    g.save(); g.strokeStyle='rgba(225,246,242,0.7)'; g.lineWidth=2; const ph=(gt*1.2)%1; g.beginPath(); g.ellipse(q.x,wy+2,16+ph*14,6+ph*5,0,0,Math.PI*2); g.globalAlpha=1-ph; g.stroke(); g.globalAlpha=1; g.beginPath(); g.ellipse(q.x,wy+2,14,5,0,0,Math.PI*2); g.stroke(); g.restore(); };
+  const _da=drawActor; drawActor=function(e){ if(faneRoom(areaId) && e===player && faneFlooded(areaId,Math.floor(e.x),Math.floor(e.y),FANE_LV()) && FANE_EATEN!==true) return swim(e,()=>_da.apply(this,arguments)); return lift(e.x,e.y,()=>_da.apply(this,arguments)); };
   const _dn=drawNPC; drawNPC=function(n){ return lift(n.x??n.i+0.5, n.y??n.j+0.5, ()=>_dn.apply(this,arguments)); };
   const _do=drawObject; drawObject=function(o){ if(!faneRoom(areaId) || o.type==='fanewater' || (o.fp && (o.fp[0]>3 || o.fp[1]>3))) return _do.apply(this,arguments);
     if(o.type!=='faneraft' && o.type!=='teleporter'){ const under=faneSurf()-faneHAt(o.i+0.5,o.j+0.5); if(under>0.05){ if(o.type!=='fanekelp') return; g.save(); g.translate(0,FANE_OFF(faneSurf())); try{ return _do.apply(this,arguments); } finally{ g.restore(); } } }
@@ -39051,7 +39104,7 @@ AREAS.brinevault.entries.fromFane={i:6,j:3};
   const _tm=drawTileMarker; drawTileMarker=function(i,j){ return lift(i+0.5,j+0.5,()=>_tm.apply(this,arguments)); };
   // a click lands on the floor you see there: the nearest tile whose raised (or sunken) top is under the pointer
   const _fi=fromIso; fromIso=function(sx,sy){ if(!faneRoom(areaId)) return _fi(sx,sy); let best=null;
-    for(let s=ROOM.w+ROOM.h-2;s>=0 && !best;s--) for(let i=0;i<ROOM.w;i++){ const j=s-i; if(j<0||j>=ROOM.h) continue; const gp=_fi(sx,sy-FANE_OFF(faneHAt(i+0.5,j+0.5))); if(Math.floor(gp.x)===i && Math.floor(gp.y)===j){ best=gp; break; } }
+    for(let s=ROOM.w+ROOM.h-2;s>=0 && !best;s--) for(let i=0;i<ROOM.w;i++){ const j=s-i; if(j<0||j>=ROOM.h) continue; const gp=_fi(sx,sy-FANE_OFF(faneFlooded(areaId,i,j,FANE_LV())?faneSurf():faneHAt(i+0.5,j+0.5))); if(Math.floor(gp.x)===i && Math.floor(gp.y)===j){ best=gp; break; } }
     return best || _fi(sx,sy); }; }
 // the back walls go on down past the floor line to the deepest floor (only where a floor is that low does it show)
 { const _pw=paintFaneWalls; paintFaneWalls=function(){ const {w,h}=ROOM, ext=FANE_OFF(faneBase(areaId)); if(ext>0){ g.save(); const a=P(0,0), b=P(w,0), c=P(w,h), d=P(0,h);
@@ -39063,24 +39116,26 @@ AREAS.brinevault.entries.fromFane={i:6,j:3};
 
 // ── what lives in the deep water: you only ever see its lamp, until you try to walk in
 const faneWet=(i,j)=> i>=0 && j>=0 && i<ROOM.w && j<ROOM.h && faneSurf()-Math.min(...faneCorners(areaId,i,j))>0.02;
-let FANE_STEP=null, FANE_EATEN=false;
-function faneEaten(wi,wj){ FANE_STEP=null; player.path=[]; player.moving=false; const d=(FANE_DUCKS[areaId]||[])[0]; if(d){ d.x=d.tx=wi+0.5; d.y=d.ty=wj+0.5; }
-  logMsg("You step off the edge into the water. Out on the water the duck turns its head and looks at you.",'#9fd0d8');
-  setTimeout(()=>{ try{ FANE_EEL.push({i:wi,j:wj,t0:gt,dir:wi>=player.i?-1:1,area:areaId,big:true}); SND.fx('lap'); SND.fx('whoosh'); }catch(e){} },700);
+let FANE_EATEN=false, FANE_WARNED='';
+function faneEaten(wi,wj){ if(FANE_EATEN) return; FANE_EATEN='coming'; player.path=[]; player.moving=false; const DUR=2.0;
+  FANE_EEL.push({i:wi,j:wj,x:player.x,y:player.y,t0:gt,dir:Math.random()<0.5?-1:1,area:areaId,big:true,lunge:true,dur:DUR});
+  try{ SND.fx('lap'); }catch(e){} logMsg("The water goes still around you. Then the bottom drops out of it.",'#9fd0d8');
+  setTimeout(()=>{ try{ SND.fx('whoosh'); }catch(e){} },500);
   setTimeout(()=>{ try{ FANE_EATEN=true; shake=Math.max(shake,18); SND.fx('bite'); SND.fx('roar'); player.hp=0; updateHud();
-      logMsg("The water under the duck opens. It is a mouth, wider than a cart, rows of glass teeth, and the duck rides up on top of it on a stalk of grey flesh. It takes you whole. The last thing you see is the duck, looking down at you.",'#e08070');
-      combat.active=false; combat.phase='down'; combat.downT=3.4; banner('Eaten alive','#c0483a'); try{ PT.ev('died',{foes:['the thing under the duck'], lvl:playerLevel(), coin:player.purse}); }catch(e){} }catch(e){} },700+1500*0.52);
-  setTimeout(()=>{ FANE_EATEN=false; },700+1500*0.52+3600); }
-{ const _wt=walkTo; walkTo=function(ti,tj){ FANE_STEP=null; try{ if(faneRoom(areaId) && faneWet(ti,tj) && !FANE_EATEN && combat.phase!=='down'){
-      // walk to the edge nearest where you clicked, then step in
-      let best=null, bd=1e9; for(let j=0;j<ROOM.h;j++) for(let i=0;i<ROOM.w;i++){ if(faneWet(i,j) || !walkable(i,j)) continue; let near=null; for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]) if(faneWet(i+a,j+b) && !fenceBetween(i,j,i+a,j+b)) { const dd=Math.hypot(i+a-ti,j+b-tj); if(!near || dd<near[2]) near=[i+a,j+b,dd]; }
-          if(!near) continue; const d=near[2]*3+Math.hypot(i-player.i,j-player.j)*0.2; if(d<bd && (i===player.i&&j===player.j || findPath(player.i,player.j,i,j))){ bd=d; best=[i,j,near[0],near[1]]; } }
-      if(!best) return; FANE_STEP={at:[best[0],best[1]], w:[best[2],best[3]]};
-      if(player.i===best[0] && player.j===best[1]){ faneEaten(best[2],best[3]); return; }
-      const r=_wt.call(this,best[0],best[1]); FANE_STEP={at:[best[0],best[1]], w:[best[2],best[3]]}; return r; } }catch(e){} return _wt.apply(this,arguments); }; }
-setInterval(()=>{ try{ const F=FANE_STEP; if(!F || !faneRoom(areaId)) return; if(player.i===F.at[0] && player.j===F.at[1] && !player.path.length){ faneEaten(F.w[0],F.w[1]); } }catch(e){} },150);
-// swallowed: you are not there to be drawn
-{ const _da2=drawActor; drawActor=function(e){ if(e===player && FANE_EATEN) return; return _da2.apply(this,arguments); }; }
+      logMsg("It comes straight up out of the deep under you, jaws open in a great V, the fleshy duck flopping on its stalk above. It closes over you, and the dark closes after it.",'#e08070');
+      combat.active=false; combat.phase='down'; combat.downT=3.4; banner('Eaten alive','#c0483a'); try{ PT.ev('died',{foes:['the thing under the duck'], lvl:playerLevel(), coin:player.purse}); }catch(e){} }catch(e){} },DUR*0.56*1000);
+  setTimeout(()=>{ FANE_EATEN=false; },DUR*0.56*1000+3800); }
+// a click out on the deep water: swim as far as the deep water starts, and keep going
+{ const _wt=walkTo; walkTo=function(ti,tj){ try{ if(faneRoom(areaId) && !FANE_EATEN && faneFlooded(areaId,ti,tj,FANE_LV()) && faneDeepAt(ti,tj)>=3){
+      // deep water is kept out of every path, so nobody wanders into it by accident; clicked on, you swim for it, as far as the edge of the deep
+      const via=(i,j,fn)=>{ const k=i+','+j, was=blocked.has(k); blocked.delete(k); try{ return fn(); } finally{ if(was) blocked.add(k); } };
+      let best=null, bd=1e9; for(let j=0;j<ROOM.h;j++) for(let i=0;i<ROOM.w;i++){ if(faneDeepAt(i,j)!==3 || !faneFlooded(areaId,i,j,FANE_LV())) continue; const d=Math.hypot(i-ti,j-tj); if(d<bd && via(i,j,()=>findPath(player.i,player.j,i,j))){ bd=d; best=[i,j]; } }
+      if(best) return via(best[0],best[1],()=>_wt.call(this,best[0],best[1])); return; } }catch(e){} return _wt.apply(this,arguments); }; }
+setInterval(()=>{ try{ if(!faneRoom(areaId) || FANE_EATEN || !running || combat.phase==='down') return; const i=player.i, j=player.j, Lv=FANE_LV();
+    if(!faneFlooded(areaId,i,j,Lv)){ FANE_WARNED=''; return; } const dd=faneDeepAt(i,j);
+    if(dd>=3){ faneEaten(i,j); return; }
+    if(dd===2 && FANE_WARNED!==areaId+i+','+j){ FANE_WARNED=areaId+i+','+j; logMsg(["Out on the water the duck turns, slowly, and looks at you. It has no feathers.","The water is very cold, and very deep under your feet. Something brushes your leg.","The duck has stopped paddling. It is just floating there, watching you."][Math.floor(Math.random()*3)],'#9fd0d8'); } }catch(e){} },150);
+{ const _da2=drawActor; drawActor=function(e){ if(e===player && FANE_EATEN===true) return; return _da2.apply(this,arguments); }; }
 { const _sa=switchArea; switchArea=function(id){ const r=_sa.apply(this,arguments); try{ if(id==='fane_stair' && !CHOICE.faneDeepIntro){ CHOICE.faneDeepIntro=1; setTimeout(()=>logMsg("Somewhere below, water slaps against stone, and something very large turns over in it, slow as a ship. Then nothing, and a duck quacks, once, as if it had not a care in the world.",'#9fd0d8'),1500); } }catch(e){} return r; }; }
 // the journal
 JOURNAL.push(['The Drowned Fane', ()=>{ if(!visitedAreas.fane_stair) return null; const S=CHOICE.faneSeen||{};

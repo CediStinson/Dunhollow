@@ -33824,6 +33824,43 @@ TALKERS.ferryman=()=>say('Old Corrie, Ferryman',["“Port Fearn, round the headl
 wrap('portfearn','npcs',l=>[...l,{ id:'ferryman2', name:'Old Corrie, Ferryman', i:15, j:12, dir:1, opts:{race:'human',gender:'m',skin:3,hair:0,hairColor:7,beard:5,face:1,equip:{head:'straw_hat',torso:'tunic_linen',armor:null,hands:null,legs:'breeches',feet:null,weapon:null,offhand:null}} }]);
 TALKERS.ferryman2=()=>say('Old Corrie, Ferryman',["“Back to Wrackhaven? Twenty copper. I'll have you there for low water if you don't dawdle.”"],[{label:'Sail to Wrackhaven. (-20c)', off:player.purse<20, fn:()=>{ player.purse-=20; updateHud(); closeDialog(); dayClock+=DAY_LEN*0.4; switchArea('wrackhaven','fromFerry'); logMsg('The cutter runs in past the harbour wall, and the bell on the tide-tower swings in the wind.','#9fc8e0'); }}, bye]);
 AREAS.wrackhaven.entries.fromFerry={i:14,j:19};   // on the east jetty, by the ferry
+// ── Old Squint, sailmaker and patch-maker: puts an eye patch on you, or takes it off. Under a patch you were born with (chose at the start) is an old, healed socket.
+//    player.opts.oldSocket: 1 if the patch was there from the start (so the eye under it is long gone), 0 if not. Set the first time it is needed.
+const patchMarks=()=>{ const o=player.opts; if(!o.marks) o.marks={}; if(o.oldSocket==null) o.oldSocket=o.marks.eyePatch?1:0; return o.marks; };
+{ const _sa=switchArea; switchArea=function(){ try{ if(player && player.opts) patchMarks(); }catch(e){} return _sa.apply(this,arguments); }; }
+wrap('wrackhaven','npcs',l=>[...l,
+  { id:'squint', name:'Old Squint, Patch-Maker', i:26, j:4, dir:2, opts:{race:'human',gender:'m',skin:3,hair:2,hairColor:7,beard:3,face:3,marks:{eyePatch:1},equip:{head:null,torso:'shirt',armor:null,hands:null,legs:'breeches',feet:null,weapon:null,offhand:null}} } ]);
+wrap('wrackhaven','objects',l=>[...l, {type:'crates', i:27, j:3}]);
+// the old socket under a patch you started with: the lids long grown shut and sunken, a ragged scar from the brow down across them
+{ const _fe=drawFaceExtras; drawFaceExtras=function(c,x,B,opts,P,pr,LN,skin){ const r=_fe.apply(this,arguments);
+    try{ const M=opts.marks||{}; if(M.eyePatch || opts.oldSocket!==1) return r;
+      const Y=BODY, F=opts.gender==='f', fo=LN+faceOff(pr), es=F?2.8:3.2, ew=4.6;
+      const sd= pr>0.8 ? (CUR_FLIP ? 1 : null) : (CUR_FLIP?-1:1); if(sd==null) return r;
+      const e= pr>0.8 ? {cx:fo+es*0.65+ew/2, w:ew} : pr>0.3 ? (sd<0 ? {cx:fo-1.5-ew/2, w:ew} : {cx:fo+1.6+ew*0.29, w:ew*0.58}) : {cx:fo+sd*(es+ew/2), w:ew};
+      const ex=x+e.cx, ey=B+Y.EYE_TOP+Y.EYE_H/2, rw=e.w/2, rh=Y.EYE_H/2, k=e.w/ew;
+      c.save(); faceClip(c,x,B,P,pr,LN); c.clip();
+      c.fillStyle=tone(skin,-0.04); c.beginPath(); c.ellipse(ex,ey,rw+0.6,rh+0.5,0,0,Math.PI*2); c.fill();                 // skin over where the eye was
+      const g=c.createRadialGradient(ex,ey,0,ex,ey,rw+1.4); g.addColorStop(0,tone(skin,-0.4)); g.addColorStop(0.65,tone(skin,-0.22,0.8)); g.addColorStop(1,tone(skin,-0.2,0));
+      c.fillStyle=g; c.beginPath(); c.ellipse(ex,ey,rw+1.4,rh+1.2,0,0,Math.PI*2); c.fill();                                   // sunken
+      c.strokeStyle=tone(skin,-0.55); c.lineWidth=0.4; c.lineCap='round'; c.beginPath(); c.moveTo(ex-rw*0.85,ey+0.1); c.quadraticCurveTo(ex,ey+0.7,ex+rw*0.85,ey+0.1); c.stroke();   // the lids, grown shut
+      const pts=[[-0.1,-4.4],[0.12,-3.5],[0.02,-2.4],[0.3,-1.5],[0.22,-0.2],[0.45,0.9],[0.38,2.1],[0.7,3.6]].map(([dx,dy])=>[ex+(dx+dy*0.22)*sd*k,ey+dy]);   // ragged, from the brow down over the lids to the cheek
+      const line=()=>{ c.beginPath(); pts.forEach(([px,py],n)=>n?c.lineTo(px,py):c.moveTo(px,py)); };
+      c.lineJoin='round'; c.strokeStyle=tone(skin,-0.34,0.8); c.lineWidth=0.75; line(); c.stroke();
+      c.strokeStyle=tone(skin,0.22,0.85); c.lineWidth=0.3; line(); c.stroke();
+      c.strokeStyle=tone(skin,-0.3,0.7); c.lineWidth=0.25; [1,3,5].forEach(n=>{ const [px,py]=pts[n]; c.beginPath(); c.moveTo(px-0.7*k,py-0.15); c.lineTo(px+0.7*k,py+0.15); c.stroke(); });   // old stitch marks
+      c.restore(); }catch(e){}
+    return r; }; }
+TALKERS.squint=()=>{ const M=patchMarks(), on=!!M.eyePatch, old=player.opts.oldSocket===1, back=()=>TALKERS.squint(), o=[];
+  const done=(lines)=>{ try{ saveGame&&saveGame(true); }catch(e){} say('Old Squint',lines,[{label:'“Thanks.”', fn:back}, bye]); };
+  if(on) o.push({label:'“Take the patch off.”', fn:()=>{ M.eyePatch=0; CHOICE.patchMade=CHOICE.patchMade||2; done(old
+      ? ["<i>He slips the cord over your head and peels the leather back.</i> “There. Ugly old thing, isn't it? Healed clean, though. Let the air get at it a while.”"]
+      : ["<i>He lifts it off. You blink in the light with both eyes.</i> “Two good eyes under there all along. Wearing it for the look, were you? Half the harbour does.”"]); }});
+  else o.push({label:CHOICE.patchMade?'“Put my patch back on.”':'“Make me a patch.” (-15c)', off:!CHOICE.patchMade && player.purse<15, fn:()=>{ const fresh=!CHOICE.patchMade; if(fresh){ player.purse-=15; CHOICE.patchMade=1; updateHud(); } M.eyePatch=1;
+      done(fresh ? ["<i>He cuts a round of oiled leather, stitches a cord through it and ties it on, snug over your left eye.</i> “Sharkskin cord. Won't rot, won't slip. Bring it back any time and I'll take it off for you, no charge.”"]
+                                                   : ["<i>He ties the patch back on over your left eye.</i> “Back where it belongs.”"]); }});
+  say('Old Squint',[CHOICE.squintMet ? (on?"“Patch treating you right?”":"“Back for a patch?”")
+      : "<i>An old sailmaker sits on a crate with a needle and a heap of canvas, one eye under a patch of his own.</i> “Sails, mostly. And patches. Lost an eye to a block and tackle in the year of the long storm. Been making these ever since.”"],[...o, bye]);
+  CHOICE.squintMet=1; };
 // ── Nobb's mudlark race: five flags out on the flats before his whistle; win and he gives up his boots
 const RACE={ on:false, t:0, got:0, flags:[] };
 TALKERS.nobb=()=>{ const lv=tideLevel(); const o=[];

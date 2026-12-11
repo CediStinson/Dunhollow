@@ -38612,7 +38612,7 @@ const FANE_HT={'.':2, m:1, v:1, l:0, f:0, F:-1, p:-1};
 const FANE_FH=40, FANE_SURF=0.3;   // pixels of wall per level of floor; how far below a level its water stands
 const FANE_GRID={
   //            0123456789abcd
-  fane_tides:[ '....llpplllm..',
+  fane_tides:[ '....lllllllm..',
                '....llpplllm..',
                '..llllppllllm.',
                '..llllppllll..',
@@ -38691,7 +38691,7 @@ function paintFaneWalls(){ const {w,h}=ROOM, H=WALL_H*0.95, o=P(0,0), rE=P(w,0),
   faneWall(o,rE,H,'#6a7a74',(A.wallSeed||0)*7+3,'r'); faneWall(lE,o,H,'#56645f',(A.wallSeed||0)*7+5,'l');
   // the corner: a pilaster
   const top=P(0,0); g.fillStyle='#4a5853'; g.fillRect(top.x-5,top.y-H,10,H); g.fillStyle='rgba(255,255,255,0.08)'; g.fillRect(top.x-5,top.y-H,3,H);
-  backDoorGaps().forEach(d=>{ const m0=WPT(d.side,d.u-0.75,0), m1=WPT(d.side,d.u+0.75,0), mt=WPT(d.side,d.u,96);
+  backDoorGaps().forEach(d=>{ const m0=WPT(d.side,d.u-0.75,0), m1=WPT(d.side,d.u+0.75,0), mt=WPT(d.side,d.u,96), dh=FANE_OFF(FANE_HT[faneCh(areaId,d.o.i,d.o.j)]??2); m0.y+=dh; m1.y+=dh; mt.y+=dh;
     const arch=(dx,dy)=>{ g.beginPath(); g.moveTo(m0.x-dx,m0.y+dy); g.lineTo(m0.x-dx,mt.y+22-dy); g.quadraticCurveTo(m0.x-dx,mt.y-dy,mt.x,mt.y-dy); g.quadraticCurveTo(m1.x+dx,mt.y-dy,m1.x+dx,mt.y+22-dy); g.lineTo(m1.x+dx,m1.y+dy); g.closePath(); };
     g.fillStyle='#3e4b47'; arch(9,1); g.fill(); g.strokeStyle='rgba(16,24,22,0.7)'; g.lineWidth=1.2; arch(9,1); g.stroke();       // the frame
     const dk=g.createLinearGradient(0,mt.y,0,m0.y); dk.addColorStop(0,'#020606'); dk.addColorStop(1,'#0c1614'); g.fillStyle=dk; arch(0,0); g.fill();
@@ -38914,7 +38914,7 @@ function drawFaneDuck(g,x,y,dir,s,T,bait){ g.save(); g.translate(x,y); g.scale(d
 const FANE_DUCKS={};
 function faneDucks(S){ const wet=[]; for(let j=0;j<ROOM.h;j++) for(let i=0;i<ROOM.w;i++){ const ch=faneCh(areaId,i,j); if(S-Math.min(...faneCorners(areaId,i,j))>0.5) wet.push([i,j,ch==='p'||ch==='F']); }
   let D=FANE_DUCKS[areaId]; if(!D){ D=FANE_DUCKS[areaId]=[{x:0,y:0,tx:0,ty:0,dir:1,init:false}]; }   // one of them: there is only one thing down there
-  if(!wet.length) return [];
+  if(wet.length<8) return [];   // a puddle in a pit is no home for it
   const deep=wet.filter(w=>w[2]), pool=deep.length?deep:wet, at=(x,y)=>wet.some(([i,j])=>i===Math.floor(x)&&j===Math.floor(y));
   D.forEach((d,k)=>{ if(!d.init || !at(d.x,d.y)){ const w=pool[(k*7+Math.floor(gt/60))%pool.length]; d.x=d.tx=w[0]+0.5; d.y=d.ty=w[1]+0.5; d.init=true; }
     const dx=d.tx-d.x, dy=d.ty-d.y, dl=Math.hypot(dx,dy); if(dl<0.05 || !at(d.tx,d.ty)){ const w=pool[Math.floor(Math.random()*pool.length)]; d.tx=w[0]+0.3+Math.random()*0.4; d.ty=w[1]+0.3+Math.random()*0.4; }
@@ -38924,7 +38924,7 @@ function faneDucks(S){ const wet=[]; for(let j=0;j<ROOM.h;j++) for(let i=0;i<ROO
 // fish and eels the water left behind, flapping on the stones (made once per room)
 const FANE_STRAND={};
 function faneStranded(){ if(FANE_STRAND[areaId]) return FANE_STRAND[areaId]; const L=[];
-  for(let j=0;j<ROOM.h;j++) for(let i=0;i<ROOM.w;i++){ const ch=faneCh(areaId,i,j); if(!'lmf'.includes(ch)) continue; const r=rnd01(i,j,601); if(r<0.03) L.push([i,j,'eel',i*31+j*17]); else if(r<0.13) L.push([i,j,'fish',i*31+j*17]); if(rnd01(i,j,602)<0.05) L.push([i,j,'fish',i*29+j*13+5]); }
+  for(let j=0;j<ROOM.h;j++) for(let i=0;i<ROOM.w;i++){ const ch=faneCh(areaId,i,j); if(!'lmf'.includes(ch)) continue; const hh=FANE_HT[ch]??2; if([[1,0],[0,1],[1,1]].some(([a,b])=>(FANE_HT[faneCh(areaId,i+a,j+b)]??2)>hh && i+a<ROOM.w && j+b<ROOM.h)) continue;   /* never tucked behind a higher floor, where it would show through its face */ const r=rnd01(i,j,601); if(r<0.03) L.push([i,j,'eel',i*31+j*17]); else if(r<0.13) L.push([i,j,'fish',i*31+j*17]); if(rnd01(i,j,602)<0.05) L.push([i,j,'fish',i*29+j*13+5]); }
   for(let k=0;k<L.length && L.filter(x=>x[2]==='eel').length<2;k+=5) L[k][2]='eel';   // a couple of eels left behind in every room the water leaves
   return FANE_STRAND[areaId]=L; }
 function faneDrawStranded(S,T){ faneStranded().forEach(([i,j,kind,sd])=>{ const h=Math.min(...faneCorners(areaId,i,j)); if(S>h-0.02) return;   // under water again: swum off
@@ -39195,9 +39195,171 @@ setInterval(()=>{ try{ if(!faneRoom(areaId) || FANE_EATEN || !running || combat.
 { const _sa=switchArea; switchArea=function(id){ const from=areaId, r=_sa.apply(this,arguments); try{ if(from==='fane_sluice' && id==='wrackhaven'){ setTimeout(()=>{ try{ logMsg("You crawl a long way through the dark on your elbows, water to your chin, and come up at last through a grate under Wrackhaven's slipway, among the crabs and the rope-ends. The grate drops shut behind you.",'#9fd0d8'); }catch(e){} },500); } }catch(e){} return r; }; }
 // the journal
 JOURNAL.push(['The Drowned Fane', ()=>{ if(!visitedAreas.fane_stair) return null; const S=CHOICE.faneSeen||{};
-  if(S[0]) return ['active',"The sluice-wheel in the Sluice-Keepers' Gallery lets the whole temple drain to its lowest, and the floor of the Hall of Tides lies bare. The temple goes deeper than this."];
+  if(CHOICE.faneBar) return ['active',"Behind the Coral Nave lies the Ossuary of the drowned acolytes, and from it a walk of cells runs back to the Hall of Tides. You lifted the bar on that door: the way through the temple is open from the Hall now. Every skull in the Ossuary had one eye stopped with a white shell. The temple goes deeper still."];
+  if(visitedAreas.fane_ossuary) return ['active',"Across the rafts, on the gallery of the Coral Nave, a door led to the Ossuary of the drowned acolytes. Their dead still keep it."];
+  if(visitedAreas.fane_nave) return ['active',"At the lowest water an archway at the head of the channel came clear, into the Coral Nave. A door stands on a gallery across the nave, and its stair has fallen. Two wheels stand on an island of stone: one fills the temple, one empties it. The wreckage in the nave floats when the water is high."];
+  if(S[0]) return ['active',"The sluice-wheel in the Sluice-Keepers' Gallery lets the whole temple drain to its lowest, and the floor of the Hall of Tides lies bare. At the head of the channel, where the water was deepest, there is an archway."];
   if(S[1]) return ['active',"A wheel in the Hall of Tides drained the water half-way, and an archway to the south came clear of it. There must be a wheel somewhere that lets it out further."];
   return ['active',"Under the Drowned Eye a stair goes down into a temple the sea took long ago. It is full of water to the high mark. Somewhere there must be a way to let it out."]; }]);
+
+// ════════ THE DROWNED FANE, step two: the Coral Nave, the Ossuary, the Acolytes' Walk, and the drowned acolytes who still keep them
+// the acolytes: elves, men, dwarves and goblins who served the Eye, and went down with the temple. Their skin has gone the grey-green of things long under water
+SKINS[52]='#a3b0a0'; SKINS[53]='#8e9c8a'; SKINS[54]='#6f8668';
+const FANE_ACO=(kind,i,j,n,o={})=>{ const base={ drowned:true, ...o };
+  const K={
+    acolyte:()=>({ name:'Drowned Acolyte', type:'bandit', opts:BANDIT({ skin:52, hair:1, hairColor:1, beard:0, ...base, equip:{head:'hood', torso:'shirt', armor:'robe_black', hands:null, legs:'trousers', feet:null, weapon:'spear', offhand:null, ...(o.equip||{})} }) }),
+    sister: ()=>({ name:'Drowned Acolyte', type:'bandit', opts:{ gender:'f', skin:52, hair:3, hairColor:1, face:2, ...base, equip:{head:'hood', torso:'shirt', armor:'robe_black', hands:null, legs:'trousers', feet:null, weapon:'dagger', offhand:null} } }),
+    chanter:()=>({ name:'Drowned Chanter', type:'mage', opts:{ race:'elf', gender:'f', skin:52, hair:5, hairColor:11, face:2, beard:0, ...base, equip:{head:null, torso:'shirt', armor:'robe_blue', hands:null, legs:'trousers', feet:null, weapon:'staff_crystal', offhand:null} } }),
+    lampboy:()=>({ name:'Drowned Lamp-Boy', type:'goblin', opts:GOBLIN({ skin:54, ...base, equip:{head:'hood', torso:'smock', armor:null, legs:null, feet:null, weapon:'dagger', offhand:null} }) }),
+    keeper: ()=>({ name:'Drowned Sluice-Keeper', type:'bandit', opts:DWARFO({ gender:'m', skin:53, hair:2, hairColor:6, beard:6, face:1, ...base, equip:{torso:'shirt', armor:'gambeson', head:'hood', feet:'boots', weapon:'axe'} }) }),
+    sexton: ()=>({ name:'The Ossuary-Keeper', type:'bandit', opts:DWARFO({ gender:'m', skin:53, hair:0, hairColor:7, beard:6, face:1, ...base, equip:{torso:'shirt', armor:'robe_black', head:'hood', feet:'boots', weapon:'mace', offhand:'shield_iron'} }) }) }[kind]();
+  return { ...K, i, j, faction:'faco'+n, tier:6, hpMul:o.hpMul||1.05, gate:true }; };   // gate: they keep their post (the water, not the door, decides who can reach them)
+// the drowned show it: wet through, weed in the hood, water running off them to the floor
+{ const _da=drawActor; drawActor=function(e){ const r=_da.apply(this,arguments); try{ if(e && e!==player && e.opts && e.opts.drowned && !e.dead){ const off=faneRoom(areaId)?faneStandOff(e.x,e.y):0, q=P(e.x,e.y), H=e.type==='goblin'?60:String(e.opts.race||'')==='dwarf'?66:88;
+      g.save(); g.translate(q.x,q.y+off);
+      g.fillStyle='rgba(60,90,96,0.28)'; g.beginPath(); g.ellipse(0,2,18,6,0,0,Math.PI*2); g.fill();                                          // the puddle they stand in
+      const ph=(gt*0.9+(e.i||0)*0.37)%1; g.strokeStyle=`rgba(200,232,236,${0.45*(1-ph)})`; g.lineWidth=1; g.beginPath(); g.ellipse(4,2,4+ph*10,1.5+ph*3.5,0,0,Math.PI*2); g.stroke();
+      for(let k=0;k<3;k++){ const t=(gt*1.6+k*0.33+(e.j||0)*0.21)%1, x=(k-1)*7, y=-H*0.42+t*H*0.42; g.fillStyle=`rgba(190,226,232,${0.75*(1-t*0.6)})`; g.beginPath(); g.ellipse(x,y,1.1,2.2,0,0,Math.PI*2); g.fill(); }   // drops off the hem
+      g.strokeStyle='rgba(70,108,62,0.85)'; g.lineWidth=1.8; g.lineCap='round'; const sw=Math.sin(gt*1.3+(e.i||0))*1.5;
+      g.beginPath(); g.moveTo(-7,-H*0.9); g.quadraticCurveTo(-11+sw,-H*0.75,-9+sw,-H*0.6); g.stroke(); g.beginPath(); g.moveTo(5,-H*0.88); g.quadraticCurveTo(8+sw,-H*0.8,6+sw,-H*0.7); g.stroke();   // weed hanging off them
+      g.restore(); } }catch(err){} return r; }; }
+{ const _v=victory; victory=function(faction){ const r=_v.apply(this,arguments); try{ if(/^faco/.test(faction||'')){
+      logMsg(["It folds down into its wet robe, and the water runs out of it across the stone, a great deal more water than it could ever have held.","It falls, and for a moment, before it is still, it says something in a language made of vowels, very softly, like a prayer.","It goes down without a sound. A little crab climbs out of its sleeve and scuttles away."][Math.floor(Math.random()*3)],'#9fd0d8');
+      if(faction==='faco_sexton' && !CHOICE.faneSexton){ CHOICE.faneSexton=1; logMsg("The Ossuary-Keeper sinks to his knees among his bones. On a cord round his neck is a key of green bronze, and something else: a white shell, worn smooth, the size of an eye.",'#e8c060'); } } }catch(e){} return r; }; }
+
+// ── the floors
+Object.assign(FANE_GRID,{
+  //             0123456789ab
+  fane_nave:[  'mmmmlllll...',
+               'm...fffff...',
+               'm...lllll...',
+               'mvmmlllll...',
+               'mmmmllllllll',
+               'mvmmllllllll',
+               'llllllllmmmm',
+               'llppllllmmmm',
+               'llppllllmvmm',
+               'llllllllllll',
+               'mmllllllllmm',
+               'mmmmmllmmmmm' ] });
+
+// ── coral: grown up over the nave in the thousand years it was under water; under water it shows dim through it
+OBJ_DRAW.fanecoral=o=>{ const q=P(o.i+0.5,o.j+0.5), s=o.s||1, seed=o.i*13+o.j*7, under=faneSurf()-faneHAt(o.i+0.5,o.j+0.5)>0.05;
+  g.save(); g.translate(q.x,q.y); g.scale(s,s); if(under){ g.globalAlpha=0.32; }
+  g.fillStyle='rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(0,3,20,7,0,0,Math.PI*2); g.fill();
+  const COL=[['#c86a5a','#e8907a'],['#d8a070','#f0c490'],['#b85a78','#d880a0'],['#e0d8c4','#fffaf0']];
+  for(let k=0;k<4;k++){ const r=rnd01(k,seed,881), [c0,c1]=COL[(seed+k)%4], x=(k-1.5)*9+r*4, h=(20+r*20);
+    g.strokeStyle=c0; g.lineCap='round'; g.lineWidth=4.2;
+    const br=(x0,y0,a,L,d)=>{ const x1=x0+Math.sin(a)*L, y1=y0-Math.cos(a)*L; g.lineWidth=Math.max(1.4,4.2-d*1.1); g.strokeStyle=d>1?c1:c0; g.beginPath(); g.moveTo(x0,y0); g.lineTo(x1,y1); g.stroke();
+      if(d<3){ br(x1,y1,a-0.5-rnd01(d,k+seed,882)*0.3,L*0.66,d+1); br(x1,y1,a+0.45+rnd01(d+5,k+seed,883)*0.3,L*0.62,d+1); } else { g.fillStyle=c1; g.beginPath(); g.arc(x1,y1,1.8,0,Math.PI*2); g.fill(); } };
+    br(x,0,(r-0.5)*0.5,h*0.45,0); }
+  // a brain-coral dome at the foot
+  g.fillStyle='#b8a078'; g.beginPath(); g.ellipse(6,-3,9,6,0,Math.PI,0); g.fill(); g.strokeStyle='rgba(90,70,50,0.6)'; g.lineWidth=0.9; for(let m=0;m<3;m++){ g.beginPath(); g.ellipse(6,-3,7-m*2.2,4.5-m*1.4,0,Math.PI,0); g.stroke(); }
+  g.restore(); };
+// a stair that has fallen from the gallery: blocks and rubble at the foot of it
+OBJ_DRAW.fanerubble=o=>{ const q=P(o.i+0.5,o.j+0.5); g.save(); g.translate(q.x,q.y);
+  [[-14,2,16,9,0.3],[10,-2,14,8,-0.4],[-2,-8,18,8,0.1],[16,6,9,6,0.7],[-20,-6,8,5,0.5]].forEach(([x,y,w,h,a],k)=>{ g.save(); g.translate(x,y); g.rotate(a);
+    g.fillStyle='#4e5c56'; g.fillRect(-w/2,-h/2+3,w,h); g.fillStyle=k%2?'#7c8a82':'#6c7a72'; g.fillRect(-w/2,-h/2-3,w,h); g.strokeStyle='rgba(210,220,206,0.35)'; g.lineWidth=1; g.beginPath(); g.moveTo(-w/2,-h/2-3); g.lineTo(w/2,-h/2-3); g.stroke(); g.restore(); });
+  g.restore(); };
+// an acolyte's bed: a ledge of stone, a blanket rotted black on it, a stone for a pillow
+OBJ_DRAW.fanebed=o=>{ const H=15, a=P(o.i+0.08,o.j+0.1), b=P(o.i+0.92,o.j+0.1), c=P(o.i+0.92,o.j+0.9), d=P(o.i+0.08,o.j+0.9), up=p=>({x:p.x,y:p.y-H}); g.save();
+  const quad=(p0,p1,p2,p3,f)=>{ g.fillStyle=f; g.beginPath(); g.moveTo(p0.x,p0.y); g.lineTo(p1.x,p1.y); g.lineTo(p2.x,p2.y); g.lineTo(p3.x,p3.y); g.closePath(); g.fill(); };
+  quad(d,c,up(c),up(d),'#3e4a45'); quad(c,b,up(b),up(c),'#56645e'); quad(up(a),up(b),up(c),up(d),'#76847c');
+  const m=(p,q,t)=>({x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t}), A=up(m(a,d,0.3)), B=up(m(b,c,0.3)), C=up(m(b,c,0.95)), D=up(m(a,d,0.95));
+  quad({x:A.x,y:A.y-2},{x:B.x,y:B.y-2},{x:C.x,y:C.y+1},{x:D.x,y:D.y+1},o.seed?'#2e3a2c':'#33302a');                                   // the blanket, sodden and rotted
+  g.strokeStyle='rgba(120,140,110,0.35)'; g.lineWidth=1; for(let k=1;k<4;k++){ const p0=m(A,D,k/4), p1=m(B,C,k/4); g.beginPath(); g.moveTo(p0.x,p0.y-1); g.lineTo(p1.x,p1.y-1); g.stroke(); }
+  const pc=up(m(m(a,b,0.5),m(d,c,0.5),0.14)); g.fillStyle='#8a968e'; g.beginPath(); g.ellipse(pc.x,pc.y-3,9,4.5,0,0,Math.PI*2); g.fill();     // the stone pillow
+  g.fillStyle='rgba(170,166,150,0.9)'; for(let k=0;k<6;k++){ const t=rnd01(k,o.i+o.j*3,894), q=m(d,c,t); g.beginPath(); g.arc(q.x,q.y-2-rnd01(k,2,894)*6,1.1,0,Math.PI*2); g.fill(); }   // barnacles up its side
+  g.restore(); };
+// the Ossuary: a heap of skulls round an altar-stone with the eye cut in it
+OBJ_DRAW.faneboneheap=o=>{ const q=P(o.i+(o.fp?o.fp[0]/2:0.5),o.j+(o.fp?o.fp[1]/2:0.5)); g.save(); g.translate(q.x,q.y); g.scale(1.35,1.35);
+  g.fillStyle='rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(0,4,62,22,0,0,Math.PI*2); g.fill();
+  const skull=(x,y,r,turn)=>{ g.fillStyle='#d8cdb0'; g.beginPath(); g.ellipse(x,y,r,r*0.9,0,0,Math.PI*2); g.fill(); g.fillStyle='#c2b69a'; g.beginPath(); g.ellipse(x,y+r*0.6,r*0.6,r*0.35,0,0,Math.PI*2); g.fill();
+    g.fillStyle='#2a2620'; g.beginPath(); g.ellipse(x-r*0.36+turn,y+r*0.05,r*0.24,r*0.28,0,0,Math.PI*2); g.fill();
+    g.fillStyle='#f4f0e6'; g.beginPath(); g.ellipse(x+r*0.36+turn,y+r*0.05,r*0.25,r*0.28,0,0,Math.PI*2); g.fill(); g.fillStyle='rgba(150,140,120,0.8)'; g.beginPath(); g.arc(x+r*0.36+turn,y+r*0.05,r*0.08,0,Math.PI*2); g.fill(); };   // one socket stopped with a white shell
+  for(let k=0;k<26;k++){ const a=rnd01(k,1,891)*Math.PI*2, rr=26+rnd01(k,2,891)*30; const x=Math.cos(a)*rr, y=Math.sin(a)*rr*0.38-4; if(y<-14) continue; g.strokeStyle='#cfc4a6'; g.lineWidth=3; g.lineCap='round'; g.beginPath(); g.moveTo(x-6,y); g.lineTo(x+6,y-2); g.stroke(); }
+  // the altar-stone
+  g.fillStyle='#4a5651'; g.beginPath(); g.moveTo(-22,-4); g.lineTo(0,-14); g.lineTo(22,-4); g.lineTo(22,-30); g.lineTo(0,-40); g.lineTo(-22,-30); g.closePath(); g.fill();
+  g.fillStyle='#6e7c75'; g.beginPath(); g.moveTo(-22,-30); g.lineTo(0,-40); g.lineTo(22,-30); g.lineTo(0,-20); g.closePath(); g.fill();
+  g.fillStyle='#3a4642'; g.beginPath(); g.moveTo(0,-20); g.lineTo(22,-30); g.lineTo(22,-4); g.lineTo(0,6); g.closePath(); g.fill();
+  g.strokeStyle='#1e2a26'; g.lineWidth=1.5; g.beginPath(); g.ellipse(-11,-12,6,3.6,0.4,0,Math.PI*2); g.stroke(); g.fillStyle='#1e2a26'; g.beginPath(); g.ellipse(-11,-12,1.2,3,0.4,0,Math.PI*2); g.fill();   // the eye cut in its face
+  // skulls heaped all round and up its sides
+  const S=[[-40,-2,7],[-30,6,7.5],[-16,10,7],[0,12,7.5],[16,10,7],[30,6,7.5],[40,-2,7],[-34,-8,6.5],[34,-8,6.5],[-26,0,7],[26,0,7],[-8,6,6],[10,4,6],[-24,-14,6],[24,-14,6],[0,-44,6.5]];
+  S.sort((a,b)=>a[1]-b[1]).forEach(([x,y,r],k)=>skull(x,y,r,(rnd01(k,3,892)-0.5)*2));
+  g.fillStyle='rgba(230,240,220,0.85)'; g.beginPath(); g.arc(-4,-37,1.6,0,Math.PI*2); g.fill();
+  g.restore(); };
+// the Ossuary's walls are niches, row on row, each with its skull
+{ const _pw=paintFaneWalls; paintFaneWalls=function(){ const r=_pw.apply(this,arguments); if(areaId!=='fane_ossuary') return r; const gaps=backDoorGaps();
+    [['r',ROOM.w],['l',ROOM.h]].forEach(([side,n])=>{ for(let u=0.5; u<n; u+=1){ if(gaps.some(d=>d.side===side && Math.abs(d.u-u)<1.3)) continue;
+      for(let row=0; row<3; row++){ const hb=22+row*44, c=WPT(side,u,hb+18), a=WPT(side,u-0.3,hb), b=WPT(side,u+0.3,hb);
+        g.fillStyle='#1a2220'; g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(a.x,a.y-22); g.quadraticCurveTo(c.x,c.y-14,b.x,b.y-22); g.lineTo(b.x,b.y); g.closePath(); g.fill();
+        g.strokeStyle='rgba(150,166,156,0.35)'; g.lineWidth=1; g.stroke();
+        const seed=Math.round(u*10)+row*7+(side==='l'?100:0); if(rnd01(seed,1,893)<0.12) continue;   // a few stand empty
+        const sx=(a.x+b.x)/2, sy=(a.y+b.y)/2-8, R=6.2; g.fillStyle='#cfc4a6'; g.beginPath(); g.ellipse(sx,sy,R,R*0.92,0,0,Math.PI*2); g.fill(); g.fillStyle='#b8ad90'; g.beginPath(); g.ellipse(sx,sy+R*0.6,R*0.6,R*0.35,0,0,Math.PI*2); g.fill();
+        g.fillStyle='#1a1814'; g.beginPath(); g.ellipse(sx-2.2,sy,1.5,1.8,0,0,Math.PI*2); g.fill(); g.fillStyle='#efeadc'; g.beginPath(); g.ellipse(sx+2.2,sy,1.6,1.8,0,0,Math.PI*2); g.fill();
+        g.strokeStyle='#bfb496'; g.lineWidth=2; g.beginPath(); g.moveTo(sx-8,sy+6); g.lineTo(sx+8,sy+5); g.stroke(); } } });
+    return r; }; }
+
+// ── the rooms
+{ const CRAB=(i,j,f)=>({ name:'Barnacled Crab', type:'scorpion', i, j, faction:f, tier:6, hpMul:1.15, opts:SCORP({crab:true, col:'#7a4a3a'}) });
+  const water=(w,h)=>[{type:'fanewater', i:0, j:0, fp:[w,h], flat:true, noblock:true, dz:-96}];
+  const rafts=id=>{ const l=[]; FANE_GRID[id].forEach((r,j)=>[...r].forEach((ch,i)=>{ if(ch==='f'||ch==='F') l.push({type:'faneraft', i, j, noblock:true, flat:true, dz:-95}); })); return l; };
+  const dryAt=(id,m)=>m.filter(f=>!faneFlooded(id,f.i,f.j,FANE_LV()));   // what lives on the floor is only there while the floor is out of the water
+  Object.assign(AREAS,{
+    // ── the Coral Nave: the temple's great hall of prayer, sunk below the rest, grown over with coral; a gallery at the back, and its stair fallen
+    fane_nave:{ ...INSIDE_BASE, w:12, h:12, theme:'interior', cave:true, fane:true, layer:-6, label:'The Drowned Fane · The Coral Nave', mapLabel:'The Coral Nave', mini:{x:0,y:0}, tier:6, wallSeed:4,
+      objects:()=>[ ...water(12,12), ...rafts('fane_nave'),
+        FANE_TP({type:'teleporter', i:6, j:11, to:'fane_tides', entry:'fromNave'}, 'The way back to the Hall of Tides is under water. Only the lowest water lets it out.'),
+        {type:'teleporter', i:10, j:0, to:'fane_ossuary', entry:'fromNave'},
+        {type:'fanewheel', i:1, j:1, set:2}, {type:'fanewheel', i:3, j:2, set:0},
+        {type:'rune', i:0, j:2, text:"Two wheels on an island of stone in the middle of the nave. One plaque is cut with three waves, the other is smooth. Between them, worn almost away: an acolyte with one hand on each, and the water rising round him like a hand closing."},
+        {type:'fanerubble', i:10, j:4, noblock:true}, {type:'fanerubble', i:9, j:5, noblock:true},
+        {type:'rune', i:8, j:4, text:"A stair once ran up to the gallery here. It lies at the foot of it now in blocks, the coral already over them. The gallery stands twice a man's height above the floor, and the old wreckage of the nave lies all along the way to it."},
+        {type:'pew', i:8, j:6, fp:[2,1], noblock:false}, {type:'pew', i:10, j:6, fp:[2,1], noblock:false}, {type:'pew', i:10, j:7, fp:[2,1], noblock:false},
+        {type:'fanecoral', i:6, j:6, s:1.5, noblock:true}, {type:'fanecoral', i:5, j:4, noblock:true}, {type:'fanecoral', i:7, j:3, s:0.8, noblock:true}, {type:'fanecoral', i:1, j:9, s:1.2, noblock:true},
+        {type:'fanecoral', i:4, j:10, noblock:true}, {type:'fanecoral', i:8, j:10, s:0.9, noblock:true}, {type:'fanecoral', i:0, j:7, noblock:true}, {type:'fanecoral', i:11, j:10, s:1.1, noblock:true}, {type:'fanecoral', i:11, j:6, s:0.7, noblock:true}, {type:'fanecoral', i:0, j:4, s:0.8, noblock:true},
+        {type:'fanekelp', i:4, j:3, noblock:true}, {type:'fanekelp', i:7, j:8, noblock:true}, {type:'fanekelp', i:2, j:6, noblock:true},
+        {type:'fanecrust', i:5, j:9, noblock:true, flat:true, dz:-96}, {type:'fanecrust', i:9, j:2, s:0.7, noblock:true, flat:true, dz:-96},
+        {type:'bones', i:5, j:7, noblock:true}, {type:'bones', i:10, j:9, noblock:true},
+        {type:'rune', i:4, j:9, text:"The floor of the nave is cut with a great eye, so big you only see it is an eye from the gallery. Pilgrims knelt on it. The coral has grown up out of its pupil."} ],
+      mobs:()=>[ FANE_ACO('acolyte',10,2,1), FANE_ACO('chanter',11,1,2), ...dryAt('fane_nave',[CRAB(5,8,'fcrab7'), CRAB(9,7,'fcrab8')]).map(c=>({...c, gate:true})) ],
+      entries:{ fromTides:{i:6,j:10}, fromOssuary:{i:10,j:1} } },
+    // ── the Ossuary: where the acolytes went, in the end, every one of them with one eye stopped with a shell
+    fane_ossuary:{ ...INSIDE_BASE, w:9, h:9, theme:'interior', cave:true, fane:true, layer:-6, label:'The Drowned Fane · The Ossuary', mapLabel:'The Ossuary', mini:{x:0,y:0}, tier:6, wallSeed:5,
+      objects:()=>[ {type:'teleporter', i:4, j:8, to:'fane_nave', entry:'fromOssuary'}, {type:'teleporter', i:0, j:5, to:'fane_walk', entry:'fromOssuary'},
+        {type:'faneboneheap', i:3, j:3, fp:[2,2]},
+        {type:'pillar', i:1, j:1}, {type:'pillar', i:7, j:1}, {type:'pillar', i:1, j:7}, {type:'pillar', i:7, j:7},
+        {type:'chest', i:8, j:3, rich:true}, {type:'bones', i:6, j:6, noblock:true}, {type:'bones', i:2, j:5, noblock:true}, {type:'bones', i:7, j:4, noblock:true},
+        {type:'fanecrust', i:5, j:1, s:0.6, noblock:true, flat:true, dz:-96}, {type:'puddle', i:3, j:7, flat:true, noblock:true, dz:-99, s:1.1},
+        {type:'rune', i:2, j:2, text:"Skulls in every niche, hundreds of them, and every one the same: the right eye an empty hole, the left stopped with a white shell, worn smooth, set in with pitch. They gave the sea an eye each, it seems, and kept the other to watch it with."},
+        {type:'rune', i:6, j:2, text:"Cut over the altar-stone, in the old vowel-script, and under it in a sailor's capitals: <i>WE WHO KEEP THE EYE GIVE OUR OWN. THE LAST OF US WILL GIVE THE LAST.</i>"} ],
+      mobs:()=>[ { ...FANE_ACO('sexton',4,6,0,{hpMul:2.3}), faction:'faco_sexton' }, FANE_ACO('sister',6,4,3) ],
+      entries:{ fromNave:{i:4,j:7}, fromWalk:{i:1,j:5} } },
+    // ── the Acolytes' Walk: their cells, a long low passage back to the Hall of Tides, a door barred on the inside
+    fane_walk:{ ...INSIDE_BASE, w:3, h:10, theme:'interior', cave:true, fane:true, layer:-6, label:"The Drowned Fane · The Acolytes' Walk", mapLabel:"The Acolytes' Walk", mini:{x:0,y:0}, tier:6, wallSeed:6,
+      objects:()=>[ {type:'teleporter', i:1, j:0, to:'fane_ossuary', entry:'fromWalk'}, {type:'teleporter', i:1, j:9, to:'fane_tides', entry:'fromWalk'},
+        {type:'fanebed', i:0, j:2}, {type:'fanebed', i:0, j:5}, {type:'fanebed', i:2, j:4, seed:3},
+        {type:'bones', i:2, j:2, noblock:true}, {type:'bones', i:0, j:7, noblock:true}, {type:'fanekelp', i:2, j:7, noblock:true}, {type:'fanecrust', i:1, j:6, s:0.6, noblock:true, flat:true, dz:-96},
+        {type:'rune', i:2, j:8, text:"The cells of the acolytes, each with its stone bed. Scratched into the wall by one of them, small, by a bed: <i>The water came up the stair today to the third step. Brother Aun says it is a blessing. Brother Aun is a fool.</i>"} ],
+      mobs:()=>[ FANE_ACO('keeper',1,3,4), FANE_ACO('lampboy',1,6,5) ],
+      entries:{ fromOssuary:{i:1,j:1}, fromTides:{i:1,j:8} } } });
+  // the Hall of Tides: the drowned archway at the head of the channel, and the barred door in the west wall
+  wrap('fane_tides','objects',l=>[...l, FANE_TP({type:'teleporter', i:6, j:0, to:'fane_nave', entry:'fromTides'}, 'At the head of the channel, far under the water, there is the dark mouth of an archway. Only at the very lowest water would it come clear.'),
+    {type:'teleporter', i:0, j:8, to:'fane_walk', entry:'fromTides', locked:()=>!CHOICE.faneBar, onLocked:()=>{ logMsg("A low door in the west wall, sea-black oak bound in bronze. It does not move. It is barred, by the feel of it, from the other side.",'#9fd0d8'); floatText(tileOf(player),'Barred','#9fd8e0'); setTimeout(()=>{ OBJECTS.forEach(q=>{ if(q.type==='teleporter') q._warned=false; }); },3000); }}]);
+  AREAS.fane_tides.entries.fromNave={i:5,j:1}; AREAS.fane_tides.entries.fromWalk={i:1,j:8};
+  ['fane_nave','fane_ossuary','fane_walk'].forEach(id=>{ REGIONS['The Drowned Fane'].push(id); REGION_OF[id]='The Drowned Fane'; AREA_TIER[id]=6; });
+}
+// in the temple a foe across the water, or up on a gallery, cannot come at you, nor you at it: it does not start a fight it cannot reach
+{ const RC={}; const reachP=m=>{ const k=areaId+'|'+FANE_LV()+'|'+m.i+','+m.j+'|'+player.i+','+player.j; if(k in RC) return RC[k]; const ks=Object.keys(RC); if(ks.length>400) ks.forEach(x=>delete RC[x]);
+    const was=mobs.map(o=>[o,o.dead]); let ok=false; try{ mobs.forEach(o=>{ if(o!==m) o.dead=true; }); const k0=m.i+','+m.j, wb=blocked.has(k0); blocked.delete(k0);
+      try{ ok=[[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]].some(([a,b])=>{ const ti=player.i+a, tj=player.j+b; if(ti===m.i && tj===m.j) return !fenceBetween(m.i,m.j,player.i,player.j); const p=findPathRaw(m.i,m.j,ti,tj); return !!p && (!a&&!b ? true : !fenceBetween(ti,tj,player.i,player.j)); }); } finally{ if(wb) blocked.add(k0); } }
+    finally{ was.forEach(([o,d])=>{ o.dead=d; }); } return RC[k]=ok; };
+  const _q=quietFoe; quietFoe=function(m){ try{ if(m && faneRoom(areaId) && !m.dead && !(combat.active && combat.target===m) && !reachP(m)) return true; }catch(e){} return _q.apply(this,arguments); }; }
+// through the Walk and out: you lift the bar, and the Hall's door is open from then on
+{ const _sa=switchArea; switchArea=function(id){ const from=areaId, r=_sa.apply(this,arguments); try{
+    if(from==='fane_walk' && id==='fane_tides' && !CHOICE.faneBar){ CHOICE.faneBar=1; setTimeout(()=>{ try{ logMsg("At the end of the passage a door, barred on this side with a beam of black oak. You heave the beam out of its brackets. The door swings, and beyond it is the Hall of Tides. You will not need to go round by the nave again.",'#9fd0d8'); }catch(e){} },400); }
+    if(id==='fane_nave' && !CHOICE.faneNaveIntro){ CHOICE.faneNaveIntro=1; setTimeout(()=>{ try{ logMsg("You come out under the arch into a long hall sunk below the rest of the temple. Coral has grown up over everything, pink and white and the orange of embers. At the far end, a gallery, and a door on it, and no stair.",'#9fd0d8'); }catch(e){} },900); }
+    if(id==='fane_ossuary' && !CHOICE.faneOssIntro){ CHOICE.faneOssIntro=1; setTimeout(()=>{ try{ logMsg("It is dry in here, and very quiet. The walls are niches from floor to vault, and every niche has its skull, and every skull is looking at you with one white eye.",'#c8d0c0'); }catch(e){} },900); } }catch(e){} return r; }; }
 </script>
 </body>
 </html>

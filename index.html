@@ -38585,7 +38585,8 @@ OBJ_DRAW.vk_chess=o=>{ const n=o.n||8, rnd=rr(o.seed||3); g.save();
 //   'p' a deep channel (never: a dry drop at low water, deep water above)   'f' wreckage on the low floor (floats at high water, lies on the floor at low: always walkable)
 //   'F' wreckage over a channel (floats while there is water; at low water it lies at the bottom of the drop)
 const FANE_LV=()=> CHOICE.faneLv==null ? 2 : CHOICE.faneLv;
-const FANE_HT={'.':2, m:1, l:0, f:0, F:-1, p:-1};
+const FANE_HT={'.':2, m:1, v:1, l:0, f:0, F:-1, p:-1};
+const FANE_FH=26, FANE_SURF=0.35;   // pixels of wall per level of floor; how far below a level its water stands
 const FANE_GRID={
   //            0123456789abcd
   fane_tides:[ '....llpplllm..',
@@ -38598,8 +38599,8 @@ const FANE_GRID={
                '..ffllppllff..',
                '..llllppllll..',
                '..llllppllll..',
-               '..mmmmmmmmmm..',
-               '..mmmmmmmmmm..' ],
+               '..mvmmmmmmvm..',
+               '..vmmmmmmmmv..' ],
   fane_sluice:[ '.........',
                 '.........',
                 '.........',
@@ -38609,8 +38610,13 @@ const FANE_GRID={
                 '.........',
                 '.........' ] };
 const faneCh=(id,i,j)=>{ const G=FANE_GRID[id]; if(!G) return '.'; const r=G[j]; return (r && r[i]) || '.'; };
-function faneDry(ch,L){ switch(ch){ case 'm': return L<=1; case 'l': return L===0; case 'F': return L>0; case 'p': return false; default: return true; } }
+function faneDry(ch,L){ switch(ch){ case 'm': case 'v': return L<=1; case 'l': return L===0; case 'F': return L>0; case 'p': return false; default: return true; } }
 const faneRoom=id=>!!(AREAS[id] && AREAS[id].fane);
+const faneStand=(id,i,j,L)=>{ const ch=faneCh(id,i,j); return (ch==='f'||ch==='F') ? (L>0?L:0) : (FANE_HT[ch]??2); };
+// you cannot climb from one floor to another, only where a stair joins them
+{ const _fb=fenceBetween; fenceBetween=function(a,b,c2,d){ if(faneRoom(areaId) && a>=0 && b>=0 && c2>=0 && d>=0 && a<ROOM.w && c2<ROOM.w && b<ROOM.h && d<ROOM.h){ const L=FANE_LV(), h0=faneStand(areaId,a,b,L), h1=faneStand(areaId,c2,d,L);
+      if(h0!==h1){ const s0=faneCh(areaId,a,b)==='v', s1=faneCh(areaId,c2,d)==='v'; if(!((s0||s1) && a!==c2 && b!==d ? false : (s0||s1))) return true; } }
+    return _fb.apply(this,arguments); }; }
 // the visible water creeps to its new level over a few seconds
 const FANE_VIS={ v:null, area:null };
 function faneVis(){ const L=FANE_LV(); if(FANE_VIS.v==null || FANE_VIS.area!==areaId){ FANE_VIS.v=L; FANE_VIS.area=areaId; } return FANE_VIS.v; }
@@ -38675,17 +38681,17 @@ function fanePix(id,gx,gy){ const i=Math.floor(gx), j=Math.floor(gy), fx=gx-i, f
   else { const d=Math.min(fx,1-fx,fy,1-fy); c=mixC([8,20,22],[24,42,44],n*0.5); c=mixC(c,[40,56,54],1-smooth(0,0.18,d)*1); }                      // a channel: black water far down
   // steps: where the floor behind is higher, its stone face shows on this one; where the floor in front is higher, its shadow
   const nb=(di,dj)=>{ const q=faneCh(id,i+di,j+dj); return (i+di<0||j+dj<0||i+di>=ROOM.w||j+dj>=ROOM.h) ? h : (FANE_HT[q]??2); };
-  [[-1,0,fx],[0,-1,fy]].forEach(([di,dj,f])=>{ const nh=nb(di,dj); if(nh>h){ const band=Math.min(0.5,0.22*(nh-h)); if(f<band){ const t=f/band; let fc=mixC([96,108,100],[70,82,76],t); const cs=Math.floor((t*band)/0.075)%2; if(cs) fc=mixC(fc,[50,60,56],0.25); c=mixC(fc,c,t>0.9?(t-0.9)*10:0); } else if(f<band+0.12) c=mixC(c,[20,26,24],0.4*(1-(f-band)/0.12)); } });
+  [[-1,0,fx],[0,-1,fy]].forEach(([di,dj,f])=>{ const nh=nb(di,dj); if(nh>h && f<0.5) c=mixC(c,[14,20,18],0.55*(1-f/0.5)*Math.min(1,(nh-h)*0.6)); });   // in the shadow at the foot of a higher floor
   [[1,0,1-fx],[0,1,1-fy]].forEach(([di,dj,f])=>{ const nh=nb(di,dj); if(nh>h && f<0.14) c=mixC(c,[18,24,22],0.45*(1-f/0.14)); else if(nh<h && f<0.05) c=mixC(c,[210,220,206],0.35); });
   [[-1,0,fx],[0,-1,fy]].forEach(([di,dj,f])=>{ const nh=nb(di,dj); if(nh<h && f<0.04) c=mixC(c,[200,212,200],0.25); });
   return c; }
 
 // ── the water itself, over every tile lower than the level, drawn fresh each frame
-OBJ_DRAW.fanewater=o=>{ if(!faneRoom(areaId)) return; const Lv=faneVis(), T=gt, groups=[[],[],[]];
+OBJ_DRAW.fanewater=o=>{ if(!faneRoom(areaId)) return; const Lv=faneVis(), S=Lv-FANE_SURF, T=gt, groups=[[],[],[]];
   const HT=(i,j)=> (i<0||j<0||i>=ROOM.w||j>=ROOM.h) ? 2 : (FANE_HT[faneCh(areaId,i,j)]??2);
-  for(let j=0;j<ROOM.h;j++) for(let i=0;i<ROOM.w;i++){ const ch=faneCh(areaId,i,j), h=FANE_HT[ch]??2, d=Lv-h; if(d<=0.02) continue; groups[(ch==='p'||ch==='F')?2:d>1.6?2:d>0.9?1:0].push([i,j,Math.min(1,d)]); }
-  const inset=(i,j,di,dj)=>{ const nh=HT(i+di,j+dj); return nh>Lv ? Math.min(0.5,0.22*(nh-Math.max(Lv,HT(i,j)))) : 0; };   // the stone face of a higher floor behind, where it stands above the water
-  const dia=(i,j)=>{ const ui=inset(i,j,-1,0), uj=inset(i,j,0,-1), a=P(i+ui,j+uj), b=P(i+1,j+uj), c=P(i+1,j+1), e=P(i+ui,j+1); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.lineTo(c.x,c.y); g.lineTo(e.x,e.y); g.closePath(); };
+  for(let j=0;j<ROOM.h;j++) for(let i=0;i<ROOM.w;i++){ const ch=faneCh(areaId,i,j), h=FANE_HT[ch]??2, d=S-h; if(d<=0.02) continue; groups[(ch==='p'||ch==='F')?2:d>1.3?2:d>0.55?1:0].push([i,j,Math.min(1,d*2.5)]); }
+  const drop=(i,j,di,dj)=>{ const nh=HT(i+di,j+dj); return nh>S ? (nh-S)*FANE_FH : 0; };   // the wall of a higher floor behind stands out of the water this far
+  const dia=(i,j)=>{ const di=drop(i,j,-1,0), dj=drop(i,j,0,-1), dc=Math.max(di,dj,drop(i,j,-1,-1)), a=P(i,j), b=P(i+1,j), c=P(i+1,j+1), e=P(i,j+1); g.moveTo(a.x,a.y+dc); g.lineTo(b.x,b.y+dj); g.lineTo(c.x,c.y); g.lineTo(e.x,e.y+di); g.closePath(); };
   g.save();
   const cols=['rgba(52,118,116,','rgba(34,92,98,','rgba(22,66,80,'];
   groups.forEach((G,k)=>{ if(!G.length) return; const part=G.filter(x=>x[2]<0.999), full=G.filter(x=>x[2]>=0.999);
@@ -38697,13 +38703,45 @@ OBJ_DRAW.fanewater=o=>{ if(!faneRoom(areaId)) return; const Lv=faneVis(), T=gt, 
   g.restore();
   // foam where the water meets dry floor
   g.save(); g.strokeStyle='rgba(225,245,240,0.42)'; g.lineWidth=1.6; g.lineCap='round'; g.beginPath();
-  const wet=(i,j)=>{ if(i<0||j<0||i>=ROOM.w||j>=ROOM.h) return true; return Lv-(FANE_HT[faneCh(areaId,i,j)]??2)>0.02; };
+  const wet=(i,j)=>{ if(i<0||j<0||i>=ROOM.w||j>=ROOM.h) return true; return S-(FANE_HT[faneCh(areaId,i,j)]??2)>0.02; };
   all.forEach(([i,j])=>{ const wob=k=>Math.sin(T*2+i*1.7+j*2.3+k)*0.04;
-    if(!wet(i-1,j)){ const u=inset(i,j,-1,0), a=P(i+u+wob(0),j), b=P(i+u+wob(1),j+1); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); }
+    if(!wet(i-1,j)){ const u=drop(i,j,-1,0), a=P(i+wob(0),j), b=P(i+wob(1),j+1); g.moveTo(a.x,a.y+u); g.lineTo(b.x,b.y+u); }
     if(!wet(i+1,j)){ const a=P(i+1+wob(2),j), b=P(i+1+wob(3),j+1); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); }
-    if(!wet(i,j-1)){ const u=inset(i,j,0,-1), a=P(i,j+u+wob(4)), b=P(i+1,j+u+wob(5)); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); }
+    if(!wet(i,j-1)){ const u=drop(i,j,0,-1), a=P(i,j+wob(4)), b=P(i+1,j+wob(5)); g.moveTo(a.x,a.y+u); g.lineTo(b.x,b.y+u); }
     if(!wet(i,j+1)){ const a=P(i,j+1+wob(6)), b=P(i+1,j+1+wob(7)); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); } });
   g.stroke(); g.restore(); };
+OBJ_DRAW.fanecliff=o=>{ if(!faneRoom(areaId)) return; const HT=(i,j)=> (i<0||j<0||i>=ROOM.w||j>=ROOM.h) ? null : (FANE_HT[faneCh(areaId,i,j)]??2), FH=FANE_FH;
+  g.save(); g.lineJoin='round';
+  for(let s=0;s<ROOM.w+ROOM.h;s++) for(let i=0;i<ROOM.w;i++){ const j=s-i; if(j<0||j>=ROOM.h) continue; const h=HT(i,j);
+    [[1,0],[0,1]].forEach(([di,dj])=>{ const nh=HT(i+di,j+dj); if(nh==null || nh>=h) return; if(faneCh(areaId,i+di,j+dj)==='v' || faneCh(areaId,i,j)==='v') return;   // a stair takes the place of the wall
+      const a=di?P(i+1,j):P(i,j+1), b=P(i+1,j+1), H=(h-nh)*FH, lit=di?1:0;
+      g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.lineTo(b.x,b.y+H); g.lineTo(a.x,a.y+H); g.closePath();
+      const gr=g.createLinearGradient(0,Math.min(a.y,b.y),0,Math.max(a.y,b.y)+H); gr.addColorStop(0,lit?'#7c8a82':'#5e6b65'); gr.addColorStop(1,lit?'#3e4a45':'#2e3833'); g.fillStyle=gr; g.fill();
+      g.save(); g.clip(); g.strokeStyle='rgba(16,22,20,0.5)'; g.lineWidth=1;
+      for(let y=7;y<H;y+=8){ g.beginPath(); g.moveTo(a.x,a.y+y); g.lineTo(b.x,b.y+y); g.stroke(); const n=4; for(let m=0;m<n;m++){ const t=(m+((y/8)%2?0.5:0.25))/n, x=a.x+(b.x-a.x)*t, yy=a.y+(b.y-a.y)*t+y; g.beginPath(); g.moveTo(x,yy-8); g.lineTo(x,yy); g.stroke(); } }
+      g.fillStyle='rgba(60,96,64,0.35)'; for(let m=0;m<6;m++){ const t=rnd01(i*3+m,j*5+di,771), x=a.x+(b.x-a.x)*t, y=a.y+(b.y-a.y)*t; g.fillRect(x-1,y+2,2,H*(0.3+0.6*rnd01(m,i+j,772))); }   // weed down the stone
+      g.restore();
+      g.strokeStyle='rgba(214,226,214,0.55)'; g.lineWidth=1.4; g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke(); });   // the worn lip
+    // a higher floor in front: its back wall faces away, so show its coping, and the deep shadow it throws on the floor behind
+    [[-1,0],[0,-1]].forEach(([di,dj])=>{ const nh=HT(i+di,j+dj); if(nh==null || nh>=h) return; if(faneCh(areaId,i+di,j+dj)==='v' || faneCh(areaId,i,j)==='v') return;
+      const a=P(i,j), b=di?P(i,j+1):P(i+1,j), sh=(h-nh)*FANE_FH*0.55, k=di?[-1,-0.5]:[1,-0.5], n=Math.hypot(k[0],k[1]), ox=k[0]/n*sh, oy=k[1]/n*sh;
+      const gr=g.createLinearGradient(a.x,a.y,a.x+ox,a.y+oy); gr.addColorStop(0,'rgba(6,10,10,0.6)'); gr.addColorStop(1,'rgba(6,10,10,0)');
+      g.fillStyle=gr; g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.lineTo(b.x+ox,b.y+oy); g.lineTo(a.x+ox,a.y+oy); g.closePath(); g.fill();
+      g.strokeStyle='#9aa89e'; g.lineWidth=3; g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke(); g.strokeStyle='rgba(20,28,26,0.8)'; g.lineWidth=1; g.beginPath(); g.moveTo(a.x,a.y-1.8); g.lineTo(b.x,b.y-1.8); g.stroke(); });
+  }
+  g.restore(); };
+// a stair cut into the edge of a terrace: treads from its own floor to the floor beside it
+OBJ_DRAW.fanestairs=o=>{ const HT=(i,j)=> (i<0||j<0||i>=ROOM.w||j>=ROOM.h) ? null : (FANE_HT[faneCh(areaId,i,j)]??2), h=1;
+  const nbs=[[-1,0],[0,-1],[1,0],[0,1]].map(([di,dj])=>[di,dj,HT(o.i+di,o.j+dj)]).filter(x=>x[2]!=null && x[2]!==h); if(!nbs.length) return; nbs.sort((x,y)=>Math.abs(y[2]-h)-Math.abs(x[2]-h));
+  const [di,dj,nh]=nbs[0], up=nh>h, n=5; g.save();
+  for(let k=0;k<n;k++){ const t0=k/n, t1=(k+1)/n;                                         // strips across the tile, from the side away from the other floor to the side toward it
+    const at=(t,u)=>{ const x=di? (di>0? t : 1-t) : u, y=dj? (dj>0? t : 1-t) : u; return P(o.i+x,o.j+y); };
+    const lift=up? -(k/n)*FANE_FH*(nh-h)*0.6 : (k/n)*FANE_FH*(h-nh)*0.6;
+    const p0=at(t0,0), p1=at(t0,1), p2=at(t1,1), p3=at(t1,0);
+    g.fillStyle=tone(up?'#8a9890':'#6a7872',(up?1:-1)*k*0.05); g.beginPath(); g.moveTo(p0.x,p0.y+lift); g.lineTo(p1.x,p1.y+lift); g.lineTo(p2.x,p2.y+lift); g.lineTo(p3.x,p3.y+lift); g.closePath(); g.fill();
+    g.strokeStyle='rgba(20,28,26,0.6)'; g.lineWidth=1.2; g.beginPath(); g.moveTo(p3.x,p3.y+lift); g.lineTo(p2.x,p2.y+lift); g.stroke();
+    g.strokeStyle='rgba(220,230,220,0.35)'; g.beginPath(); g.moveTo(p0.x,p0.y+lift); g.lineTo(p1.x,p1.y+lift); g.stroke(); }
+  g.restore(); };
 // wreckage: planks, a pew, a door off its hinges. It rides the water, or lies on the floor when the water is out
 OBJ_DRAW.faneraft=o=>{ const Lv=faneVis(), h=FANE_HT[faneCh(areaId,o.i,o.j)]??0, fl=Lv-h>0.3, bob=fl?Math.sin(gt*1.6+o.i*1.3+o.j)*1.6:0, q=P(o.i+0.5,o.j+0.5), k=o.v||((o.i*3+o.j*5)%3), dark=fl?0:h<0?0.45:0.2;
   g.save(); g.translate(q.x,q.y+bob-(fl?2:(h<0?-10:0))); if(h<0 && !fl){ g.globalAlpha=0.75; }
@@ -38751,7 +38789,8 @@ OBJ_DRAW.fanekelp=o=>{ const q=P(o.i+0.5,o.j+0.5), Lv=faneVis(), h=FANE_HT[faneC
 
 // ── the rooms
 { const CRAB=(i,j,f)=>({ name:'Barnacled Crab', type:'scorpion', i, j, faction:f, tier:6, hpMul:1.15, opts:SCORP({crab:true, col:'#7a4a3a'}) });
-  const water=(w,h)=>({type:'fanewater', i:0, j:0, fp:[w,h], flat:true, noblock:true, dz:-96});
+  const water=(w,h)=>[{type:'fanecliff', i:0, j:0, fp:[w,h], flat:true, noblock:true, dz:-97}, {type:'fanewater', i:0, j:0, fp:[w,h], flat:true, noblock:true, dz:-96}];
+  const stairs=id=>{ const l=[]; FANE_GRID[id].forEach((r,j)=>[...r].forEach((ch,i)=>{ if(ch==='v') l.push({type:'fanestairs', i, j, noblock:true, flat:true, dz:-96.5}); })); return l; };
   const rafts=id=>{ const l=[]; FANE_GRID[id].forEach((r,j)=>[...r].forEach((ch,i)=>{ if(ch==='f'||ch==='F') l.push({type:'faneraft', i, j, noblock:true, flat:true, dz:-95}); })); return l; };
   Object.assign(AREAS,{
     // ── the Pilgrims' Stair: from the Drowned Eye down into the temple
@@ -38764,7 +38803,7 @@ OBJ_DRAW.fanekelp=o=>{ const q=P(o.i+0.5,o.j+0.5), Lv=faneVis(), h=FANE_HT[faneC
       mobs:()=>[ CRAB(2,6,'fcrab1') ], entries:{ fromEye:{i:1,j:1}, fromTides:{i:1,j:7} } },
     // ── the Hall of Tides: a great basin under a gallery, a channel through the middle of it, and the first of the wheels
     fane_tides:{ ...INSIDE_BASE, w:14, h:12, theme:'interior', cave:true, fane:true, layer:-6, label:'The Drowned Fane · The Hall of Tides', mapLabel:'The Hall of Tides', mini:{x:0,y:0}, tier:6, wallSeed:2,
-      objects:()=>[ water(14,12), ...rafts('fane_tides'),
+      objects:()=>[ ...water(14,12), ...rafts('fane_tides'), ...stairs('fane_tides'),
         FANE_TP({type:'teleporter', i:1, j:0, to:'fane_stair', entry:'fromTides'}),
         FANE_TP({type:'teleporter', i:7, j:11, to:'fane_sluice', entry:'fromTides'}, 'The archway to the south is under water. Lower the water and it will come clear.'),
         {type:'fanewheel', i:0, j:4, set:2}, {type:'fanewheel', i:13, j:3, set:1},
@@ -38778,7 +38817,7 @@ OBJ_DRAW.fanekelp=o=>{ const q=P(o.i+0.5,o.j+0.5), Lv=faneVis(), h=FANE_HT[faneC
       mobs:()=>[ CRAB(12,1,'fcrab2'), CRAB(1,6,'fcrab3'), CRAB(13,6,'fcrab4') ], entries:{ fromStair:{i:1,j:1}, fromSluice:{i:7,j:10} } },
     // ── the Sluice-Keepers' Gallery: their wheel lets the temple drain right out
     fane_sluice:{ ...INSIDE_BASE, w:9, h:8, theme:'interior', cave:true, fane:true, layer:-6, label:"The Drowned Fane · The Sluice-Keepers' Gallery", mapLabel:"The Sluice-Keepers' Gallery", mini:{x:0,y:0}, tier:6, wallSeed:3,
-      objects:()=>[ water(9,8), FANE_TP({type:'teleporter', i:4, j:0, to:'fane_tides', entry:'fromSluice'}),
+      objects:()=>[ ...water(9,8), FANE_TP({type:'teleporter', i:4, j:0, to:'fane_tides', entry:'fromSluice'}),
         {type:'fanewheel', i:4, j:6, set:0}, {type:'fanegear', i:1, j:5, noblock:false}, {type:'fanegear', i:7, j:5, noblock:false, flip:true},
         {type:'pillar', i:0, j:1}, {type:'pillar', i:8, j:1}, {type:'chest', i:8, j:7, rich:true}, {type:'barrel', i:0, j:7},
         {type:'fanecrust', i:2, j:1, noblock:true, flat:true, dz:-96}, {type:'fanekelp', i:6, j:1, noblock:true}, {type:'bones', i:7, j:2, noblock:true},

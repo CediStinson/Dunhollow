@@ -11164,6 +11164,9 @@ function findPath(si,sj,ti,tj){                       // to a chair: its tile co
   if(!ch || (si===player.i && sj===player.j)) return findPathRaw(si,sj,ti,tj);
   const k=ti+','+tj, was=blocked.has(k); blocked.delete(k); try{ return findPathRaw(si,sj,ti,tj); } finally{ if(was) blocked.add(k); }
 }
+const BOX_T=new Set(['crate','crates','barrel','barrels','opened','chest','stash','kegrack']);
+let BOX_C={k:'',s:new Set()};
+function boxAt(i,j){ const k=areaId+':'+OBJECTS.length; if(BOX_C.k!==k){ BOX_C={k,s:new Set(OBJECTS.filter(o=>BOX_T.has(o.type)).map(o=>o.i+','+o.j))}; } const t=i+','+j; return BOX_C.s.has(t) && blocked.has(t); }
 function findPathRaw(si,sj,ti,tj){
   if(!walkable(ti,tj)) return null;
   const key=(i,j)=>i+','+j;
@@ -11181,6 +11184,7 @@ function findPathRaw(si,sj,ti,tj){
       const ni=i+di, nj=j+dj;
       if(!walkable(ni,nj) || prev.has(key(ni,nj)) || fenceBetween(i,j,ni,nj)) continue;
       if(di && dj && blocked.has(ni+','+j) && blocked.has(i+','+nj)) continue;   // a diagonal step may skirt the corner of a rock or a stall, but not squeeze between two
+      if(di && dj && (boxAt(ni,j) || boxAt(i,nj))) continue;                       // nor brush past the corner of a crate or a barrel: the figure would pass over it
       prev.set(key(ni,nj),[i,j]); q.push([ni,nj]);
     }
   }
@@ -13199,7 +13203,7 @@ function npcHasNews(n){                                // '!' new business, '?' 
   if(n.id==='crier' && !CHOICE.crier) return '!';
   if(n.id==='elder'){ const holdL=QUEST.letter<2 && hasItem('letter') && CHOICE.letter!=='sold';
     if(holdL || QUEST.camp===2 || QUEST.wolves===2 || (STQ()==='found' && hasItem('charter')) || (CHOICE.ruler && !CHOICE.epiDone)) return '?';
-    if(QUEST.camp===0) return '!'; if(QUEST.camp>=3 && QUEST.wolves===0) return '!'; if(QUEST.camp>=3 && QUEST.wolves>=3 && !STQ()) return '!'; }
+    if(QUEST.camp===0) return '!'; if(QUEST.camp>=3 && QUEST.wolves===0) return '!'; if(QUEST.camp>=3 && QUEST.wolves>=3 && !STQ()) return '!'; if(typeof BOARD_DONE==='function' && !BOARD_DONE() && CHOICE.boardQ!=='told') return '!'; }
   if(n.id==='gerd' && !CHOICE.gerdMet) return '!';
   if(n.id==='gerd' && FEN_OPEN() && (!CHOICE.pim || CHOICE.pim==='found')) return CHOICE.pim==='found'?'?':'!';
   if(n.id==='pim_lost') return '!';
@@ -13336,7 +13340,7 @@ function wennaTalk(){
       const roof=OBJECTS.find(o=>o.kind==='goatroof'), talk=()=>say('Old Wenna',"“Bitten twice? He likes you, then. Here, bread and a coin for your trouble.” <i>You receive 2 copper.</i>",[bye]);
       const bite=()=>{ player.flash=0.35; floatText(tileOf(player),'Ouch!','#ff9a7a'); try{ SND.hurt(false); }catch(e){} };
       if(roof){ roof.kind='goatdown'; roof.t0=0; }
-      if(!roof || !cutscene([csFocus({x:10.2,y:0.6},0.5), csWait(0.3), csDo(()=>{ roof.t0=performance.now(); }), csWait(0.9), csDo(bite), csWait(0.9), csDo(bite), csWait(0.8), csDo(()=>{ roof.kind='goat'; roof.i=13; roof.j=2; roof.noblock=false; }), csFocus(player,0.3)], talk)) talk(); }},
+      if(!roof || !cutscene([csFocus({x:10.2,y:0.6},0.5), csWait(0.3), csDo(()=>{ roof.t0=performance.now(); }), csWait(0.9), csDo(bite), csWait(0.9), csDo(bite), csWait(0.8), csDo(()=>{ roof.kind='goat'; roof.i=11; roof.j=7; roof.noblock=false; pzRebuild(); }), csFocus(player,0.3)], talk)) talk(); }},
     {label:'Offer to buy the goat. (5 copper)', off:player.purse<5, note:'-5c', fn:()=>{ player.purse-=5; updateHud(); remember('goat','sold','You bought Barnabas and gave him to Marta.');
       say('Old Wenna',"“Buy him? BUY Barnabas? …Deal. He's yours. You'll regret it. Marta's been wanting a goat; take him to her.” <i>You hand Barnabas to Marta.</i>",[bye]); }},
     {label:'“Honestly, he looks happy up there.”', fn:()=>{ remember('goat','roof','You left Barnabas on the roof.'); say('Old Wenna',"“…He does, doesn't he.”",[bye]); }},
@@ -13417,7 +13421,7 @@ wrap('village','objects',list=>{
   const l=[...list];
   if(!CHOICE.goat || CHOICE.goat==='roof') l.push({type:'critter', kind:'goatroof', i:11, j:3, noblock:true});   // he is up there from the start; that is the whole problem
   if(CHOICE.goat==='sold' && !CHOICE.goatEaten) l.push({type:'critter', kind:'goat', i:2, j:6});
-  if(CHOICE.goat==='helped') l.push({type:'critter', kind:'goat', i:13, j:2});
+  if(CHOICE.goat==='helped') l.push({type:'critter', kind:'goat', i:11, j:7});
   return l; });
 // the Wolfwood: pups left to fend for themselves grow up hungry
 wrap('wolfwood','mobs',list=> (CHOICE.pups==='left' && QUEST.camp>=3) ? [...list,
@@ -15179,6 +15183,11 @@ function epilogue(){
 
 function elderTalk(){
   const opts=[];
+  if(!BOARD_DONE() && CHOICE.boardQ!=='told') opts.push({label:'“Is there any small work about? Odd jobs?”', fn:()=>{ CHOICE.boardQ='told';
+    showDialog('Elder Hamond',["“Odd jobs? The whole village is odd jobs.” <i>He nods across the square to the board by the well.</i> “Folk pin what they need to the notice board: a pelt wanted, a pest to be cleared, something fetched from somewhere they would rather not go.”",
+      "“Read it, take what suits you, do it, and go back to any board to be paid. A gold mark over a board means there is fresh work on it. A blue one means a job of yours is done and waiting to be paid.”",
+      "“Hollowmere's market has a board of its own, and so do the harbours down the coast, I am told. Go and have a look. You may find something worth your while pinned to it.”"],[{label:'Back.',fn:elderTalk},bye]); }});
+  else if(CHOICE.boardQ==='told') opts.push({label:'About the notice board...', fn:()=>showDialog('Elder Hamond',"“By the well. You cannot miss it. Well, you can, but try not to.”",[{label:'Back.',fn:elderTalk},bye])});
   if(QUEST.letter<2 && hasItem('letter') && CHOICE.letter!=='sold') opts.push({label:'Show him the sealed letter from the bandits.', fn:()=>{
     QUEST.letter=2; player.purse+=10; updateHud();
     showDialog('Elder Hamond',["“B. Bertram. Baron Bertram of Hollowmere. He has wanted the land below the old boundary stones since my father's day. So now he sends cutthroats to bleed the farms and pay his way in.”",
@@ -32799,8 +32808,13 @@ const boardNews=o=>{ try{ const b=o.board||'village', S=jobState(), d=jobDay();
 { const _d=OBJ_DRAW.noticeboard; OBJ_DRAW.noticeboard=o=>{ _d(o); const q=boardNews(o); if(!q) return; const p=P(o.i+0.5,o.j+0.5), by=p.y-74+Math.sin(gt*3)*2;
     g.textAlign='center'; g.textBaseline='middle'; g.font='bold 15px Georgia, serif'; g.fillStyle='#1a1006'; g.fillText(q,p.x+1,by+1); g.fillStyle=q==='?'?'#8ad0ff':'#f0c040'; g.fillText(q,p.x,by); g.textAlign='left'; g.textBaseline='alphabetic'; }; }
 // and someone tells you what it is for, the first time you come near one
-setInterval(()=>{ try{ if(!running || (CHOICE.taught&&CHOICE.taught.jobboard)) return; const b=OBJECTS.find(o=>o.type==='noticeboard'); if(!b || Math.hypot(player.i-b.i,player.j-b.j)>4 || dlgIsOpen()) return;
-    teach('jobboard','The Notice Board',["Folk pin small jobs to the <b>notice board</b>: a pelt wanted, a pest to be cleared, something fetched. Click the board to read them and take one on.","A gold <b>!</b> over the board means there is fresh work you have not taken. A blue <b>?</b> means a job of yours is done: go back to any board to be paid, in coin and <b>silver leaves</b>.","Each board has its own notices, signed by the people who need the help. They come one at a time; answer them all and the town remembers it. Hollowmere's market and Wrackhaven have boards of their own."]); }catch(e){} },1000);   // by the fountain square, clear of the stalls and the smith
+// Hamond points you to it (the first board you open finishes the errand; an old save that was already shown the board counts as done)
+const BOARD_DONE=()=> CHOICE.boardQ==='done' || (CHOICE.boardQ!=='told' && CHOICE.taught && CHOICE.taught.jobboard);
+{ const prev=PUZ_ON.noticeboard; PUZ_ON.noticeboard=o=>{ if(!BOARD_DONE()){ const told=CHOICE.boardQ==='told'; CHOICE.boardQ='done'; CHOICE.taught=CHOICE.taught||{}; CHOICE.taught.jobboard=true;
+      if(told){ player.purse+=5; updateHud(); logMsg("Hamond was right: the board is thick with notices. Someone has pinned five copper to the corner of it with a note: <i>For whoever reads this first. H.</i>",'#e8c060'); floatText(tileOf(player),'+5c','#e8c060'); try{ SND.fx('coin'); }catch(e){} } }
+    return prev(o); }; }
+JOURNAL.push(['The Notice Board', ()=>{ if(CHOICE.boardQ==='told') return ['active',"Hamond says folk pin small jobs to the notice board in the village square, by the well: a pelt wanted, a pest to be cleared, something fetched. Go and read it."];
+  if(CHOICE.boardQ==='done') return ['done',"You read the notice board in the square. A gold <b>!</b> over a board means fresh work; a blue <b>?</b> means a job of yours is done: go back to a board to be paid, in coin and silver leaves."]; return null; }]);
 JOURNAL.push(["Board Work", ()=>{ const S=CHOICE.jobs; if(!S || !S.active || !S.active.length) return null; return ['active', S.active.map(a=>{ const j=JOB_POOL.find(x=>x.id===a.id); return j ? j.text+` (${jobProg(j)}/${j.n})` : ''; }).join('<br>')+'<br><i>Hand jobs in at a notice board (a board’s own notices at that board).</i>']; }]);
 
 // ════════ what the burned dead leave: ash-black bones and skulls for Vesna, and now and then the blade one of them was burned holding ════════
@@ -33400,7 +33414,7 @@ const QUEST_AT={ 'Bandits at the Farm':'farm', 'The Sealed Letter':'road', 'Wolv
   'The Rat King':'ratdrain', "Abel's Bell":'sunkenwood', "Brann's Five-Bear Cloak":'bearden', 'Masterwork':'varrowmine', 'The Quiet in the Deep':'rc_0_0', 'The Valley Seal':'hollowheart',
   'The Lost Shift':'ow_7_6', 'The Rot Below':'rc_4_4', 'The Stitched Man':'graveyard', 'Blade Dance':'clearing', "The Rat King's Ledger":'uc_1_2', 'The Deepest Seam':'vm_low',
   "The Mother's Seed":'rc_4_4', 'The Cinderveil':'scrubland', 'A Strider of Your Own':16, 'The Packling':16, 'The Hushling':'crater' };
-const QUEST_NOLV=new Set(['The Bard\'s Song','Barnabas on the Roof','A Flower for Maren','Nim','Matters of the Heart','Sword Techniques','Beyond Your Level',"Vesna's Tallies",'Board Work','A Wolf of Your Own','Buried Things','The Favour of Sylvhaven','Nitch\'s Shears','Ink for Bulga']);
+const QUEST_NOLV=new Set(['The Notice Board','The Bard\'s Song','Barnabas on the Roof','A Flower for Maren','Nim','Matters of the Heart','Sword Techniques','Beyond Your Level',"Vesna's Tallies",'Board Work','A Wolf of Your Own','Buried Things','The Favour of Sylvhaven','Nitch\'s Shears','Ink for Bulga']);
 const areaLv0=id=>newLv(tierBase(tierOf(id)||1)), areaLv=id=>lvRemap(id,areaLv0(id));
 // how much stronger than one foe you should be: a crowd, a camp or a boss asks for more
 const QUEST_PLUS={ "Hobb's Wheel":3, "Mara Blackthorn's Camp":1, 'Wolves in the Wolfwood':1, "Snagtooth's Warren":4, 'Old Brumm':4, 'The Drowned Barrow':3, 'The Rat King':3, "The Buried King's Vault":5,

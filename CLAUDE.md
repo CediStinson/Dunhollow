@@ -15,9 +15,14 @@ Whenever a change adds, removes or alters an item (its art, icon, stats, tooltip
 - Only put bones or skeletons in rooms that have enemies (a mob list that isn't empty). Rooms without foes stay clear of them.
 - Always use the game's existing collapsed-skeleton object, `{type:'bones', i, j, noblock:true}` (drawn by `paintBones`). Do not draw new skeleton or bone-pile art.
 
-## Keep the World Map page up to date (standing request)
+## World Map page (updates PAUSED by the user, to save tokens)
 
-Whenever a change alters a room (its layout, props, people, size, doors, or where it sits on the map) or adds or removes one, rebuild and republish the World Map page in the same piece of work.
+The user has paused the World Map updates. Do not rebuild or republish it after each change. Instead:
+
+- Whenever a change alters a room (its layout, props, people, size, doors, or where it sits on the map) or adds or removes one, add the room ids to `tools/mapsite/PENDING.txt` (one per line, with a few words on what changed) and commit it with the change.
+- When something important has piled up (new rooms or a new area, a room rebuilt, or the list has grown long), remind the user in one line that the World Map is out of date and offer to refresh it. Refresh only when they say so: `tools/mapsite/build.sh` with the ids from PENDING.txt, publish, then empty the file.
+
+How to refresh it, when asked:
 
 - Page: https://claude.ai/artifact/XdzFxKTNwRJKRPEwUEaa4S (Artifact tool; from a new session, `read` it first, then publish to that `url`).
 - Rebuild: `tools/mapsite/build.sh id,id,...` for just the rooms you changed, or `tools/mapsite/build.sh` with no argument for everything (about 30-40 minutes; delete `out/t` first to redo every room). It writes `tools/mapsite/out/` (index.html, rooms.json, layer*.png, t/<id>.webp). This folder is gitignored.

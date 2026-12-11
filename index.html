@@ -38673,18 +38673,31 @@ function paintFaneWalls(){ const {w,h}=ROOM, H=WALL_H*0.95, o=P(0,0), rE=P(w,0),
 function fanePix(id,gx,gy){ const i=Math.floor(gx), j=Math.floor(gy), fx=gx-i, fy=gy-j, ch=faneCh(id,i,j), h=FANE_HT[ch]??2;
   const n=fbm(gx*1.3,gy*1.3,311), n2=fbm(gx*6,gy*6,312);
   let c;
-  if(h>=2){ const sx=gx*0.75, sy=gy*0.75+(Math.floor(gx*0.75)%2)*0.5, jx=sx-Math.floor(sx), jy=sy-Math.floor(sy), joint=jx<0.03||jx>0.97||jy<0.03||jy>0.97;
-    c=mixC([116,128,118],[146,156,142],n*0.7+n2*0.3); if(joint) c=mixC(c,[54,64,58],0.7); c=mixC(c,[78,108,74],smooth(0.55,0.8,fbm(gx*0.9,gy*0.9,313))*0.5); }
-  else if(h===1){ const sx=gx*0.9, sy=gy*0.9, jx=sx-Math.floor(sx), jy=sy-Math.floor(sy), joint=jx<0.035||jx>0.965||jy<0.035||jy>0.965;
-    c=mixC([88,104,96],[112,126,114],n*0.7+n2*0.3); if(joint) c=mixC(c,[44,56,50],0.7); c=mixC(c,[62,96,64],smooth(0.4,0.75,fbm(gx*1.1,gy*1.1,314))*0.6); }
-  else if(h===0){ c=mixC([70,80,74],[96,102,90],n*0.6+n2*0.4); const rip=Math.sin((gx*0.7+gy)*9+n*6)*0.5+0.5; c=mixC(c,[110,112,96],rip*0.15);   // silt in ripples
-    const sh=hsh(Math.floor(gx*16),Math.floor(gy*16))%1000; if(sh<5) c=mixC(c,[200,192,174],0.85); else if(sh<8) c=mixC(c,[156,124,112],0.8); }                            // shells
-  else { const d=Math.min(fx,1-fx,fy,1-fy); c=mixC([8,20,22],[24,42,44],n*0.5); c=mixC(c,[40,56,54],1-smooth(0,0.18,d)*1); }                      // a channel: black water far down
+  const n3=fbm(gx*13,gy*13,316), grain=(hsh(Math.floor(gx*40),Math.floor(gy*40))%1000)/1000;
+  if(h>=2){                                                                    // old flagstones that never flood: cracked, chipped, grit and moss in the joints
+    const V=vor(gx*0.8,gy*0.8,41), edge=(V[1]-V[0])/0.8*0.6, slab=(V[2]%1000)/1000;
+    c=mixC([100,108,98],[136,142,128],n*0.55+slab*0.45); c=mixC(c,[84,90,80],n3*0.35);
+    if(edge<0.03) c=mixC(c,mixC([44,50,44],[62,76,56],n2),0.75); else if(edge<0.06) c=mixC(c,[76,82,72],0.4);
+    c=mixC(c,[66,94,58],smooth(0.58,0.85,fbm(gx*0.8,gy*0.8,313))*0.6*(edge<0.1?1:0.55));
+    const pud=fbm(gx*0.55,gy*0.55,318); if(pud>0.7) c=mixC(c,[46,58,60],0.55*smooth(0.7,0.76,pud)); }
+  else if(h===1){                                                              // the terraces the sea covers half the time: slabs half-buried in silt, a green film, barnacles
+    const V=vor(gx*0.8,gy*0.8,43), edge=(V[1]-V[0])*0.75, buried=smooth(0.3,0.68,fbm(gx*0.9,gy*0.9,319));
+    const slabC=mixC([80,92,82],[104,112,98],n*0.7+n2*0.3), silt=mixC([92,90,74],[122,116,92],n2*0.7+n3*0.3);
+    c=mixC(slabC,silt,buried*0.85); if(edge<0.035) c=mixC(c,[50,56,46],0.65*(1-buried));
+    const rip=Math.sin((gx*0.6+gy)*10+n*7)*0.5+0.5; c=mixC(c,[132,126,100],rip*0.14*buried);
+    c=mixC(c,[52,88,54],smooth(0.42,0.72,fbm(gx*1.2,gy*1.2,314))*0.55);
+    const bk=hsh(Math.floor(gx*22),Math.floor(gy*22))%1000; if(bk<14 && buried<0.6) c=mixC(c,[190,186,170],0.8); else if(bk<18) c=mixC(c,[50,46,40],0.7); }
+  else if(h===0){                                                              // the floor of the basin: sea-bed, sand in ripples, pebbles, shells, weed, a broken slab here and there
+    c=mixC([72,74,60],[112,106,84],n*0.55+n2*0.45); const rip=Math.sin((gx*0.7+gy)*11+n*7)*0.5+0.5; c=mixC(c,[128,120,94],rip*0.2); c=mixC(c,[58,62,52],n3*0.25);
+    const slabs=fbm(gx*0.7+3,gy*0.7,321); if(slabs>0.62){ const V=vor(gx*1.1,gy*1.1,45), e=V[1]-V[0]; c=mixC(c,mixC([78,86,78],[96,102,92],n2),0.7*smooth(0.62,0.7,slabs)); if(e<0.06) c=mixC(c,[40,42,34],0.6); }
+    const PB=vor(gx*6,gy*6,47); if(PB[0]<0.16){ const pc=(PB[2]%3)===0?[150,146,132]:(PB[2]%3)===1?[96,94,86]:[120,108,92]; c=mixC(c,pc,0.75*(1-PB[0]/0.16)); }
+    const sh=hsh(Math.floor(gx*16),Math.floor(gy*16))%1000; if(sh<6) c=mixC(c,[206,198,178],0.9); else if(sh<9) c=mixC(c,[160,120,110],0.85);
+    c=mixC(c,[46,74,44],smooth(0.55,0.8,fbm(gx*1.4,gy*1.4,322))*0.6); }
+  else { const d=Math.min(fx,1-fx,fy,1-fy); c=mixC([8,20,22],[24,42,44],n*0.5); c=mixC(c,[40,56,54],1-smooth(0,0.18,d)*1); }   // a channel: black water far down
+  c=mixC(c,[0,0,0],(grain-0.5)*0.12);
   // steps: where the floor behind is higher, its stone face shows on this one; where the floor in front is higher, its shadow
   const nb=(di,dj)=>{ const q=faneCh(id,i+di,j+dj); return (i+di<0||j+dj<0||i+di>=ROOM.w||j+dj>=ROOM.h) ? h : (FANE_HT[q]??2); };
   [[-1,0,fx],[0,-1,fy]].forEach(([di,dj,f])=>{ const nh=nb(di,dj); if(nh>h && f<0.5) c=mixC(c,[14,20,18],0.55*(1-f/0.5)*Math.min(1,(nh-h)*0.6)); });   // in the shadow at the foot of a higher floor
-  [[1,0,1-fx],[0,1,1-fy]].forEach(([di,dj,f])=>{ const nh=nb(di,dj); if(nh>h && f<0.14) c=mixC(c,[18,24,22],0.45*(1-f/0.14)); else if(nh<h && f<0.05) c=mixC(c,[210,220,206],0.35); });
-  [[-1,0,fx],[0,-1,fy]].forEach(([di,dj,f])=>{ const nh=nb(di,dj); if(nh<h && f<0.04) c=mixC(c,[200,212,200],0.25); });
   return c; }
 
 // ── the water itself, over every tile lower than the level, drawn fresh each frame
@@ -38713,7 +38726,7 @@ function paintFaneFloor(tex,S){ const {w,h}=ROOM, id=areaId, base=faneBase(id), 
     for(let yy=9; yy<H; yy+=10){ g.beginPath(); g.moveTo(a.x,a.y+yy); g.lineTo(b.x,b.y+yy); g.stroke(); const k=Math.round(yy/10)%2; for(let m=0;m<4;m++){ const t=(m+(k?0.5:0.2))/4, x=a.x+(b.x-a.x)*t, y=a.y+(b.y-a.y)*t+yy; g.beginPath(); g.moveTo(x,y-10); g.lineTo(x,y); g.stroke(); } }
     g.fillStyle='rgba(56,92,60,0.4)'; for(let m=0;m<5;m++){ const t=rnd01(Math.round(a.x),m,771), x=a.x+(b.x-a.x)*t, y=a.y+(b.y-a.y)*t; g.fillRect(x-1,y+2,2,H*(0.25+0.6*rnd01(m,Math.round(a.y),772))); }   // weed down the stone
     g.fillStyle='rgba(10,30,28,0.35)'; g.beginPath(); g.moveTo(a.x,a.y+H*0.45); g.lineTo(b.x,b.y+H*0.45); g.lineTo(c.x,c.y); g.lineTo(d.x,d.y); g.closePath(); g.fill();   // dark where the sea stands
-    g.restore();
+    faneCrust(a,b,H,12); g.restore();
     g.strokeStyle='rgba(214,226,214,0.6)'; g.lineWidth=1.4; g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke(); };   // the worn lip
   for(let s=0;s<w+h;s++) for(let i=0;i<w;i++){ const j=s-i; if(j<0||j>=h) continue; const c=faneCorners(id,i,j), ch=faneCh(id,i,j);
     const A=Q(i,j,c[0]), B=Q(i+1,j,c[1]), C=Q(i+1,j+1,c[2]), D=Q(i,j+1,c[3]);
@@ -38730,6 +38743,35 @@ function paintFaneFloor(tex,S){ const {w,h}=ROOM, id=areaId, base=faneBase(id), 
     { const n=nb(i+1,j), b0=n?n[0]:base, b1=n?n[3]:base; if(c[1]>b0+0.01 || c[2]>b1+0.01){ const lo0=Math.min(c[1],b0), lo1=Math.min(c[2],b1); face(B,C,Q(i+1,j+1,lo1),Q(i+1,j,lo0),1,(Math.max(c[1]-lo0,c[2]-lo1))*FH); } }
     { const n=nb(i,j+1), b0=n?n[0]:base, b1=n?n[1]:base; if(c[3]>b0+0.01 || c[2]>b1+0.01){ const lo0=Math.min(c[3],b0), lo1=Math.min(c[2],b1); face(D,C,Q(i+1,j+1,lo1),Q(i,j+1,lo0),0,(Math.max(c[3]-lo0,c[2]-lo1))*FH); } } } }
 
+// barnacles in clumps and sea-grass hanging off stone the sea has covered: along a face from a to b, from `dry` pixels below its top edge down to H
+function faneCrust(a,b,H,dry){ const len=Math.hypot(b.x-a.x,b.y-a.y), wet=H-dry; if(wet<=2) return; const sd=Math.round(a.x*3+a.y*7);
+  const at=(t,yy)=>({x:a.x+(b.x-a.x)*t, y:a.y+(b.y-a.y)*t+yy});
+  for(let m=0;m<Math.round(len*wet/420);m++){ const t=rnd01(sd+m,1,781), yy=dry+Math.pow(rnd01(m,sd,782),0.45)*wet, p=at(t,yy), n=2+Math.floor(Math.pow(rnd01(m,7,783),2)*10);
+    for(let q=0;q<n;q++){ const ox=(rnd01(m,q,784)-0.5)*(4+n*1.2), oy=(rnd01(q,m,785)-0.5)*(3+n*0.6), R=0.7+rnd01(m+q,3,786)*1.6;
+      g.fillStyle=rnd01(m,q,793)<0.5?'#9c9888':'#86847a'; g.beginPath(); g.arc(p.x+ox,p.y+oy,R,0,Math.PI*2); g.fill(); g.fillStyle='#34382f'; g.beginPath(); g.arc(p.x+ox,p.y+oy-0.2,R*0.42,0,Math.PI*2); g.fill(); } }
+  const nW=Math.round(len/7); g.lineCap='round';
+  for(let m=0;m<nW;m++){ const t=(m+rnd01(sd,m,787))/nW, p=at(t,dry+rnd01(m,sd,788)*5), L=6+rnd01(m,3,789)*Math.min(34,wet*0.7), sw=(rnd01(m,4,790)-0.5)*8;
+    g.strokeStyle=rnd01(m,5,791)<0.5?'rgba(52,84,46,0.85)':'rgba(84,106,52,0.8)'; g.lineWidth=1.4+rnd01(m,6,792)*1.4; g.beginPath(); g.moveTo(p.x,p.y); g.quadraticCurveTo(p.x+sw,p.y+L*0.5,p.x+sw*0.4,p.y+L); g.stroke(); } }
+// fish and eels the water left behind, flapping on the stones (made once per room)
+const FANE_STRAND={};
+function faneStranded(){ if(FANE_STRAND[areaId]) return FANE_STRAND[areaId]; const L=[];
+  for(let j=0;j<ROOM.h;j++) for(let i=0;i<ROOM.w;i++){ const ch=faneCh(areaId,i,j); if(!'lmf'.includes(ch)) continue; const r=rnd01(i,j,601); if(r<0.03) L.push([i,j,'eel',i*31+j*17]); else if(r<0.13) L.push([i,j,'fish',i*31+j*17]); if(rnd01(i,j,602)<0.05) L.push([i,j,'fish',i*29+j*13+5]); }
+  for(let k=0;k<L.length && L.filter(x=>x[2]==='eel').length<2;k+=5) L[k][2]='eel';   // a couple of eels left behind in every room the water leaves
+  return FANE_STRAND[areaId]=L; }
+function faneDrawStranded(S,T){ faneStranded().forEach(([i,j,kind,sd])=>{ const h=Math.min(...faneCorners(areaId,i,j)); if(S>h-0.02) return;   // under water again: swum off
+  const q=P(i+0.5+(rnd01(sd,1,603)-0.5)*0.55, j+0.5+(rnd01(sd,2,603)-0.5)*0.55), y0=q.y+FANE_OFF(h), per=1.8+rnd01(sd,3,603)*2.6, k=Math.floor((T+sd*0.37)/per), ph=((T+sd*0.37)%per)/per, hop=ph<0.2?Math.sin(ph/0.2*Math.PI):0, fl=(k+sd)%2?1:-1, rot=(rnd01(sd,k,604)-0.5)*1.2;
+  g.save(); g.translate(q.x,y0); g.fillStyle='rgba(20,30,26,0.35)'; g.beginPath(); g.ellipse(0,1,kind==='eel'?36:12,kind==='eel'?8:4,0,0,Math.PI*2); g.fill(); g.restore();
+  g.save(); g.translate(q.x,y0-hop*(kind==='eel'?8:14)); g.rotate((kind==='eel'?rot*0.4:rot)+hop*0.9*fl); g.scale(fl*(kind==='eel'?1.7:1.35),kind==='eel'?1.7:1.35);
+  if(kind==='fish'){ const gr=g.createLinearGradient(0,-4,0,4); gr.addColorStop(0,'#5a6c70'); gr.addColorStop(0.5,'#c8d2ce'); gr.addColorStop(1,'#e8ece4'); g.fillStyle=gr;
+    g.beginPath(); g.ellipse(0,0,9,3.6,0,0,Math.PI*2); g.fill(); const tw=Math.sin(T*14+sd)*(hop>0?2.5:0.8);
+    g.fillStyle='#7a8a8a'; g.beginPath(); g.moveTo(8,0); g.lineTo(13,-3.5+tw); g.lineTo(13,3.5+tw); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(-1,-3); g.lineTo(3,-5.5); g.lineTo(4,-3); g.fill(); g.fillStyle='#101010'; g.beginPath(); g.arc(-6,-0.8,0.9,0,Math.PI*2); g.fill();
+    g.strokeStyle='rgba(255,255,255,0.5)'; g.lineWidth=0.6; g.beginPath(); g.moveTo(-5,-1.5); g.quadraticCurveTo(0,-2.6,5,-1.2); g.stroke(); }
+  else { g.lineCap='round'; const pts=[]; for(let m=0;m<=12;m++){ const u=m/12; pts.push([-20+u*40, Math.sin(u*6+T*(hop>0?9:1.6)+sd)*3.2*(0.4+u)]); }
+    g.strokeStyle='#4e5e50'; g.lineWidth=6.5; g.beginPath(); pts.forEach((p,m)=>m?g.lineTo(...p):g.moveTo(...p)); g.stroke();
+    g.strokeStyle='#a8b49e'; g.lineWidth=2.2; g.beginPath(); pts.forEach((p,m)=>m?g.lineTo(p[0],p[1]+1.8):g.moveTo(p[0],p[1]+1.8)); g.stroke();
+    const [hx,hy]=pts[0]; g.fillStyle='#4e5e50'; g.beginPath(); g.moveTo(hx,hy-3); g.lineTo(hx-7,hy-1); g.lineTo(hx-6,hy+2.5); g.lineTo(hx,hy+3); g.closePath(); g.fill(); g.fillStyle='#d8e070'; g.beginPath(); g.arc(hx-2,hy-1,1,0,Math.PI*2); g.fill(); }
+  g.restore(); }); }
 // ── the water: a flat surface at the level, over every tile whose floor is under it
 const FANE_EEL=[];   // eels breaking the surface: {i,j,t0,dir}
 OBJ_DRAW.fanewater=o=>{ if(!faneRoom(areaId)) return; const S=faneSurf(), T=gt, groups=[[],[],[]], off=FANE_OFF(S);
@@ -38748,7 +38790,7 @@ OBJ_DRAW.fanewater=o=>{ if(!faneRoom(areaId)) return; const S=faneSurf(), T=gt, 
       g.fillStyle='rgba(8,34,44,0.72)'; g.beginPath(); g.moveTo(a.x,a.y+off); g.lineTo(b.x,b.y+off); g.lineTo(b.x,b.y+off+H); g.lineTo(a.x,a.y+off+H); g.closePath(); g.fill(); }); });
   if(all.length){ g.save(); g.beginPath(); all.forEach(([i,j])=>dia(i,j)); g.clip(); g.lineCap='round';
     // eels' backs rolling at the surface
-    for(let k=0;k<Math.min(6,Math.ceil(all.length/14));k++){ const cyc=((T*0.11+k*0.37)%1); if(cyc>0.6) continue; const pick=all[(Math.floor(T*0.11+k*0.37)*13+k*29)%all.length], u=cyc/0.6, dir=((k*1.7+Math.floor(T*0.11+k*0.37))%6.28);
+    for(let k=0, nE=all.length<45?9:5;k<nE;k++){ const cyc=((T*(all.length<45?0.2:0.11)+k*0.37)%1); if(cyc>0.6) continue; const pick=all[(Math.floor(T*(all.length<45?0.2:0.11)+k*0.37)*13+k*29)%all.length], u=cyc/0.6, dir=((k*1.7+Math.floor(T*0.11+k*0.37))%6.28);
       const hx=pick[0]+0.5+Math.cos(dir)*(u*2-1), hy=pick[1]+0.5+Math.sin(dir)*(u*2-1), a=Math.sin(u*Math.PI);
       for(let m=0;m<12;m++){ const t=m/11, x=hx-Math.cos(dir)*t*1.4, y=hy-Math.sin(dir)*t*1.4, q=P(x,y), w=Math.sin(T*6-t*7)*3; if(!m){ g.beginPath(); g.moveTo(q.x,q.y+off+w); } else g.lineTo(q.x,q.y+off+w); }
       g.strokeStyle=`rgba(150,170,150,${0.55*a})`; g.lineWidth=5; g.stroke(); g.strokeStyle=`rgba(30,40,34,${0.6*a})`; g.lineWidth=2; g.stroke(); }
@@ -38776,6 +38818,7 @@ OBJ_DRAW.fanewater=o=>{ if(!faneRoom(areaId)) return; const S=faneSurf(), T=gt, 
       const q=(a,b,hh)=>{ const p=P(a,b); return [p.x,p.y+FANE_OFF(hh)]; }; const A=q(i,j,c[0]), B=q(i+1,j,c[1]), C=q(i+1,j+1,c[2]), D=q(i,j+1,c[3]); g.moveTo(...A); g.lineTo(...B); g.lineTo(...C); g.lineTo(...D); g.closePath(); }
     if(any){ g.clip(); g.drawImage(worldCache.cv, gc.width/2+cam.x-worldCache.ox, ORIGIN_Y+cam.y-worldCache.oy); }
     g.restore(); }
+  faneDrawStranded(S,T);
   // eels lunging out of the water
   for(let k=FANE_EEL.length-1;k>=0;k--){ const E=FANE_EEL[k], t=(T-E.t0)/0.9; if(t>1 || t<0 || E.area!==areaId || !(S-Math.min(...faneCorners(areaId,E.i,E.j))>0.02)){ if(t>1 || E.area!==areaId) FANE_EEL.splice(k,1); continue; }
     const q=P(E.i+0.5,E.j+0.5), x=0, y=0, H=50*Math.sin(t*Math.PI), sd=E.dir||1;
@@ -38914,7 +38957,7 @@ AREAS.brinevault.entries.fromFane={i:6,j:3};
 { const _pw=paintFaneWalls; paintFaneWalls=function(){ const {w,h}=ROOM, ext=FANE_OFF(faneBase(areaId)); if(ext>0){ g.save(); const a=P(0,0), b=P(w,0), c=P(w,h), d=P(0,h);
       g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.lineTo(c.x,c.y); g.lineTo(d.x,d.y); g.closePath(); g.clip();
       [[a,b,'#56645e'],[d,a,'#46524d']].forEach(([p,q,col])=>{ g.beginPath(); g.moveTo(p.x,p.y); g.lineTo(q.x,q.y); g.lineTo(q.x,q.y+ext); g.lineTo(p.x,p.y+ext); g.closePath(); const gr=g.createLinearGradient(0,Math.min(p.y,q.y),0,Math.max(p.y,q.y)+ext); gr.addColorStop(0,col); gr.addColorStop(1,'#1c2422'); g.fillStyle=gr; g.fill();
-        g.strokeStyle='rgba(14,20,18,0.45)'; g.lineWidth=1; for(let y=10;y<ext;y+=10){ g.beginPath(); g.moveTo(p.x,p.y+y); g.lineTo(q.x,q.y+y); g.stroke(); } });
+        g.strokeStyle='rgba(14,20,18,0.45)'; g.lineWidth=1; for(let y=10;y<ext;y+=10){ g.beginPath(); g.moveTo(p.x,p.y+y); g.lineTo(q.x,q.y+y); g.stroke(); } faneCrust(p,q,ext,10); });
       g.restore(); }
     return _pw.apply(this,arguments); }; }
 

@@ -38691,12 +38691,55 @@ function paintFaneWalls(){ const {w,h}=ROOM, H=WALL_H*0.95, o=P(0,0), rE=P(w,0),
   faneWall(o,rE,H,'#6a7a74',(A.wallSeed||0)*7+3,'r'); faneWall(lE,o,H,'#56645f',(A.wallSeed||0)*7+5,'l');
   // the corner: a pilaster
   const top=P(0,0); g.fillStyle='#4a5853'; g.fillRect(top.x-5,top.y-H,10,H); g.fillStyle='rgba(255,255,255,0.08)'; g.fillRect(top.x-5,top.y-H,3,H);
-  backDoorGaps().forEach(d=>{ const m0=WPT(d.side,d.u-0.75,0), m1=WPT(d.side,d.u+0.75,0), mt=WPT(d.side,d.u,96), dh=FANE_OFF(FANE_HT[faneCh(areaId,d.o.i,d.o.j)]??2); m0.y+=dh; m1.y+=dh; mt.y+=dh;
-    const arch=(dx,dy)=>{ g.beginPath(); g.moveTo(m0.x-dx,m0.y+dy); g.lineTo(m0.x-dx,mt.y+22-dy); g.quadraticCurveTo(m0.x-dx,mt.y-dy,mt.x,mt.y-dy); g.quadraticCurveTo(m1.x+dx,mt.y-dy,m1.x+dx,mt.y+22-dy); g.lineTo(m1.x+dx,m1.y+dy); g.closePath(); };
-    g.fillStyle='#3e4b47'; arch(9,1); g.fill(); g.strokeStyle='rgba(16,24,22,0.7)'; g.lineWidth=1.2; arch(9,1); g.stroke();       // the frame
-    const dk=g.createLinearGradient(0,mt.y,0,m0.y); dk.addColorStop(0,'#020606'); dk.addColorStop(1,'#0c1614'); g.fillStyle=dk; arch(0,0); g.fill();
-    g.fillStyle='#7a8a82'; g.beginPath(); g.ellipse(mt.x,mt.y-5,5,7,0,0,Math.PI*2); g.fill(); g.fillStyle='#1e3a34'; g.beginPath(); g.ellipse(mt.x,mt.y-5,2.2,4,0,0,Math.PI*2); g.fill();   // an eye cut in the keystone
-    g.fillStyle='#0a0e0c'; g.beginPath(); g.ellipse(mt.x,mt.y-5,0.9,2.6,0,0,Math.PI*2); g.fill(); }); }
+  backDoorGaps().forEach(d=>faneDoorway(d)); }
+// ── a doorway in the temple's wall, drawn in the plane of the wall: stone voussoirs, the depth of the wall in its jambs, a threshold; the keepers' forge has a low square door, the grotto a hole ringed with coral, the culvert a grate
+function faneDoorFrame(d){ const o=d.o||{}, sd=d.side==='r'?1:-1, base=WPT(d.side,d.u,0), dh=FANE_OFF(FANE_HT[faneCh(areaId,o.i,o.j)]??2);
+  const kind=o.culvert?'culvert':o.to==='fane_forge'?'forge':o.to==='fane_moult'?'moult':'arch';
+  return {sd, x:base.x, y:base.y+dh, kind}; }
+function faneDoorPath(kind,grow=0){ const P2=new Path2D(); const w=(kind==='forge'?30:40)+grow;
+  if(kind==='forge'){ P2.moveTo(-w,0); P2.lineTo(-w,-70-grow); P2.lineTo(w,-70-grow); P2.lineTo(w,0); P2.closePath(); }
+  else if(kind==='culvert'){ P2.ellipse(0,-30,28+grow,28+grow,0,0,Math.PI*2); }
+  else if(kind==='moult'){ const N=22; for(let k=0;k<=N;k++){ const a=Math.PI+k/N*Math.PI, j=(rnd01(k,3,971)-0.5)*7; const x=Math.cos(a)*(w+6+grow+j), y=Math.sin(a)*(64+grow+j*1.4)-4; k?P2.lineTo(x,y):P2.moveTo(x,y); } P2.lineTo(w+4+grow,0); P2.lineTo(-w-4-grow,0); P2.closePath(); }
+  else { const hs=60; P2.moveTo(-w,0); P2.lineTo(-w,-hs); P2.ellipse(0,-hs,w,36+grow,0,Math.PI,0); P2.lineTo(w,0); P2.closePath(); }
+  return P2; }
+function faneDoorway(d){ const F=faneDoorFrame(d), sd=F.sd, kind=F.kind, dep=[sd*11,-11];
+  g.save(); g.translate(F.x,F.y); g.transform(1,sd*0.5,0,1,0,0);
+  const stone=(k,base)=>tone(base,(rnd01(k,7,972)-0.5)*0.22);
+  // the surround
+  if(kind==='arch'){ const w=40, hs=60, rI=36, T=13;
+    for(const s of [-1,1]) for(let r=0;r<4;r++){ const y0=-r*15, x0=s<0?-w-T:w; g.fillStyle=stone(r+(s>0?9:0),'#56645e'); g.fillRect(x0,y0-15,T,15); g.strokeStyle='rgba(14,22,20,0.7)'; g.lineWidth=1; g.strokeRect(x0,y0-15,T,15); }   // jamb blocks
+    const N=9; for(let k=0;k<N;k++){ const a0=Math.PI+k/N*Math.PI, a1=Math.PI+(k+1)/N*Math.PI, key=k===4;
+      const pin=(a,rx,ry)=>[Math.cos(a)*rx,-hs+Math.sin(a)*ry];
+      const ext=key?7:0, p0=pin(a0,w,rI), p1=pin(a1,w,rI), p2=pin(a1,w+T+ext,rI+T+ext), p3=pin(a0,w+T+ext,rI+T+ext);
+      g.fillStyle=key?'#6e7c75':stone(k+20,'#5a6862'); g.beginPath(); g.moveTo(...p0); g.lineTo(...p1); g.lineTo(...p2); g.lineTo(...p3); g.closePath(); g.fill(); g.strokeStyle='rgba(14,22,20,0.75)'; g.lineWidth=1; g.stroke(); }
+    // the eye cut in the keystone
+    const ky=-hs-rI-9; g.fillStyle='#8a9a92'; g.beginPath(); g.ellipse(0,ky,5.5,3.6,0,0,Math.PI*2); g.fill(); g.fillStyle='#1e3a34'; g.beginPath(); g.ellipse(0,ky,2.6,2.6,0,0,Math.PI*2); g.fill(); g.fillStyle='#0a0e0c'; g.beginPath(); g.ellipse(0,ky,0.8,2.2,0,0,Math.PI*2); g.fill(); }
+  if(kind==='forge'){ const w=30;
+    for(const s of [-1,1]) for(let r=0;r<3;r++){ const x0=s<0?-w-16:w, h=r===1?26:22, y0=-[0,22,48][r]; g.fillStyle=stone(r+(s>0?5:0),'#5c6660'); g.fillRect(x0,y0-h,16,h); g.strokeStyle='rgba(14,22,20,0.75)'; g.lineWidth=1.2; g.strokeRect(x0,y0-h,16,h); }
+    g.fillStyle='#66726b'; g.fillRect(-w-22,-92,2*w+44,22); g.strokeStyle='rgba(14,22,20,0.8)'; g.strokeRect(-w-22,-92,2*w+44,22);           // the lintel, one great stone
+    g.strokeStyle='#2e3a36'; g.lineWidth=2; g.beginPath(); g.moveTo(-6,-86); g.lineTo(6,-86); g.moveTo(0,-86); g.lineTo(0,-77); g.stroke();   // the keepers' mark: a hammer...
+    g.fillStyle='#2e3a36'; g.beginPath(); g.moveTo(0,-77); g.quadraticCurveTo(4,-72,0,-70.5); g.quadraticCurveTo(-4,-72,0,-77); g.fill(); }   // ...over a drop of water
+  if(kind==='culvert'){ g.fillStyle='#4e5a55'; g.beginPath(); g.ellipse(0,-30,38,38,0,0,Math.PI*2); g.fill(); for(let k=0;k<10;k++){ const a=k/10*Math.PI*2; g.strokeStyle='rgba(14,22,20,0.7)'; g.lineWidth=1; g.beginPath(); g.moveTo(Math.cos(a)*28,-30+Math.sin(a)*28); g.lineTo(Math.cos(a)*38,-30+Math.sin(a)*38); g.stroke(); } }
+  // the opening, its inner faces (the thickness of the wall) and the dark beyond
+  const hole=faneDoorPath(kind);
+  g.save(); g.clip(hole); g.fillStyle=kind==='moult'?'#4a3a34':'#3a4642'; g.fill(hole);
+  const jg=g.createLinearGradient(-50,0,50,0); jg.addColorStop(sd>0?0:1,'rgba(150,170,160,0.35)'); jg.addColorStop(sd>0?1:0,'rgba(0,0,0,0)'); g.fillStyle=jg; g.fill(hole);   // light on the near jamb
+  g.translate(dep[0],dep[1]); const dk=g.createLinearGradient(0,-100,0,0); dk.addColorStop(0,'#010303'); dk.addColorStop(1,'#08110f'); g.fillStyle=dk; g.fill(hole);
+  if(kind!=='culvert'){ g.fillStyle='rgba(60,120,110,0.12)'; g.fillRect(-60,-14,120,14); }   // a breath of green mist on the floor beyond
+  g.restore();
+  if(kind==='culvert'){ g.strokeStyle='#2a2622'; g.lineWidth=3; for(let k=-2;k<=2;k++){ const x=k*10, hh=Math.sqrt(Math.max(0,28*28-x*x)); g.beginPath(); g.moveTo(x,-30-hh); g.lineTo(x,-30+hh); g.stroke(); } g.strokeStyle='#6a4a30'; g.lineWidth=1; for(let k=-2;k<=2;k++){ const x=k*10-1, hh=Math.sqrt(Math.max(0,28*28-x*x)); g.beginPath(); g.moveTo(x,-30-hh); g.lineTo(x,-30+hh); g.stroke(); } }
+  // the threshold, standing a little out from the wall
+  if(kind!=='culvert'){ const w=(kind==='forge'?30:40)+(kind==='moult'?6:4); g.fillStyle='#6a7870'; g.beginPath(); g.moveTo(-w,0); g.lineTo(w,0); g.lineTo(w-sd*7,7); g.lineTo(-w-sd*7,7); g.closePath(); g.fill();
+    g.strokeStyle='rgba(220,230,220,0.35)'; g.lineWidth=1; g.beginPath(); g.moveTo(-w,0); g.lineTo(w,0); g.stroke(); g.fillStyle='#3e4a45'; g.beginPath(); g.moveTo(-w-sd*7,7); g.lineTo(w-sd*7,7); g.lineTo(w-sd*7,10); g.lineTo(-w-sd*7,10); g.closePath(); g.fill(); }
+  // the grotto: a crust of coral broken back from its edge
+  if(kind==='moult'){ const COL=[['#c86a5a','#e8907a'],['#d8a070','#f0c490'],['#b85a78','#d880a0'],['#e0d8c4','#fffaf0']]; for(let k=0;k<26;k++){ const a=Math.PI+(k+0.5)/26*Math.PI, r=rnd01(k,1,973), x=Math.cos(a)*(52+r*8), y=Math.sin(a)*(72+r*8)-4, [c0,c1]=COL[k%4];
+      g.fillStyle=c0; g.beginPath(); g.ellipse(x,y,4+r*3,3+r*2,a,0,Math.PI*2); g.fill(); g.fillStyle=c1; g.beginPath(); g.arc(x-1,y-1,1.6+r,0,Math.PI*2); g.fill();
+      if(k%3===0){ g.strokeStyle=c0; g.lineWidth=1.6; g.lineCap='round'; g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a)*7,y+Math.sin(a)*7); g.stroke(); } }
+    for(let k=0;k<6;k++){ const x=-38+k*15, y=2; g.fillStyle=['#e0d8c4','#c86a5a'][k%2]; g.beginPath(); g.moveTo(x,y); g.lineTo(x+4,y-3); g.lineTo(x+7,y+1); g.closePath(); g.fill(); } }   // broken pieces of it on the floor
+  // barnacles at the foot, weed hanging from the head
+  for(let k=0;k<18;k++){ const s=k<9?-1:1, x=s*(44+rnd01(k,4,974)*12), y=-rnd01(k,5,974)*16; g.fillStyle='#a8a698'; g.beginPath(); g.arc(x,y,0.9+rnd01(k,6,974)*1.3,0,Math.PI*2); g.fill(); }
+  if(kind!=='moult'){ g.strokeStyle='rgba(70,108,62,0.75)'; g.lineWidth=1.5; g.lineCap='round'; [-28,-10,14,30].forEach((x,k)=>{ const top=kind==='forge'?-70:kind==='culvert'?-56:-60-Math.sqrt(Math.max(0,1-(x/40)**2))*36, L=8+rnd01(k,8,975)*14; g.beginPath(); g.moveTo(x,top); g.quadraticCurveTo(x+3,top+L*0.5,x+1,top+L); g.stroke(); }); }
+  g.restore(); }
 { const _iw=paintInteriorWalls; paintInteriorWalls=function(){ if(AREAS[areaId] && AREAS[areaId].fane) return paintFaneWalls(); return _iw.apply(this,arguments); }; }
 
 // ── the floor, painted pixel by pixel (called from paintGroundTexture): slabs at three heights, a stone face where the floor steps down, silt and shells below
@@ -39395,16 +39438,43 @@ try{ const L=NECK_LOOKS.eye_of_deep; delete L.col; Object.defineProperty(L,'col'
 if(typeof itemStatLines==='function'){ const _isl=itemStatLines; itemStatLines=function(id){ const L=_isl.apply(this,arguments); try{ if(id==='eye_of_deep'){ const s=eyeStage(); L.push(['Stage', EYE_STAGE_NAMES[s]+(s<3?' (it grows as you learn the Drowned Fane)':'')]); if(s>=1) L.push(['Sight', s>=3?'shows what is hidden in the walls of the Fane, and more':'shows what is hidden in the walls of the Fane, worn']); } }catch(e){} return L; }; }
 // the icon at each stage: a stone lid drawn back, the pupil opening, a ring of gold
 ITEM_ICON.eye_of_deep=(g2,id,size)=>{ const s=eyeStage(); g2.save(); g2.scale(size/40,size/40); g2.lineJoin='round'; g2.lineCap='round';
-  try{ const ink2=(w=1)=>{ g2.strokeStyle='rgba(20,16,10,0.85)'; g2.lineWidth=w; g2.stroke(); };
-    g2.strokeStyle='#3a2a1a'; g2.lineWidth=1.4; g2.beginPath(); g2.moveTo(10,5); g2.quadraticCurveTo(20,13,30,5); g2.stroke(); g2.fillStyle='#b8a060'; g2.beginPath(); g2.arc(20,13,2,0,Math.PI*2); g2.fill(); ink2(0.8);
-    if(s>=2){ const gl=g2.createRadialGradient(20,25,6,20,25,s>=3?19:15); gl.addColorStop(0,s>=3?'rgba(150,255,220,0.55)':'rgba(120,240,200,0.35)'); gl.addColorStop(1,'rgba(120,240,200,0)'); g2.fillStyle=gl; g2.beginPath(); g2.arc(20,25,s>=3?19:15,0,Math.PI*2); g2.fill(); }
-    const C=[['#6a9a88','#163a30'],['#78dcbc','#1a5a4a'],['#8af0d0','#1a6a5a'],['#c0fff0','#127a62']][s];
-    g2.beginPath(); g2.ellipse(20,25,11,9,0,0,Math.PI*2); const rg2=g2.createRadialGradient(17,22,1,20,25,11); rg2.addColorStop(0,C[0]); rg2.addColorStop(1,C[1]); g2.fillStyle=rg2; g2.fill(); ink2();
-    if(s>=3){ g2.strokeStyle='#d8b050'; g2.lineWidth=1.3; g2.beginPath(); g2.ellipse(20,25,5.2,6.4,0,0,Math.PI*2); g2.stroke(); }
-    g2.fillStyle='#08100e'; g2.beginPath(); g2.ellipse(20,25,[1.1,1.5,1.9,3.4][s],[5,6,6.2,5.6][s],0,0,Math.PI*2); g2.fill();
-    if(s<=1){ g2.save(); g2.beginPath(); g2.ellipse(20,25,11,9,0,0,Math.PI*2); g2.clip(); const lid=s===0?27.5:21.5; g2.fillStyle='#6c726a'; g2.beginPath(); g2.moveTo(6,10); g2.lineTo(34,10); g2.lineTo(34,lid-6); g2.quadraticCurveTo(20,lid+2,6,lid-6); g2.closePath(); g2.fill();
-      g2.strokeStyle='#3e443e'; g2.lineWidth=1; g2.beginPath(); g2.moveTo(9,lid-5); g2.quadraticCurveTo(20,lid+2,31,lid-5); g2.stroke(); g2.fillStyle='rgba(150,160,150,0.7)'; g2.beginPath(); g2.arc(14,lid-9,1,0,Math.PI*2); g2.arc(24,lid-11,0.8,0,Math.PI*2); g2.fill(); g2.restore(); }
-    else { g2.fillStyle='rgba(255,255,255,0.8)'; g2.beginPath(); g2.ellipse(16,21,2.6,1.4,-0.5,0,Math.PI*2); g2.fill(); }
+  try{ const cx=20, cy=24.5, rw=12.2, rh=9.6, open=[0,0.42,0.9,1][s], gl=[0,0.15,0.55,1][s];
+    const ell=(rx,ry)=>{ g2.beginPath(); g2.ellipse(cx,cy,rx,ry,0,0,Math.PI*2); };
+    // the cord and the bail, a seed-pearl on it
+    g2.strokeStyle='#2e2016'; g2.lineWidth=1.5; g2.beginPath(); g2.moveTo(7,3); g2.quadraticCurveTo(20,13,33,3); g2.stroke(); g2.strokeStyle='rgba(120,90,60,0.6)'; g2.lineWidth=0.5; g2.beginPath(); g2.moveTo(7,2.6); g2.quadraticCurveTo(20,12.4,33,2.6); g2.stroke();
+    g2.strokeStyle='#c8a050'; g2.lineWidth=1.3; g2.beginPath(); g2.ellipse(20,11.6,1.7,2.3,0,0,Math.PI*2); g2.stroke();
+    // the glow it gives off, once it is awake
+    if(gl>0){ const h=g2.createRadialGradient(cx,cy,5,cx,cy,13+gl*7); h.addColorStop(0,`rgba(110,255,210,${0.5*gl})`); h.addColorStop(1,'rgba(110,255,210,0)'); g2.fillStyle=h; g2.beginPath(); g2.arc(cx,cy,13+gl*7,0,Math.PI*2); g2.fill(); }
+    // the bezel: old bronze-gold, cut with waves, four claws holding the stone
+    const bz=g2.createLinearGradient(cx-14,cy-12,cx+14,cy+12); bz.addColorStop(0,'#f6dc8a'); bz.addColorStop(0.45,'#b88a3a'); bz.addColorStop(1,'#5a3e14'); g2.fillStyle=bz; ell(rw+3.2,rh+3.2); g2.fill(); g2.strokeStyle='#2a1c08'; g2.lineWidth=0.9; g2.stroke();
+    g2.strokeStyle='rgba(60,40,10,0.7)'; g2.lineWidth=0.55; for(let k=0;k<14;k++){ const a=k/14*Math.PI*2, x=cx+Math.cos(a)*(rw+1.7), y=cy+Math.sin(a)*(rh+1.7); g2.beginPath(); g2.arc(x,y,1,a+Math.PI*0.2,a+Math.PI*1.1); g2.stroke(); }   // waves round the rim
+    [[-0.78,-1],[0.78,-1],[-0.78,1],[0.78,1]].forEach(([a,b])=>{ const ang=Math.atan2(b*rh,a*rw*1.4), x=cx+Math.cos(ang)*(rw+2.6), y=cy+Math.sin(ang)*(rh+2.6); g2.fillStyle='#e8c870'; g2.beginPath(); g2.moveTo(x,y); g2.lineTo(x-Math.cos(ang)*4+Math.sin(ang)*1.6,y-Math.sin(ang)*4-Math.cos(ang)*1.6); g2.lineTo(x-Math.cos(ang)*4-Math.sin(ang)*1.6,y-Math.sin(ang)*4+Math.cos(ang)*1.6); g2.closePath(); g2.fill(); g2.strokeStyle='#3a2808'; g2.lineWidth=0.5; g2.stroke(); });
+    g2.fillStyle='rgba(255,250,220,0.55)'; g2.beginPath(); g2.ellipse(cx-8,cy-9.5,4,1.2,-0.5,0,Math.PI*2); g2.fill();
+    // the socket, and in it the eye
+    g2.fillStyle='#0a1210'; ell(rw+0.3,rh+0.3); g2.fill();
+    g2.save(); ell(rw,rh); g2.clip();
+    const lidPath=()=>{ const oy=rh*open*2.05; g2.beginPath(); g2.moveTo(cx-rw-1,cy+0.6); g2.quadraticCurveTo(cx,cy-oy,cx+rw+1,cy+0.6); g2.quadraticCurveTo(cx,cy+oy*0.86,cx-rw-1,cy+0.6); g2.closePath(); };
+    if(open>0){ g2.save(); lidPath(); g2.clip();
+      const ir=g2.createRadialGradient(cx-1,cy-1,0.5,cx,cy,rw); ir.addColorStop(0,s>=3?'#f2fff8':'#d0fff0'); ir.addColorStop(0.28,s>=3?'#7af8d0':'#5ae0b8'); ir.addColorStop(0.7,'#1a9a7c'); ir.addColorStop(1,'#063a30'); g2.fillStyle=ir; ell(rw,rh); g2.fill();
+      for(let k=0;k<36;k++){ const a=k/36*Math.PI*2, r0=2.8, r1=rw*0.92; g2.strokeStyle=k%2?'rgba(230,255,245,0.32)':'rgba(4,50,40,0.35)'; g2.lineWidth=0.45; g2.beginPath(); g2.moveTo(cx+Math.cos(a)*r0,cy+Math.sin(a)*r0*0.85); g2.lineTo(cx+Math.cos(a+0.08)*r1,cy+Math.sin(a+0.08)*r1*0.8); g2.stroke(); }   // the fibres of the iris
+      g2.strokeStyle='rgba(2,30,24,0.8)'; g2.lineWidth=1.1; ell(rw-0.6,rh-0.6); g2.stroke();                                                  // the dark ring round it
+      if(s>=3){ g2.strokeStyle='#f0c860'; g2.lineWidth=1.1; g2.beginPath(); g2.ellipse(cx,cy,5.2,6.2,0,0,Math.PI*2); g2.stroke(); g2.fillStyle='#f6d878'; for(let k=0;k<9;k++){ const a=k/9*Math.PI*2+0.3; g2.beginPath(); g2.arc(cx+Math.cos(a)*7.4,cy+Math.sin(a)*6.2,0.45,0,Math.PI*2); g2.fill(); } }   // the ring of gold, and flecks of it
+      const pw=[0,1.2,1.7,3.3][s], ph=[0,5.6,6.6,5.8][s]; g2.fillStyle='#020605'; g2.beginPath(); g2.ellipse(cx,cy,pw,ph,0,0,Math.PI*2); g2.fill();
+      g2.strokeStyle='rgba(120,255,210,0.5)'; g2.lineWidth=0.4; g2.beginPath(); g2.ellipse(cx,cy,pw+0.4,ph+0.4,0,0,Math.PI*2); g2.stroke();
+      g2.fillStyle='rgba(255,255,255,0.85)'; g2.beginPath(); g2.ellipse(cx-4.2,cy-3.6,2.6,1.3,-0.55,0,Math.PI*2); g2.fill(); g2.beginPath(); g2.arc(cx+3.6,cy+2.8,0.7,0,Math.PI*2); g2.fill();   // wet light on it
+      g2.restore(); }
+    // the lids, of grey-green stone, barnacled; shut at first, drawn back as it wakes
+    g2.save(); if(open>0){ lidPath(); g2.rect(0,0,40,40); g2.clip('evenodd'); }
+    const ld=g2.createLinearGradient(cx,cy-rh,cx,cy+rh); ld.addColorStop(0,'#8a968c'); ld.addColorStop(0.5,'#5c6a62'); ld.addColorStop(1,'#3a463f'); g2.fillStyle=ld; ell(rw,rh); g2.fill();
+    g2.strokeStyle='rgba(20,30,26,0.55)'; g2.lineWidth=0.7; const oy=rh*open*2.05+2.2; g2.beginPath(); g2.moveTo(cx-rw+1,cy-0.5); g2.quadraticCurveTo(cx,cy-oy-2.5,cx+rw-1,cy-0.5); g2.stroke();   // the crease of the upper lid
+    g2.fillStyle='#bcb8a6'; [[-6,-5],[5,-6.5],[-8,4.5],[7,5],[1,7.4]].forEach(([x,y],k)=>{ if(open>0.5 && Math.abs(y)<5) return; g2.beginPath(); g2.arc(cx+x,cy+y,0.85,0,Math.PI*2); g2.fill(); g2.fillStyle='#3a3e38'; g2.beginPath(); g2.arc(cx+x,cy+y-0.15,0.3,0,Math.PI*2); g2.fill(); g2.fillStyle='#bcb8a6'; });
+    g2.restore();
+    if(open>0){ g2.strokeStyle='#1a2420'; g2.lineWidth=0.9; lidPath(); g2.stroke(); }
+    else { g2.strokeStyle='#141c18'; g2.lineWidth=1; g2.beginPath(); g2.moveTo(cx-rw+0.5,cy+0.6); g2.quadraticCurveTo(cx,cy+3,cx+rw-0.5,cy+0.6); g2.stroke();                  // shut: the seam where the lids meet
+      g2.strokeStyle='rgba(120,255,210,0.35)'; g2.lineWidth=0.5; g2.beginPath(); g2.moveTo(cx-6,cy+1.8); g2.quadraticCurveTo(cx,cy+3.1,cx+6,cy+1.8); g2.stroke(); }                  // and the faintest green light through it
+    g2.restore();
+    g2.strokeStyle='#2a1c08'; g2.lineWidth=0.7; ell(rw+0.3,rh+0.3); g2.stroke();
+    if(s>=3){ g2.fillStyle='rgba(220,255,240,0.95)'; [[4,13],[35,15],[6,36],[34,35]].forEach(([x,y],k)=>{ const r=k%2?1.4:1.9; g2.beginPath(); g2.moveTo(x,y-r*2); g2.lineTo(x+r*0.5,y-r*0.5); g2.lineTo(x+r*2,y); g2.lineTo(x+r*0.5,y+r*0.5); g2.lineTo(x,y+r*2); g2.lineTo(x-r*0.5,y+r*0.5); g2.lineTo(x-r*2,y); g2.lineTo(x-r*0.5,y-r*0.5); g2.closePath(); g2.fill(); }); }   // it glints
   } finally{ g2.restore(); } };
 { const EYE_ICON=ITEM_ICON.eye_of_deep; setTimeout(()=>{ ITEM_ICON.eye_of_deep=EYE_ICON; try{ for(const k of [...ICON_CACHE.keys()]) if(k.startsWith('eye_of_deep|')) ICON_CACHE.delete(k); }catch(e){} },60); }   // the item icons are laid out once the page is up: this one must come after
 const eyeIconFresh=()=>{ try{ for(const k of [...ICON_CACHE.keys()]) if(k.startsWith('eye_of_deep|')) ICON_CACHE.delete(k); }catch(e){} };
@@ -39467,9 +39537,9 @@ FANE_HIDDEN.forEach(H=>wrap(H.area,'objects',l=>(CHOICE.faneHid||{})[H.key] ? [.
 // where it is, the Eye shows it before you find it: a faint green outline of a door on the stone
 { const _dt=OBJ_DRAW.fanewater; OBJ_DRAW.fanewater=o=>{ const r=_dt?_dt(o):undefined; try{ faneHiddenGlow(); }catch(e){} return r; }; }
 function faneHiddenGlow(){ if(!eyeWorn()) return; const s=eyeStage(); FANE_HIDDEN.forEach(H=>{ if(H.area!==areaId || (CHOICE.faneHid||{})[H.key] || s<H.need) return;
-    const d=Math.max(Math.abs(player.i-H.i),Math.abs(player.j-H.j)); if(d>7) return; const dh=FANE_OFF(FANE_HT[faneCh(areaId,H.i,H.j)]??2), a=WPT(H.side,H.u-0.7,0), b=WPT(H.side,H.u+0.7,0), t=WPT(H.side,H.u,92);
-    const al=(0.18+0.22*Math.max(0,1-d/7))*(0.6+0.4*Math.sin(gt*2.4)); g.save(); g.translate(0,dh); g.strokeStyle=`rgba(130,250,210,${al})`; g.lineWidth=2.4; g.shadowColor='rgba(120,255,210,0.9)'; g.shadowBlur=10;
-    g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(a.x,t.y+22); g.quadraticCurveTo(a.x,t.y,t.x,t.y); g.quadraticCurveTo(b.x,t.y,b.x,t.y+22); g.lineTo(b.x,b.y); g.stroke(); g.restore(); }); }
+    const d=Math.max(Math.abs(player.i-H.i),Math.abs(player.j-H.j)); if(d>7) return; const F=faneDoorFrame({side:H.side, u:H.u, o:{i:H.i, j:H.j, to:H.to}});
+    const al=(0.2+0.25*Math.max(0,1-d/7))*(0.6+0.4*Math.sin(gt*2.4)); g.save(); g.translate(F.x,F.y); g.transform(1,F.sd*0.5,0,1,0,0); g.strokeStyle=`rgba(130,250,210,${al})`; g.lineWidth=2.4; g.shadowColor='rgba(120,255,210,0.9)'; g.shadowBlur=10;
+    g.stroke(faneDoorPath(F.kind)); g.restore(); }); }
 // close enough with the Eye on you, and it finds the way; with it in your pack, or not yet awake, you only feel something
 setInterval(()=>{ try{ if(!running || !faneRoom(areaId)) return; const s=eyeStage(), F=CHOICE.faneHid=CHOICE.faneHid||{};
     FANE_HIDDEN.forEach(H=>{ if(H.area!==areaId || F[H.key]) return; const d=Math.max(Math.abs(player.i-H.i),Math.abs(player.j-H.j)); if(d>2) return;

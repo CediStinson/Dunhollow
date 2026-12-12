@@ -49,12 +49,16 @@ const OUT=__dirname+'/out/'; fs.mkdirSync(OUT+'r',{recursive:true});
     return cv.toDataURL('image/webp',0.88); },[SETS,CW,CH,S]);
   fs.writeFileSync(OUT+'sets.webp',Buffer.from(setUrl.split(',')[1],'base64'));
   // stages: items whose look changes as you use them, drawn at each step (the Kingroot Staff heals with every spell cast through it)
-  const STAGED={ staff_kingroot:{ set:'krUses', vals:[0,125,250,375,500], labels:['Rotten (0 casts)','125 casts','250 casts','375 casts','Renewed (500 casts)'] }, brinetooth:{ set:'btUses', vals:[0,150,300,450,600], labels:['Crusted (0 blows)','150 blows','300 blows','450 blows','Clean (600 blows)'], sword:true } };
+  const STAGED={ staff_kingroot:{ set:'krUses', vals:[0,125,250,375,500], labels:['Rotten (0 casts)','125 casts','250 casts','375 casts','Renewed (500 casts)'] }, brinetooth:{ set:'btUses', vals:[0,150,300,450,600], labels:['Crusted (0 blows)','150 blows','300 blows','450 blows','Clean (600 blows)'], sword:true },
+    eye_of_deep:{ win:'EYE_FORCE', vals:[0,1,2,3], labels:['Dim','Waking (carried into the Fane)','Open (the three paintings)','Seeing (the Keeper and the Moulting Grotto)'], icon:true } };
   const stagesOf={}; fs.mkdirSync(OUT+'st',{recursive:true});
-  for(const [id,S0] of Object.entries(STAGED)){ const SW=180, SH=420;
+  for(const [id,S0] of Object.entries(STAGED)){ const SW=180, SH=S0.icon?180:420;
     const url=await page.evaluate(([id,S0,SW,SH])=>{ const cv=document.createElement('canvas'); cv.width=SW*S0.vals.length; cv.height=SH; const c=cv.getContext('2d'); const keep=CHOICE[S0.set]; const FZ=window.FIG_FREEZE;
-      S0.vals.forEach((v,n)=>{ CHOICE[S0.set]=v; c.save(); c.beginPath(); c.rect(n*SW,0,SW,SH); c.clip(); c.translate(n*SW+SW/2,SH-70); c.scale(5.6,5.6); try{ drawWeapon(c,0,0,-Math.PI/2,id,1); }catch(e){} c.restore(); });
-      CHOICE[S0.set]=keep; return cv.toDataURL('image/webp',0.9); },[id,S0,SW,SH]);
+      const keepW=S0.win?window[S0.win]:null;
+      S0.vals.forEach((v,n)=>{ if(S0.win) window[S0.win]=v; else CHOICE[S0.set]=v; c.save(); c.beginPath(); c.rect(n*SW,0,SW,SH); c.clip();
+        if(S0.icon){ const t=document.createElement('canvas'); t.width=t.height=SW-20; try{ paintItemIcon(t.getContext('2d'),id,SW-20); }catch(e){} c.drawImage(t,n*SW+10,10); }
+        else { c.translate(n*SW+SW/2,SH-70); c.scale(5.6,5.6); try{ drawWeapon(c,0,0,-Math.PI/2,id,1); }catch(e){} } c.restore(); });
+      if(S0.win) window[S0.win]=keepW; else CHOICE[S0.set]=keep; return cv.toDataURL('image/webp',0.9); },[id,S0,SW,SH]);
     fs.writeFileSync(OUT+'st/'+id+'.webp',Buffer.from(url.split(',')[1],'base64')); stagesOf[id]={file:'st/'+id+'.webp', labels:S0.labels, cell:[SW,SH]}; }
   meta.recs.forEach(r=>{ if(stagesOf[r.id]) r.stages=stagesOf[r.id]; });
   const data={sets:SETS, generated:new Date().toISOString().slice(0,10), iconSize:IC, iconCols:COLS, cell:[CW,CH], items:meta.recs.map((r,k)=>({...r, icon:k}))};
